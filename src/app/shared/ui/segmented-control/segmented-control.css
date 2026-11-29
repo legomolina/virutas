@@ -35,6 +35,13 @@ label {
   color: var(--ink);
 }
 
+/* Three options with longer copy (Spanish) must still fit a 320px screen (WCAG 1.4.10 reflow). */
+@media (width <= 400px) {
+  label {
+    padding-inline: var(--space-4);
+  }
+}
+
 /* The radio button covers its label, invisible: the label shows the state. */
 input {
   cursor: pointer;
