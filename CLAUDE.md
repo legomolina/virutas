@@ -16,7 +16,7 @@ Use `pnpm`, never `npm` or `yarn`.
 - `pnpm specs:check`: fails when a component, directive or pipe in `src/app/shared/ui/` or `src/app/layout/` has no co-located `*.spec.ts` that imports it and has a `describe(` block. Part of `pnpm lint`.
 - `pnpm test:ci`: unit tests (Vitest), single run, then the tooling tests (`pnpm test:tooling`: token generator, translation check, component-spec check and lint rules, `node --test`). Prefer running a single spec file while iterating.
 - `pnpm build`: production build
-- `pnpm e2e`: end-to-end tests (Playwright, desktop + mobile), including the accessibility audit. Starts the dev server itself on `E2E_PORT` (default 4200); set `E2E_BASE_URL` to test a deployed URL instead.
+- `pnpm e2e`: end-to-end tests (Playwright, desktop + mobile), including the accessibility audit, plus the offline test. Starts the dev server itself on `E2E_PORT` (default 4200), and builds the app and serves it on `E2E_OFFLINE_PORT` (default `E2E_PORT` + 1000) for the offline test; set `E2E_BASE_URL` to test a deployed URL instead.
 - `pnpm mutation`: mutation testing (Stryker) of the pure domain logic in `*.calc.ts`, running its specs with plain Vitest (`vitest.calc.config.mts`). Fails below the `break` threshold in `stryker.config.mjs`; the HTML report in `reports/mutation/` shows every surviving mutant.
 
 ## Testing
@@ -27,6 +27,7 @@ Use `pnpm`, never `npm` or `yarn`.
 - **Tooling tests** (`scripts/*.test.mjs`, `node:test`): the token generator, the translation check, the component-spec check, and every lint rule proven against code it must block and code it must allow.
 - **Mutation tests** (`pnpm mutation`, Stryker): change `*.calc.ts` in small ways and check that a spec catches each change. A surviving mutant is a behaviour no test pins down: add the missing test, or, when the mutant cannot change behaviour (an equivalent mutant), leave it. CI runs it on PRs that touch `*.calc.ts`.
 - **End-to-end tests** (`e2e/`, Playwright): user flows in a real browser. `e2e/accessibility.spec.ts` audits every page in `e2e/routes.ts` against WCAG 2.2 AA with axe, in the light and dark themes, and checks each has exactly one `h1`. Tool pages come from the Tool registry automatically (each must show the Tool's name as its `h1`); add only pages outside the registry there.
+  Service workers are blocked, so a cache never hides a failure, except in `e2e/offline.spec.ts` (the `offline` project), which runs against a production build, waits for the service worker to precache the app, goes offline and opens the home page and every Tool in both languages (ADR 0006).
 - Test-quality lint rules reject tests that cannot fail (no assertions, `expect(<literal>)`, conditional or skipped tests). Fix the test, never the rule.
 - To check UI work visually, use the Playwright MCP tools against the running dev server (`pnpm start`): open the page, take a snapshot or screenshot, and compare with what was asked.
 

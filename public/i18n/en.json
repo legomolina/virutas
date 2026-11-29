@@ -20,6 +20,12 @@
   "dialog": {
     "close": "Close"
   },
+  "toast": {
+    "close": "Close"
+  },
+  "toaster": {
+    "label": "Notifications"
+  },
   "shell": {
     "skipLink": "Skip to main content",
     "toolsNav": "Tools",

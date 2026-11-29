@@ -27,8 +27,11 @@ describe('Icon', () => {
     const names: IconName[] = [
       'arrow-right',
       'chevron-down',
+      'circle-check',
       'github',
+      'info',
       'menu',
+      'octagon-x',
       'printer',
       'sliders-horizontal',
       'triangle-exclamation-point',

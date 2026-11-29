@@ -1,0 +1,163 @@
+/*
+ * The variant sets the fill (<variant>-soft) and the accent for the border, the icon and
+ * the main action's border. Text is always ink.
+ */
+:host {
+  --wt-toast-fill: var(--info-soft);
+  --wt-toast-accent: var(--info);
+
+  container-type: inline-size;
+  display: grid;
+  grid-template-areas:
+    'icon text close'
+    '. actions actions';
+  grid-template-columns: 20px minmax(0, 1fr) 36px;
+  column-gap: var(--space-3);
+
+  box-sizing: border-box;
+  padding-block: var(--space-2) var(--space-3);
+  padding-inline: var(--space-4) var(--space-2);
+  border: 1px solid var(--wt-toast-accent);
+  border-radius: var(--radius-md);
+
+  color: var(--ink);
+
+  background-color: var(--wt-toast-fill);
+
+  animation: wt-toast-in 150ms ease-out;
+}
+
+:host([variant='success']) {
+  --wt-toast-fill: var(--success-soft);
+  --wt-toast-accent: var(--success);
+}
+
+:host([variant='warning']) {
+  --wt-toast-fill: var(--warning-soft);
+  --wt-toast-accent: var(--warning);
+}
+
+:host([variant='error']) {
+  --wt-toast-fill: var(--danger-soft);
+  --wt-toast-accent: var(--danger);
+}
+
+/* A 150ms fade with an 8px rise. */
+@keyframes wt-toast-in {
+  from {
+    transform: translateY(var(--space-2));
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :host {
+    animation: none;
+  }
+}
+
+/* On the title's first line: 20px, centred in its 24px line box below the 4px text padding. */
+[toast-icon] {
+  grid-area: icon;
+
+  inline-size: 20px;
+  block-size: 20px;
+  margin-block-start: 6px;
+
+  color: var(--wt-toast-accent);
+}
+
+[toast-text] {
+  display: flex;
+  grid-area: text;
+  flex-direction: column;
+  gap: var(--space-1);
+
+  padding-block-start: var(--space-1);
+}
+
+p {
+  font: var(--text-body);
+  color: var(--ink);
+}
+
+[toast-title] {
+  font-weight: 600;
+}
+
+/* The Dialog's close button: 36px, transparent; on a tinted fill its hover is surface-raised. */
+[toast-close] {
+  cursor: pointer;
+
+  display: inline-flex;
+  grid-area: close;
+  align-items: center;
+  justify-content: center;
+
+  inline-size: 36px;
+  block-size: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+
+  color: var(--ink);
+
+  background-color: transparent;
+}
+
+[toast-close]:hover {
+  background-color: var(--surface-raised);
+}
+
+/* Under the text, aligned to the end; they wrap only when they do not fit. */
+[toast-actions] {
+  display: flex;
+  grid-area: actions;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  justify-content: flex-end;
+
+  margin-block-start: var(--space-2);
+  padding-inline-end: var(--space-2);
+}
+
+/* The main action, the last one: a ghost button with a border in the variant's colour. */
+[toast-action] {
+  cursor: pointer;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  min-block-size: 36px;
+  padding-block: 0;
+  padding-inline: var(--space-3);
+  border: 1px solid var(--wt-toast-accent);
+  border-radius: var(--radius-md);
+
+  font: var(--text-label);
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: none;
+
+  background-color: transparent;
+}
+
+[toast-action]:hover {
+  background-color: var(--surface-raised);
+}
+
+/* With two, the first is secondary: a text button, underlined, with no box. */
+[toast-action]:not(:last-child) {
+  padding-inline: var(--space-2);
+  border-color: transparent;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+[toast-action]:not(:last-child):hover {
+  text-decoration-thickness: 2px;
+  background-color: transparent;
+}
