@@ -52,6 +52,7 @@ describe('provideTheme', () => {
   });
 
   it('leaves data-theme off for System', () => {
+    document.documentElement.setAttribute('data-theme', 'dark');
     const { root } = setUp();
 
     expect(root.hasAttribute('data-theme')).toBe(false);

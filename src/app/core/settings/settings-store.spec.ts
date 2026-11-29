@@ -159,7 +159,7 @@ describe('SettingsStore', () => {
       store.setTheme(theme);
 
       expect(store.theme()).toBe(theme);
-      expect(storage.lastSaved).toEqual({ version: 1, theme });
+      expect(storage.lastSaved).toStrictEqual({ version: 1, theme });
     });
 
     it('does not save System: it removes the Theme from the document', () => {
