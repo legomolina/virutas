@@ -23,17 +23,21 @@ test('each Tool card shows its illustration in the 112×40 reserved for it, so n
     await route.fulfill({ response });
   });
 
-  await page.goto('/');
   const cards = page.getByRole('main').getByRole('listitem');
-  await expect(cards).toHaveCount(TOOLS.length);
   const slots = cards.locator('a > div');
-  await expect(slots.locator('svg')).toHaveCount(0);
-  await expect.poll(() => held).toBeGreaterThan(0);
-  const namesBefore = await cards
-    .getByRole('heading', { level: 2 })
-    .evaluateAll((headings) => headings.map((heading) => heading.getBoundingClientRect().top));
-
-  releaseIllustrations();
+  let namesBefore: number[];
+  try {
+    await page.goto('/');
+    await expect(cards).toHaveCount(TOOLS.length);
+    await expect(slots.locator('svg')).toHaveCount(0);
+    await expect.poll(() => held).toBeGreaterThan(0);
+    namesBefore = await cards
+      .getByRole('heading', { level: 2 })
+      .evaluateAll((headings) => headings.map((heading) => heading.getBoundingClientRect().top));
+  } finally {
+    // Never leave the held scripts hanging, even when a check above fails.
+    releaseIllustrations();
+  }
 
   await expect(slots.locator('svg')).toHaveCount(TOOLS.length);
   const namesAfter = await cards

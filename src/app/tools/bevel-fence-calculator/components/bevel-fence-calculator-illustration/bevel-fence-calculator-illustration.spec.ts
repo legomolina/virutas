@@ -3,7 +3,7 @@ import { hardCodedColours, renderIllustration } from '../../../../../testing/ren
 import { BevelFenceCalculatorIllustration } from './bevel-fence-calculator-illustration';
 
 describe('BevelFenceCalculatorIllustration', () => {
-  it('draws a Bevel Cut against the Fence at the 112×40 the Tool card reserves for it', async () => {
+  it('is a 112×40 SVG, the size the Tool card reserves for it', async () => {
     const { svg } = await renderIllustration(BevelFenceCalculatorIllustration);
 
     expect(svg?.getAttribute('viewBox')).toBe('0 0 112 40');
@@ -19,7 +19,8 @@ describe('BevelFenceCalculatorIllustration', () => {
     expect(svg?.querySelectorAll('title, desc, text')).toHaveLength(0);
   });
 
-  it('takes every colour from a token, so it follows the theme', async () => {
+  // Stylelint keeps the stylesheet to colour tokens; this keeps colours out of the markup.
+  it('sets no colour in its markup, leaving every colour to its stylesheet', async () => {
     const { svg } = await renderIllustration(BevelFenceCalculatorIllustration);
 
     expect(svg?.querySelectorAll('*').length).toBeGreaterThan(0);
