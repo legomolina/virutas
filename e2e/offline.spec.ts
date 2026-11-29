@@ -4,7 +4,7 @@ import en from '../public/i18n/en.json';
 import es from '../public/i18n/es.json';
 import { TOOLS } from '../src/app/core/tool-registry/tools';
 import type { AppPage } from '../src/testing/tool-pages';
-import { toolPages } from '../src/testing/tool-pages';
+import { toolPages, translationAt } from '../src/testing/tool-pages';
 
 /*
  * Runs only in the `offline` project, against a production build with service
@@ -12,19 +12,27 @@ import { toolPages } from '../src/testing/tool-pages';
  * connection, the whole app works offline (ADR 0006).
  */
 
-/** The home page and every Tool in the registry, as each language shows them. */
+/**
+ * The pages to open offline, as `translations` names them: the home page, the
+ * Settings page and every Tool in the registry. Only the home page is opened
+ * online, so the others must come from the precache.
+ */
+function offlinePages(translations: unknown): AppPage[] {
+  const settings = translationAt(translations, 'settings.title');
+  if (settings === undefined) {
+    throw new Error('The Settings page has no translated title at "settings.title".');
+  }
+  return [
+    { path: '/', heading: 'Virutas' },
+    { path: '/settings', heading: settings },
+    ...toolPages(TOOLS, translations),
+  ];
+}
+
 const LANGUAGES = [
-  {
-    locale: 'en-US',
-    lang: 'en',
-    pages: [{ path: '/', heading: 'Virutas' }, ...toolPages(TOOLS, en)],
-  },
-  {
-    locale: 'es-ES',
-    lang: 'es',
-    pages: [{ path: '/', heading: 'Virutas' }, ...toolPages(TOOLS, es)],
-  },
-] as const satisfies readonly { locale: string; lang: string; pages: readonly AppPage[] }[];
+  { locale: 'en-US', lang: 'en', pages: offlinePages(en) },
+  { locale: 'es-ES', lang: 'es', pages: offlinePages(es) },
+] as const;
 
 /** Every file the service worker precaches, read from the manifest the build generates. */
 async function precachedFiles(request: APIRequestContext): Promise<string[]> {
@@ -69,7 +77,7 @@ for (const { locale, lang, pages } of LANGUAGES) {
   test.describe(`${locale} browser`, () => {
     test.use({ locale });
 
-    test(`opens the home page and every Tool offline in ${lang} after one visit`, async ({
+    test(`opens the home page, Settings and every Tool offline in ${lang} after one visit`, async ({
       context,
       page,
       request,

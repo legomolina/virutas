@@ -9,6 +9,7 @@ class FakeSwUpdate {
   readonly isEnabled = true;
   readonly versionUpdates = new Subject<VersionEvent>();
   readonly unrecoverable = new Subject<UnrecoverableStateEvent>();
+  readonly activateUpdate = vi.fn();
 }
 
 function setUp(): { worker: FakeSwUpdate; reloadPage: ReturnType<typeof vi.fn> } {
@@ -43,12 +44,14 @@ describe('provideOffline', () => {
   it('leaves a downloaded version for the next launch instead of reloading', () => {
     const { worker, reloadPage } = setUp();
 
+    worker.versionUpdates.next({ type: 'VERSION_DETECTED', version: { hash: 'new' } });
     worker.versionUpdates.next({
       type: 'VERSION_READY',
       currentVersion: { hash: 'old' },
       latestVersion: { hash: 'new' },
     });
 
+    expect(worker.activateUpdate).not.toHaveBeenCalled();
     expect(reloadPage).not.toHaveBeenCalled();
   });
 
