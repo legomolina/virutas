@@ -1,4 +1,5 @@
 import type { ToolEntry } from '../app/core/tool-registry/tool-entry';
+import { TestToolIllustration } from './test-tool/test-tool-illustration';
 import { toolPages } from './tool-pages';
 
 function testEntry(path: string, toolName: string): ToolEntry {
@@ -7,6 +8,7 @@ function testEntry(path: string, toolName: string): ToolEntry {
     nameKey: `tools.${toolName}.name`,
     descriptionKey: `tools.${toolName}.description`,
     loadRoutes: async () => Promise.resolve([]),
+    loadIllustration: async () => Promise.resolve(TestToolIllustration),
   };
 }
 

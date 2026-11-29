@@ -1,0 +1,28 @@
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+}
+
+.table {
+  fill: var(--walnut);
+}
+
+.fence {
+  fill: var(--ink-muted);
+}
+
+.part {
+  fill: var(--maple);
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.blade {
+  stroke: var(--tape);
+  stroke-dasharray: 4 3;
+  stroke-width: 2;
+}

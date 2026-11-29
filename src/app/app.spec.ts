@@ -46,6 +46,45 @@ describe('the app shell', () => {
       ]);
     });
 
+    it("shows each Tool's illustration on top of its card, hidden from assistive technology", async () => {
+      const { page } = await setUp('/');
+
+      const cards = [...page.querySelectorAll<HTMLAnchorElement>('main li a')];
+      expect(
+        cards.map((card) => {
+          const slot = card.firstElementChild;
+          return {
+            illustration: slot?.firstElementChild?.tagName.toLowerCase(),
+            hidden: slot?.getAttribute('aria-hidden'),
+          };
+        }),
+      ).toEqual([
+        { illustration: 'wt-test-tool-illustration', hidden: 'true' },
+        { illustration: 'wt-other-tool-illustration', hidden: 'true' },
+      ]);
+      await expectNoAxeViolations(page);
+    });
+
+    it("still lists a Tool whose illustration fails to load, keeping the other Tools' illustrations", async () => {
+      const { page } = await setUp('/', [
+        testTool({ loadIllustration: async () => Promise.reject(new Error('Offline')) }),
+        otherTool(),
+      ]);
+
+      const cards = [...page.querySelectorAll<HTMLAnchorElement>('main li a')];
+      expect(
+        cards.map((card) => ({
+          name: card.querySelector('h2')?.textContent.trim(),
+          illustrations: [...(card.firstElementChild?.children ?? [])].map((element) =>
+            element.tagName.toLowerCase(),
+          ),
+        })),
+      ).toEqual([
+        { name: 'Test Tool', illustrations: [] },
+        { name: 'Other Tool', illustrations: ['wt-other-tool-illustration'] },
+      ]);
+    });
+
     it('says the Tools are on their way while none is registered', async () => {
       const { page } = await setUp('/', []);
 

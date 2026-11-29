@@ -1,0 +1,17 @@
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+}
+
+.stock {
+  fill: var(--walnut);
+}
+
+.part {
+  fill: var(--maple);
+  stroke: var(--ink);
+  stroke-width: 1;
+}

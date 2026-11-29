@@ -8,6 +8,11 @@
     @for (tool of tools; track tool.path) {
       <li>
         <a [routerLink]="['/', tool.path]">
+          <div aria-hidden="true">
+            @if (illustrations.value().get(tool.path); as illustration) {
+              <ng-container *ngComponentOutlet="illustration" />
+            }
+          </div>
           <h2>{{ tool.nameKey | transloco }}</h2>
           <p>{{ tool.descriptionKey | transloco }}</p>
           <span>

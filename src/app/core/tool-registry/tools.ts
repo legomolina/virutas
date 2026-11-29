@@ -5,8 +5,8 @@ import type { ToolEntry } from './tool-entry';
  * page, the shell's navigation, the settings page (through `TOOL_REGISTRY`)
  * and the e2e accessibility audit read it, so adding a
  * Tool means adding its entry here (plus its `tools.<toolName>.*` name and
- * description in the app-wide translation files), then running `pnpm sitemap`
- * so search engines find it.
+ * description in the app-wide translation files, and its illustration for the
+ * home page), then running `pnpm sitemap` so search engines find it.
  *
  * ```ts
  * {
@@ -14,6 +14,8 @@ import type { ToolEntry } from './tool-entry';
  *   nameKey: 'tools.unitConverter.name',
  *   descriptionKey: 'tools.unitConverter.description',
  *   loadRoutes: () => import('../../tools/unit-converter/unit-converter.routes'),
+ *   loadIllustration: async () =>
+ *     (await import('../../tools/unit-converter/components/…')).UnitConverterIllustration,
  * }
  * ```
  */
@@ -23,6 +25,10 @@ export const TOOLS: readonly ToolEntry[] = [
     nameKey: 'tools.unitConverter.name',
     descriptionKey: 'tools.unitConverter.description',
     loadRoutes: async () => import('../../tools/unit-converter/unit-converter.routes'),
+    loadIllustration: async () =>
+      (
+        await import('../../tools/unit-converter/components/unit-converter-illustration/unit-converter-illustration')
+      ).UnitConverterIllustration,
   },
   {
     path: 'bevel-fence-calculator',
@@ -30,12 +36,20 @@ export const TOOLS: readonly ToolEntry[] = [
     descriptionKey: 'tools.bevelFenceCalculator.description',
     loadRoutes: async () =>
       import('../../tools/bevel-fence-calculator/bevel-fence-calculator.routes'),
+    loadIllustration: async () =>
+      (
+        await import('../../tools/bevel-fence-calculator/components/bevel-fence-calculator-illustration/bevel-fence-calculator-illustration')
+      ).BevelFenceCalculatorIllustration,
   },
   {
     path: 'cut-optimizer',
     nameKey: 'tools.cutOptimizer.name',
     descriptionKey: 'tools.cutOptimizer.description',
     loadRoutes: async () => import('../../tools/cut-optimizer/cut-optimizer.routes'),
+    loadIllustration: async () =>
+      (
+        await import('../../tools/cut-optimizer/components/cut-optimizer-illustration/cut-optimizer-illustration')
+      ).CutOptimizerIllustration,
     loadSettingsSection: async () =>
       (await import('../../tools/cut-optimizer/cut-optimizer-settings')).CutOptimizerSettings,
   },

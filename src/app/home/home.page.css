@@ -45,6 +45,18 @@ a {
   background-color: var(--surface-raised);
 }
 
+/*
+ * The Tool's illustration, on top: its 112×40 is reserved before it loads,
+ * so nothing shifts. The card's gap plus this margin put it 16px above the
+ * name, which sits 8px above the description.
+ */
+a > div {
+  flex-shrink: 0;
+  inline-size: 112px;
+  block-size: 40px;
+  margin-block-end: var(--space-2);
+}
+
 a:hover {
   border-color: var(--line-strong);
 }

@@ -1,3 +1,4 @@
+import { reflectComponentType } from '@angular/core';
 import en from '../../../../public/i18n/en.json';
 import es from '../../../../public/i18n/es.json';
 import { translationAt } from '../../../testing/tool-pages';
@@ -21,5 +22,20 @@ describe('the Tool registry', () => {
 
   it('gives every Tool its own kebab-case route', () => {
     expect(() => toolRoutes(TOOLS)).not.toThrow();
+  });
+
+  it('gives every Tool its own illustration component, for its card on the home page', async () => {
+    const illustrations = await Promise.all(
+      TOOLS.map(async (tool) => ({
+        path: tool.path,
+        selector: reflectComponentType(await tool.loadIllustration())?.selector,
+      })),
+    );
+
+    expect(illustrations).toEqual([
+      { path: 'unit-converter', selector: 'wt-unit-converter-illustration' },
+      { path: 'bevel-fence-calculator', selector: 'wt-bevel-fence-calculator-illustration' },
+      { path: 'cut-optimizer', selector: 'wt-cut-optimizer-illustration' },
+    ]);
   });
 });

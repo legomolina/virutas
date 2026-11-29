@@ -1,6 +1,7 @@
 import type { Translation } from '@jsverse/transloco';
 import type { Lang } from '../../app/core/i18n/langs';
 import type { ToolEntry } from '../../app/core/tool-registry/tool-entry';
+import { OtherToolIllustration, TestToolIllustration } from './test-tool-illustration';
 import { TestToolPage } from './test-tool.page';
 
 /**
@@ -13,6 +14,7 @@ export function testTool(overrides: Partial<ToolEntry> = {}): ToolEntry {
     nameKey: 'tools.testTool.name',
     descriptionKey: 'tools.testTool.description',
     loadRoutes: async () => Promise.resolve([{ path: '', component: TestToolPage }]),
+    loadIllustration: async () => Promise.resolve(TestToolIllustration),
     ...overrides,
   };
 }
@@ -23,6 +25,7 @@ export function otherTool(overrides: Partial<ToolEntry> = {}): ToolEntry {
     path: 'other-tool',
     nameKey: 'tools.otherTool.name',
     descriptionKey: 'tools.otherTool.description',
+    loadIllustration: async () => Promise.resolve(OtherToolIllustration),
     ...overrides,
   });
 }

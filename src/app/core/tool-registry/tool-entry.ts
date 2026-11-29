@@ -24,6 +24,13 @@ export interface ToolEntry {
    */
   readonly loadRoutes: () => Promise<Routes | { default: Routes }>;
   /**
+   * Lazily loads the Tool's illustration, a component in its `components/`
+   * folder that the home page shows on top of the Tool's card. It draws a
+   * decorative 112×40 SVG, hidden from assistive technology, coloured only
+   * with tokens so it follows the theme.
+   */
+  readonly loadIllustration: () => Promise<Type<unknown>>;
+  /**
    * Lazily loads the Tool's section of the settings page, for Tools that have
    * settings. The page puts it in its own section under the Tool's name (an
    * `h2`), so the component renders only the fields, starting at `h3`.
