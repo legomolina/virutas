@@ -12,6 +12,4 @@ svg {
 
 .part {
   fill: var(--maple);
-  stroke: var(--ink);
-  stroke-width: 1;
 }

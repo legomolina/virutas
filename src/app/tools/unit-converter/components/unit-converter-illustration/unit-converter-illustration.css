@@ -6,28 +6,10 @@ svg {
   display: block;
 }
 
-.case,
-.blade {
+.tape {
   fill: var(--tape);
-  stroke: var(--ink);
-  stroke-width: 1.5;
-}
-
-.hub {
-  fill: none;
-  stroke: var(--on-tape);
-  stroke-width: 2;
-}
-
-.pin {
-  fill: var(--on-tape);
 }
 
 .tick {
-  stroke: var(--on-tape);
-  stroke-width: 1.5;
-}
-
-.hook {
-  fill: var(--ink-muted);
+  fill: var(--on-tape);
 }

@@ -10,10 +10,6 @@ svg {
   fill: var(--walnut);
 }
 
-.fence {
-  fill: var(--ink-muted);
-}
-
 .part {
   fill: var(--maple);
   stroke: var(--ink);
@@ -22,7 +18,10 @@ svg {
 }
 
 .blade {
-  stroke: var(--tape);
-  stroke-dasharray: 4 3;
-  stroke-width: 2;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+
+.fence {
+  fill: var(--ink-muted);
 }
