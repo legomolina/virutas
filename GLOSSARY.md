@@ -11,6 +11,11 @@ A standalone calculator or utility that solves one woodworking task and lives on
 _Avoid_: App, module, feature, widget
 _Spanish_: Herramienta
 
+**Job**:
+The woodworking task the woodworker is working out right now in a Tool, and the values entered for it (such as the Stock, Cut List and Kerf of a Cutting Plan). It lasts only while the page is open; Settings are what outlasts it.
+_Avoid_: Project, session, work, using "job" for Settings
+_Spanish_: Trabajo
+
 **Unit Converter**:
 The tool that converts a measurement between units and unit systems.
 _Avoid_: Unit calculator, converter
@@ -46,14 +51,14 @@ _Spanish_: Imperial
 ### Settings
 
 **Settings**:
-The woodworker's preferences that outlast a single job and a single visit: the global ones (preferred Unit System, Imperial precision, language) and each Tool's defaults, such as the Kerf a new Cutting Plan starts from. Only the values the woodworker chose are kept; the rest follow the browser or the Unit System. Not the values of the job in progress.
-_Avoid_: Preferences, config, options, using "settings" for the values of the current job
+The woodworker's preferences that outlast a single Job and a single visit: the global ones (preferred Unit System, Imperial precision, language) and each Tool's defaults, such as the Kerf a new Cutting Plan starts from. Only the values the woodworker chose are kept; the rest follow the browser or the Unit System. Not the values of the Job in progress.
+_Avoid_: Preferences, config, options, using "settings" for the values of the current Job
 _Spanish_: Ajustes
 
 ### Cut Optimizer
 
 **Cut List**:
-The Parts required for a job, each with its length, quantity and optional name.
+The Parts required for a Job, each with its length, quantity and optional name.
 _Avoid_: Parts list, bill of materials, using "cut list" for the result
 _Spanish_: Lista de piezas
 
