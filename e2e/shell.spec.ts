@@ -84,6 +84,9 @@ test.describe('on a narrow screen', () => {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Virutas');
     await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Menu', expanded: true })).toBeVisible();
+    // The home page lazy-loads more scripts (the Tools' illustrations): one still in flight when
+    // the test ends would otherwise be read after it is disposed, failing the test.
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
   test('the Menu closes when focus moves on past it, so it never covers what has focus', async ({

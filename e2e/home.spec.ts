@@ -47,6 +47,8 @@ test('each Tool card shows its illustration in the 112×40 reserved for it, so n
   for (const svg of await slots.locator('svg').all()) {
     expect(await svg.boundingBox()).toMatchObject({ width: 112, height: 40 });
   }
+  // Scripts still in flight when the test ends would otherwise be read after they are disposed.
+  await page.unrouteAll({ behavior: 'ignoreErrors' });
 });
 
 test('a Tool card puts its illustration 16px above the name, and the name 8px above the description', async ({
@@ -54,11 +56,13 @@ test('a Tool card puts its illustration 16px above the name, and the name 8px ab
 }) => {
   await page.goto('/');
   const card = page.getByRole('main').getByRole('listitem').first().getByRole('link');
-  await expect(card.locator('svg')).toBeVisible();
+  // The illustration's slot, not the arrow icon by "Open".
+  const drawing = card.locator(':scope > div svg');
+  await expect(drawing).toBeVisible();
 
   const [illustration, name, description] = await Promise.all(
-    [card.locator('svg'), card.getByRole('heading', { level: 2 }), card.locator('p')].map(
-      async (part) => part.boundingBox(),
+    [drawing, card.getByRole('heading', { level: 2 }), card.locator('p')].map(async (part) =>
+      part.boundingBox(),
     ),
   );
 
