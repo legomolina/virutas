@@ -7,6 +7,10 @@ Add an entry whenever you add, change or remove a guardrail, or when one catches
 Add new entries at the top, in the same shape: a date, then **What happened**, **Root cause** and **Guardrail**. Keep it a list, not a table: Prettier re-aligns a whole table whenever a row widens it, so parallel branches conflict on every line.
 
 - **2026-11-29**
+  - **What happened:** Virutas got a service worker that precaches the whole app (#183, ADR 0006). A cached copy could hide a failure in the existing e2e, and nothing checked that the app really works offline, Tools never opened included.
+  - **Root cause:** Playwright allows service workers by default, and the dev server that `pnpm e2e` runs against never registers one.
+  - **Guardrail:** `playwright.config.ts` blocks service workers (`serviceWorkers: 'block'`) for the `desktop` and `mobile` projects. A third project, `offline`, runs only `e2e/offline.spec.ts` with service workers allowed, against a production build: the PR preview in CI (`E2E_BASE_URL`), locally a fresh `pnpm build` served by `e2e/serve-build.mjs` on `E2E_OFFLINE_PORT`. It waits until every file in `ngsw.json` is cached, goes offline and opens the home page and every Tool in the registry in English and Spanish. It also checks that `og-image.png`, `sitemap.xml` and `robots.txt` are not precached.
+- **2026-11-29**
   - **What happened:** The repo named only the design system artifact. The screens artifact was mentioned nowhere, so a design ticket could update one artifact and leave the other behind.
   - **Root cause:** No written rule for which artifact a design change belongs in.
   - **Guardrail:** ADR 0003, "Design artifacts", names both artifacts and says which ones each kind of change updates (#172). `CLAUDE.md` > Styling points to it. No lint rule: the artifacts live outside the repo.
