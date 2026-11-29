@@ -1,0 +1,15 @@
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+}
+
+.tape {
+  fill: var(--tape);
+}
+
+.tick {
+  fill: var(--on-tape);
+}
