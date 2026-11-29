@@ -13,6 +13,7 @@
           "/*.css",
           "/favicon.ico",
           "/favicon.svg",
+          "/manifest.webmanifest",
           "/*.png",
           "!/og-image.png",
           "/i18n/**",

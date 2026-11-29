@@ -68,6 +68,15 @@ test('precaches the app but not the files only search engines and link previews 
   const files = await precachedFiles(request);
 
   expect(files).toContain('/index.html');
+  expect(files).toEqual(
+    expect.arrayContaining([
+      '/manifest.webmanifest',
+      '/icon-192.png',
+      '/icon-512.png',
+      '/icon-maskable-192.png',
+      '/icon-maskable-512.png',
+    ]),
+  );
   expect(files).not.toContain('/og-image.png');
   expect(files).not.toContain('/sitemap.xml');
   expect(files).not.toContain('/robots.txt');
