@@ -17,7 +17,8 @@ header {
   background-color: var(--surface-raised);
 }
 
-header > div {
+/* The start of the header: the brand and the Tools navigation. */
+.start {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-8);
@@ -26,8 +27,15 @@ header > div {
   min-inline-size: 0;
 }
 
+/* The links at the end of the header: Settings, then GitHub. */
+.end {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
 /* The brand: the name next to the brand mark, a wood shaving. */
-header > div > a {
+.start > a {
   display: inline-flex;
   gap: var(--space-2);
   align-items: center;
@@ -134,7 +142,7 @@ hr {
   }
 
   nav,
-  header > a {
+  .end {
     display: none;
   }
 
