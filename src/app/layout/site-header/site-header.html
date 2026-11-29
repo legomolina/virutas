@@ -5,7 +5,7 @@
       {{ 'app.name' | transloco }}
     </a>
     @if (tools.length > 0) {
-      <nav [attr.aria-label]="'shell.toolsNav' | transloco">
+      <nav class="inline-tools" [attr.aria-label]="'shell.toolsNav' | transloco">
         <ul>
           @for (tool of tools; track tool.path) {
             <li>
@@ -14,6 +14,48 @@
                 [routerLink]="['/', tool.path]"
                 routerLinkActive
                 ariaCurrentWhenActive="page"
+              >
+                {{ tool.nameKey | transloco }}
+              </a>
+            </li>
+          }
+        </ul>
+      </nav>
+
+      <nav
+        class="tools-dropdown"
+        [attr.aria-label]="'shell.toolsNav' | transloco"
+        routerLinkActive
+        #onToolPage="routerLinkActive"
+      >
+        <button
+          #toolsButton
+          type="button"
+          popovertarget="site-tools"
+          aria-controls="site-tools"
+          [attr.aria-expanded]="toolsOpen()"
+          [attr.data-active]="onToolPage.isActive ? '' : null"
+          (focusout)="toolsFocusLeft($event)"
+        >
+          {{ 'shell.toolsNav' | transloco }}
+          <wt-icon name="chevron-down" size="sm" />
+        </button>
+        <ul
+          #toolsList
+          id="site-tools"
+          popover="auto"
+          (toggle)="toolsToggled($event)"
+          (focusout)="toolsFocusLeft($event)"
+        >
+          @for (tool of tools; track tool.path) {
+            <li>
+              <a
+                wt-nav-link
+                [routerLink]="['/', tool.path]"
+                routerLinkActive
+                ariaCurrentWhenActive="page"
+                (click)="closeTools()"
+                (keydown.escape)="escapeTools()"
               >
                 {{ tool.nameKey | transloco }}
               </a>
