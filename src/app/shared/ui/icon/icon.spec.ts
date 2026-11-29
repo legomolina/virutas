@@ -26,6 +26,7 @@ describe('Icon', () => {
     const { fixture, root } = render();
     const names: IconName[] = [
       'arrow-right',
+      'chevron-down',
       'github',
       'menu',
       'printer',

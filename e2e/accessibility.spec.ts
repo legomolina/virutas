@@ -46,6 +46,18 @@ const PAGE_STATES: readonly {
       await expect(page.getByRole('alertdialog', { name: 'Reset all settings?' })).toBeVisible();
     },
   },
+  {
+    name: "a Tool's page at a middling width with the Tools dropdown open",
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await page.setViewportSize({ width: 768, height: 720 });
+      await page.getByRole('button', { name: 'Tools', exact: true }).click();
+      await expect(
+        page.getByRole('link', { name: 'Cut Optimizer', exact: true }).filter({ visible: true }),
+      ).toHaveAttribute('aria-current', 'page');
+    },
+  },
 ];
 
 /**

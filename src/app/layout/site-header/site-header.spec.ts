@@ -99,6 +99,36 @@ function menu(root: HTMLElement): HTMLElement {
   return target;
 }
 
+function toolsButton(root: HTMLElement): HTMLButtonElement {
+  const button = [...root.querySelectorAll('header button')].find(
+    (candidate) => candidate.textContent.trim() === 'Tools',
+  );
+  if (!(button instanceof HTMLButtonElement)) {
+    throw new Error('No Tools button rendered.');
+  }
+  return button;
+}
+
+function toolsList(root: HTMLElement): HTMLElement {
+  const target = root.querySelector<HTMLElement>(
+    `#${toolsButton(root).getAttribute('aria-controls') ?? 'missing'}`,
+  );
+  if (!target) {
+    throw new Error("The Tools button's controlled list is missing.");
+  }
+  return target;
+}
+
+function toolLink(list: HTMLElement, name: string): HTMLAnchorElement {
+  const link = [...list.querySelectorAll('a')].find(
+    (candidate) => candidate.textContent.trim() === name,
+  );
+  if (!link) {
+    throw new Error(`No link to ${name} in the Tools list.`);
+  }
+  return link;
+}
+
 /** What the browser fires on the Menu popover when it opens or closes. */
 function popoverToggleEvent(newState: 'open' | 'closed'): Event {
   return Object.assign(new Event('toggle'), {
@@ -126,6 +156,17 @@ function fakePopover(element: HTMLElement): void {
       element.dispatchEvent(popoverToggleEvent('closed'));
     },
   });
+}
+
+/** Renders `url` with the Tools dropdown open. */
+async function renderWithToolsOpen(
+  url = '/',
+): Promise<{ fixture: ComponentFixture<SiteHeader>; root: HTMLElement }> {
+  const { fixture, root } = await render(url);
+  fakePopover(toolsList(root));
+  toolsList(root).showPopover();
+  await fixture.whenStable();
+  return { fixture, root };
 }
 
 describe('SiteHeader', () => {
@@ -265,6 +306,121 @@ describe('SiteHeader', () => {
     await fixture.whenStable();
 
     expect(menuButton(root).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('has a Tools dropdown: a button that discloses a popover list of links to each Tool', async () => {
+    const { root } = await render('/other-tool');
+
+    const button = toolsButton(root);
+    expect(button.getAttribute('type')).toBe('button');
+    expect(button.getAttribute('popovertarget')).toBe(button.getAttribute('aria-controls'));
+    expect(button.querySelector('wt-icon svg')).not.toBeNull();
+    expect(button.closest('nav')?.getAttribute('aria-label')).toBe('Tools');
+
+    const list = toolsList(root);
+    expect(list.getAttribute('popover')).toBe('auto');
+    expect(links(list)).toEqual([
+      ['Test Tool', '/test-tool', null],
+      ['Other Tool', '/other-tool', 'page'],
+    ]);
+  });
+
+  it('builds the Tools dropdown as plain links, not as an ARIA menu', async () => {
+    const { root } = await render('/test-tool');
+
+    expect(toolsButton(root).getAttribute('aria-haspopup')).toBeNull();
+    expect(toolsList(root).querySelectorAll('[role]')).toHaveLength(0);
+    expect(toolsList(root).getAttribute('role')).toBeNull();
+  });
+
+  it('has no Tools dropdown while no Tool is registered', async () => {
+    const { root } = await render('/', []);
+
+    const buttons = [...root.querySelectorAll('button')].map((button) => button.textContent.trim());
+    expect(buttons).toEqual(['Menu']);
+  });
+
+  it("marks the Tools button active on a Tool's page, and only there", async () => {
+    const onTool = await render('/test-tool');
+    expect(toolsButton(onTool.root).hasAttribute('data-active')).toBe(true);
+
+    await TestBed.inject(Router).navigateByUrl('/settings');
+    await onTool.fixture.whenStable();
+
+    expect(toolsButton(onTool.root).hasAttribute('data-active')).toBe(false);
+  });
+
+  it('reads "Herramientas" on the Tools button in Spanish', async () => {
+    const { fixture, root } = await render('/');
+    TestBed.inject(TranslocoService).setActiveLang('es');
+    await fixture.whenStable();
+
+    expect(
+      [...root.querySelectorAll('header button')].map((button) => button.textContent.trim()),
+    ).toContain('Herramientas');
+  });
+
+  // jsdom has no Popover API: the button opening the list and light dismiss are
+  // covered by e2e/shell.spec.ts. These check the state the button announces and
+  // the closing the header does itself.
+  it('announces whether the Tools dropdown is open', async () => {
+    const { fixture, root } = await render();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
+
+    toolsList(root).dispatchEvent(popoverToggleEvent('open'));
+    await fixture.whenStable();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
+
+    toolsList(root).dispatchEvent(popoverToggleEvent('closed'));
+    await fixture.whenStable();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes the Tools dropdown on Escape and gives focus back to its button', async () => {
+    const { fixture, root } = await renderWithToolsOpen('/');
+    // jsdom's stylesheet hides a popover it cannot open, so the link cannot take focus first.
+    const link = toolLink(toolsList(root), 'Other Tool');
+    expect(document.activeElement).not.toBe(toolsButton(root));
+
+    link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await fixture.whenStable();
+
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(toolsButton(root));
+  });
+
+  it('closes the Tools dropdown when a Tool is chosen', async () => {
+    const { fixture, root } = await renderWithToolsOpen('/');
+
+    toolLink(toolsList(root), 'Other Tool').click();
+    await fixture.whenStable();
+
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
+    expect(TestBed.inject(Router).url).toBe('/other-tool');
+  });
+
+  it('closes the Tools dropdown when the current Tool is chosen again', async () => {
+    const { fixture, root } = await renderWithToolsOpen('/test-tool');
+
+    toolLink(toolsList(root), 'Test Tool').click();
+    await fixture.whenStable();
+
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes the Tools dropdown when focus moves on past it, but not back to its button', async () => {
+    const { fixture, root } = await renderWithToolsOpen('/');
+    const list = toolsList(root);
+
+    list.dispatchEvent(new FocusEvent('focusout', { relatedTarget: toolsButton(root) }));
+    await fixture.whenStable();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
+
+    list.dispatchEvent(
+      new FocusEvent('focusout', { relatedTarget: root.querySelector('a[href="/settings"]') }),
+    );
+    await fixture.whenStable();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
   });
 
   it('has no axe violations', async () => {

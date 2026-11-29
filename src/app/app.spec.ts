@@ -74,7 +74,8 @@ describe('the app shell', () => {
   it("marks the current Tool's link in the Tools navigation", async () => {
     const { page } = await setUp('/test-tool');
 
-    const links = [...page.querySelectorAll('header nav a')];
+    // The first Tools navigation: the inline one (the Tools dropdown lists the same links).
+    const links = [...(page.querySelector('header nav')?.querySelectorAll('a') ?? [])];
     expect(
       links.map((link) => [link.textContent.trim(), link.getAttribute('aria-current')]),
     ).toEqual([

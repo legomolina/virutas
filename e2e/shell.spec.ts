@@ -1,6 +1,165 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
+import { appRoutes } from './routes';
 
 test.use({ locale: 'en-US' });
+
+/**
+ * How many rows the visible header controls (brand, Tools, Settings, GitHub,
+ * Menu) take up, and how far the header and the page scroll sideways.
+ */
+async function headerLayout(page: Page): Promise<{ rows: number; overflow: number }> {
+  return page.evaluate(() => {
+    const header = document.querySelector('wt-site-header header');
+    if (!header) {
+      throw new Error('No site header on the page.');
+    }
+    const boxes = [...header.querySelectorAll('a, button')]
+      .filter((control) => !control.closest('[popover]') && control.checkVisibility())
+      .map((control) => control.getBoundingClientRect());
+    // Controls on one row overlap vertically; each one entirely below another starts a new row.
+    const rows = new Set(
+      boxes.map((box) => boxes.filter((other) => other.bottom <= box.top).length),
+    ).size;
+    const root = document.documentElement;
+    return {
+      rows,
+      overflow: Math.max(
+        root.scrollWidth - root.clientWidth,
+        header.scrollWidth - header.clientWidth,
+      ),
+    };
+  });
+}
+
+// From 37.5rem up the header is one row. X, where the Tools go inline, is 72rem
+// (1152px), set in site-header.css. When this fails at 1152 or 1280px after adding
+// a Tool, raise X there: the inline Tools no longer fit. Spanish has the longer copy,
+// and a Tool's page shows its link in bold, so every page is checked.
+test.describe('the site header fits on one row', () => {
+  for (const width of [600, 768, 1024, 1152, 1280]) {
+    for (const locale of ['en-US', 'es-ES']) {
+      test.describe(`at ${width}px in ${locale}`, () => {
+        test.use({ locale, viewport: { width, height: 720 } });
+
+        test('on every page, with nothing scrolling sideways', async ({ page }) => {
+          for (const { path } of appRoutes) {
+            await page.goto(path);
+            await expect(page.getByRole('heading', { level: 1 })).not.toBeEmpty();
+
+            expect(await headerLayout(page), path).toEqual({ rows: 1, overflow: 0 });
+          }
+        });
+      });
+    }
+  }
+});
+
+test.describe('the Tools navigation', () => {
+  for (const { width, inline } of [
+    { width: 600, inline: false },
+    { width: 1151, inline: false },
+    { width: 1152, inline: true },
+    { width: 1280, inline: true },
+  ]) {
+    test.describe(`at ${width}px`, () => {
+      test.use({ viewport: { width, height: 720 } });
+
+      test(`is ${inline ? 'inline' : 'the Tools dropdown'}`, async ({ page }) => {
+        await page.goto('/settings');
+        const banner = page.getByRole('banner');
+
+        await expect(banner.getByRole('link', { name: 'Unit Converter' })).toBeVisible({
+          visible: inline,
+        });
+        await expect(banner.getByRole('button', { name: 'Tools' })).toBeVisible({
+          visible: !inline,
+        });
+        await expect(banner.getByRole('link', { name: 'Settings' })).toBeVisible();
+        await expect(banner.getByRole('button', { name: 'Menu' })).toBeHidden();
+      });
+    });
+  }
+});
+
+test.describe('the Tools dropdown', () => {
+  test.use({ viewport: { width: 768, height: 720 } });
+
+  const toolsButton = (page: Page): ReturnType<Page['getByRole']> =>
+    page.getByRole('banner').getByRole('button', { name: 'Tools' });
+  const toolLink = (page: Page, name: string): ReturnType<Page['getByRole']> =>
+    page.getByRole('banner').getByRole('link', { name, exact: true });
+
+  test('lists the Tools as links, marking the current one, and Escape closes it', async ({
+    page,
+  }) => {
+    await page.goto('/bevel-fence-calculator');
+    await expect(toolsButton(page)).toHaveAttribute('data-active', '');
+    await expect(toolLink(page, 'Unit Converter')).toBeHidden();
+
+    await toolsButton(page).click();
+
+    await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'true');
+    await expect(toolLink(page, 'Unit Converter')).toBeVisible();
+    await expect(toolLink(page, 'Bevel Fence Calculator')).toHaveAttribute('aria-current', 'page');
+    await expect(toolLink(page, 'Cut Optimizer')).not.toHaveAttribute('aria-current');
+
+    await page.keyboard.press('Tab');
+    await expect(toolLink(page, 'Unit Converter')).toBeFocused();
+    await page.keyboard.press('Escape');
+
+    await expect(toolLink(page, 'Unit Converter')).toBeHidden();
+    await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(toolsButton(page)).toBeFocused();
+  });
+
+  test('is not marked active away from a Tool', async ({ page }) => {
+    await page.goto('/settings');
+
+    await expect(toolsButton(page)).not.toHaveAttribute('data-active');
+  });
+
+  test('closes on a click outside it', async ({ page }) => {
+    await page.goto('/settings');
+    await toolsButton(page).click();
+    await expect(toolLink(page, 'Cut Optimizer')).toBeVisible();
+
+    await page.getByRole('heading', { level: 1 }).click();
+
+    await expect(toolLink(page, 'Cut Optimizer')).toBeHidden();
+    await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  test('closes when a Tool is chosen', async ({ page }) => {
+    await page.goto('/settings');
+    await toolsButton(page).click();
+
+    await toolLink(page, 'Cut Optimizer').click();
+
+    await expect(page).toHaveURL('/cut-optimizer');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Cut Optimizer');
+    await expect(toolLink(page, 'Cut Optimizer')).toBeHidden();
+    await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'false');
+    await expect(toolsButton(page)).toHaveAttribute('data-active', '');
+  });
+
+  test('closes when focus moves on past it, so it never covers what has focus', async ({
+    page,
+  }) => {
+    await page.goto('/settings');
+    await toolsButton(page).click();
+    await page.keyboard.press('Tab');
+    await expect(toolLink(page, 'Unit Converter')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await expect(toolLink(page, 'Cut Optimizer')).toBeFocused();
+
+    await page.keyboard.press('Tab');
+
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeFocused();
+    await expect(toolLink(page, 'Cut Optimizer')).toBeHidden();
+  });
+});
 
 test('the skip link is the first stop and moves focus to the main content', async ({ page }) => {
   await page.goto('/no-such-page');

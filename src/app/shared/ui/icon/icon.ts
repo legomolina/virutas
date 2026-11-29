@@ -1,6 +1,7 @@
 import { Component, input } from '@angular/core';
 import {
   LucideArrowRight,
+  LucideChevronDown,
   LucideMenu,
   LucidePrinter,
   LucideSlidersHorizontal,
@@ -11,6 +12,7 @@ import {
 /** The icons the app uses (Lucide names, plus bundled brand marks). Add a name here and a case in `icon.html` to use another. */
 export type IconName =
   | 'arrow-right'
+  | 'chevron-down'
   | 'github'
   | 'menu'
   | 'printer'
@@ -29,6 +31,7 @@ export type IconName =
   selector: 'wt-icon',
   imports: [
     LucideArrowRight,
+    LucideChevronDown,
     LucideMenu,
     LucidePrinter,
     LucideSlidersHorizontal,
