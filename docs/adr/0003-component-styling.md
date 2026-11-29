@@ -28,10 +28,10 @@ Every UI building block is an Angular `@Component` with emulated (scoped) styles
 
 The design lives in two artifacts, kept in sync:
 
-- **Design system** (https://claude.ai/artifact/7WbCYr1KNbFfmVqsvCyoRs): tokens, components and patterns (buttons, fields, the app header and Menu, dialogs, icons).
-- **Screens** (https://claude.ai/artifact/NTuHFqmZ3SMUh7ekcm4TBZ): the pages (home, each Tool, settings) and the shared shell pieces they import, built with the design system and its tokens.
+- **Design system** (https://claude.ai/artifact/7WbCYr1KNbFfmVqsvCyoRs): tokens, components and patterns, each with its states (buttons, fields, the site header and the Menu, dialogs, icons).
+- **Screens** (https://claude.ai/artifact/NTuHFqmZ3SMUh7ekcm4TBZ): the pages and how each one lays out at each width, including the site header across widths. It holds an installed copy of the design system's tokens and reference sheets of it (colours, type, spacing, components).
 
-A design change that touches a token, a component or a pattern updates both artifacts: the design system first, then every screen that shows it. A change that only touches a page updates the screens artifact alone. When the design system's tokens change, refresh the repo's snapshot as described above. Decided on 2026-11-29, while planning the header and Tool card styling epic.
+A design change that touches a token, a component or a pattern (its look or its states) updates both artifacts: the design system first, then the screens, including their copy of the tokens and reference sheets. A change that only touches a page, or how a page lays out, updates the screens artifact alone. When the design system's tokens change, refresh the repo's snapshot as described above. Decided on 2026-11-29 (#172).
 
 ## Fonts
 
