@@ -42,21 +42,21 @@ export class ToastStore {
   readonly toasts = this.state.asReadonly();
 
   /**
-   * Opens `toast` after the others, or in place of the open toast with the same
-   * `key`.
+   * Opens `toast` after the others. With the same `key` as an open toast, it
+   * takes that toast's place and id instead, so the toast on screen is updated
+   * in place (it keeps focus and does not open again).
    *
    * @returns the id that dismisses it.
    */
   show(toast: NewToast): number {
+    const replaced = this.state().find((open) => toast.key !== undefined && open.key === toast.key);
+    if (replaced) {
+      const shown: ShownToast = { ...toast, id: replaced.id };
+      this.state.update((toasts) => toasts.map((open) => (open === replaced ? shown : open)));
+      return shown.id;
+    }
     const shown: ShownToast = { ...toast, id: this.nextId++ };
-    this.state.update((toasts) => {
-      const replaced = toasts.findIndex(
-        (open) => toast.key !== undefined && open.key === toast.key,
-      );
-      return replaced === -1
-        ? [...toasts, shown]
-        : toasts.map((open, index) => (index === replaced ? shown : open));
-    });
+    this.state.update((toasts) => [...toasts, shown]);
     return shown.id;
   }
 

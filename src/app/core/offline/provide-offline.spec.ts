@@ -227,22 +227,26 @@ describe('provideOffline', () => {
     expect(reloadPage).not.toHaveBeenCalled();
   });
 
-  it('stops checking for new versions once the app is destroyed', () => {
+  it('stops checking for and offering new versions once the app is destroyed', () => {
     const { worker } = setUp();
+    const store = TestBed.inject(ToastStore);
 
     TestBed.resetTestingModule();
     becomes('visible');
     versionReady(worker);
 
     expect(worker.checkForUpdate).toHaveBeenCalledTimes(1);
+    expect(store.toasts()).toEqual([]);
   });
 
   it('neither checks nor offers versions when the service worker is off', () => {
     const { worker } = setUp({ isEnabled: false });
 
     becomes('visible');
+    versionReady(worker);
 
     expect(worker.checkForUpdate).not.toHaveBeenCalled();
+    expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
   });
 
   it('stops watching the service worker once the app is destroyed', () => {

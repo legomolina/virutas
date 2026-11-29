@@ -220,15 +220,22 @@ test('the notifications region is on every page, between the main content and th
 
     const region = page.getByRole('region', { name: 'Notifications' });
     await expect(region, path).toBeAttached();
-    const gap = await page.evaluate(() => {
+    const layout = await page.evaluate(() => {
       const main = document.querySelector('main');
+      const toaster = document.querySelector('wt-toaster');
       const footer = document.querySelector('wt-site-footer');
-      if (!main || !footer) {
-        throw new Error('No main content or footer.');
+      if (!main || !toaster || !footer) {
+        throw new Error('No main content, toaster or footer.');
       }
-      return footer.getBoundingClientRect().top - main.getBoundingClientRect().bottom;
+      const follows = (before: Element, after: Element): boolean =>
+        Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return {
+        inOrder: follows(main, toaster) && follows(toaster, footer),
+        gap: footer.getBoundingClientRect().top - main.getBoundingClientRect().bottom,
+      };
     });
-    expect(gap, path).toBe(0);
+    expect(layout.inOrder, path).toBe(true);
+    expect(layout.gap, path).toBeCloseTo(0, 1);
   }
 });
 

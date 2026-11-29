@@ -220,6 +220,25 @@ describe('the app shell', () => {
       await expectNoAxeViolations(page);
     });
 
+    it('updates a toast replaced through its key in place, keeping focus on it', async () => {
+      const { page, fixture } = await setUp('/');
+      document.body.append(page);
+      const store = TestBed.inject(ToastStore);
+      store.show({ title: { key: 'app.update.title' }, key: 'shared' });
+      await fixture.whenStable();
+      const close = notifications(page)?.querySelector<HTMLButtonElement>('button');
+      close?.focus();
+
+      store.show({ title: { key: 'notFound.title' }, key: 'shared' });
+      await fixture.whenStable();
+
+      expect(notifications(page)?.querySelector('ol > li p')?.textContent.trim()).toBe(
+        'Page not found',
+      );
+      expect(document.activeElement).toBe(close);
+      page.remove();
+    });
+
     it('closes a toast with its close button', async () => {
       const { page, fixture } = await setUp('/');
       TestBed.inject(ToastStore).show({ title: { key: 'app.update.title' } });

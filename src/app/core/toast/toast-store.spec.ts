@@ -68,16 +68,31 @@ describe('ToastStore', () => {
     expect(store.toasts()).toEqual([]);
   });
 
-  it('replaces the open toast with the same key in place, instead of stacking another', () => {
+  it('replaces the open toast with the same key in place, keeping its id, instead of stacking another', () => {
     store.show(SAVED);
     const replaced = store.show({ ...NOT_FOUND, key: 'shared' });
     store.show({ title: { key: 'shell.privacy' } });
 
     const replacement = store.show({ title: { key: 'notFound.home' }, key: 'shared' });
 
+    expect(store.toasts()[1]).toEqual({
+      title: { key: 'notFound.home' },
+      key: 'shared',
+      id: replaced,
+    });
+    expect(replacement).toBe(replaced);
     expect(titles(store)).toEqual(['settings.reset.heading', 'notFound.home', 'shell.privacy']);
-    expect(store.toasts()[1]?.id).toBe(replacement);
-    expect(replacement).not.toBe(replaced);
+  });
+
+  it('gives the next new toast an id of its own after a replacement', () => {
+    const first = store.show({ ...SAVED, key: 'shared' });
+    store.show({ ...NOT_FOUND, key: 'shared' });
+
+    const next = store.show(SAVED);
+
+    expect(next).not.toBe(first);
+    store.dismiss(first);
+    expect(titles(store)).toEqual(['settings.reset.heading']);
   });
 
   it('stacks toasts with different keys', () => {
@@ -123,13 +138,13 @@ describe('ToastStore', () => {
   });
 
   it('runs nothing for an action of a toast that is no longer open', () => {
-    const reload = { label: { key: 'confirm.cancel' }, run: vi.fn() };
-    const id = store.show({ ...SAVED, actions: [reload] });
+    const cancel = { label: { key: 'confirm.cancel' }, run: vi.fn() };
+    const id = store.show({ ...SAVED, actions: [cancel] });
     store.dismiss(id);
 
-    store.choose({ id, action: reload });
+    store.choose({ id, action: cancel });
 
-    expect(reload.run).not.toHaveBeenCalled();
+    expect(cancel.run).not.toHaveBeenCalled();
   });
 
   it("runs nothing for an action that is not the toast's own", () => {
