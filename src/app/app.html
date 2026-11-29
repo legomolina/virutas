@@ -3,4 +3,9 @@
 <main #main id="main-content" tabindex="-1">
   <router-outlet />
 </main>
+<wt-toaster
+  [toasts]="toastStore.toasts()"
+  (action)="toastStore.choose($event)"
+  (dismiss)="toastStore.dismiss($event)"
+/>
 <wt-site-footer />
