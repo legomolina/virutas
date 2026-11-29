@@ -10,16 +10,18 @@ async function render(): Promise<{
   fixture: ComponentFixture<SiteFooter>;
   root: HTMLElement;
   select: HTMLSelectElement;
+  theme: HTMLSelectElement;
 }> {
   TestBed.configureTestingModule({ imports: [translocoTesting()] });
   const fixture = TestBed.createComponent(SiteFooter);
   await fixture.whenStable();
   const root = fixture.nativeElement as HTMLElement;
-  const select = root.querySelector('select');
-  if (!select) {
-    throw new Error('No language picker rendered.');
+  const select = root.querySelector<HTMLSelectElement>('select#language');
+  const theme = root.querySelector<HTMLSelectElement>('select#theme');
+  if (!select || !theme) {
+    throw new Error('A picker is missing.');
   }
-  return { fixture, root, select };
+  return { fixture, root, select, theme };
 }
 
 async function choose(
@@ -85,6 +87,59 @@ describe('SiteFooter', () => {
     await choose(fixture, select, 'tlh');
 
     expect(TestBed.inject(TranslocoService).getActiveLang()).toBe('en');
+  });
+
+  it('has a labelled Theme picker offering System, Light and Dark, with the current one selected', async () => {
+    const { theme } = await render();
+
+    expect([...theme.labels].map((label) => label.textContent.trim())).toEqual(['Theme']);
+    expect(
+      [...theme.options].map((option) => [
+        option.value,
+        option.textContent.trim(),
+        option.selected,
+      ]),
+    ).toEqual([
+      ['system', 'System', true],
+      ['light', 'Light', false],
+      ['dark', 'Dark', false],
+    ]);
+  });
+
+  it('changes the Theme in the store when the user picks one, and in Spanish', async () => {
+    const { fixture, theme } = await render();
+
+    await choose(fixture, theme, 'dark');
+
+    expect(TestBed.inject(SettingsStore).theme()).toBe('dark');
+
+    TestBed.inject(TranslocoService).setActiveLang('es');
+    await fixture.whenStable();
+
+    expect([...theme.labels].map((label) => label.textContent.trim())).toEqual(['Tema']);
+    expect([...theme.options].map((option) => option.textContent.trim())).toEqual([
+      'Sistema',
+      'Claro',
+      'Oscuro',
+    ]);
+  });
+
+  it('selects the Theme chosen elsewhere', async () => {
+    const { fixture, theme } = await render();
+
+    TestBed.inject(SettingsStore).setTheme('light');
+    await fixture.whenStable();
+
+    expect(theme.value).toBe('light');
+  });
+
+  it('ignores a value that is not a Theme', async () => {
+    const { fixture, theme } = await render();
+    theme.add(new Option('Sepia', 'sepia'));
+
+    await choose(fixture, theme, 'sepia');
+
+    expect(TestBed.inject(SettingsStore).theme()).toBe('system');
   });
 
   it('has no axe violations', async () => {

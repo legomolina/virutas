@@ -21,8 +21,18 @@ p {
   max-inline-size: 26.25rem;
 }
 
-div {
+/* The pickers wrap below the text when they do not fit, and stack when one row does not. */
+footer > div {
   display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4) var(--space-6);
+  align-items: center;
+}
+
+/* A label and its select always stay on one line. */
+footer > div > div {
+  display: flex;
+  flex-wrap: nowrap;
   gap: var(--space-3);
   align-items: center;
 }
