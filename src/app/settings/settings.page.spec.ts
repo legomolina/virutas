@@ -187,13 +187,55 @@ describe('the settings page', () => {
     expect(select(page, 'Idioma')).toBe(language);
   });
 
+  it("shows the store's Theme, with its hint, and changes it when the user picks another", async () => {
+    const { page, fixture } = await openSettings();
+    const store = TestBed.inject(SettingsStore);
+    expect(radios(page, 'Theme')).toEqual([
+      ['System', true],
+      ['Light', false],
+      ['Dark', false],
+    ]);
+    expect(page.querySelector('main')?.textContent).toContain(
+      "System follows your device's setting.",
+    );
+
+    radio(page, 'Dark').click();
+    await fixture.whenStable();
+    expect(store.theme()).toBe('dark');
+    expect(radios(page, 'Theme')).toEqual([
+      ['System', false],
+      ['Light', false],
+      ['Dark', true],
+    ]);
+
+    store.setTheme('light');
+    await fixture.whenStable();
+    expect(radios(page, 'Theme')[1]).toEqual(['Light', true]);
+
+    radio(page, 'System').click();
+    await fixture.whenStable();
+    expect(store.theme()).toBe('system');
+  });
+
+  it('shows the Theme in Spanish', async () => {
+    const { page, fixture } = await openSettings();
+
+    await choose(fixture, select(page, 'Language'), 'Español');
+
+    expect(radios(page, 'Tema')).toEqual([
+      ['Sistema', true],
+      ['Claro', false],
+      ['Oscuro', false],
+    ]);
+  });
+
   it("renders each Tool's settings section, under the Tool's name, after the general settings", async () => {
     const { page } = await openSettings(toolsWithSettings());
 
     expect(sections(page)).toEqual([
       {
         heading: 'General',
-        labels: ['Metric', 'Imperial', 'Imperial precision', 'Language'],
+        labels: ['Metric', 'Imperial', 'Imperial precision', 'Language', 'System', 'Light', 'Dark'],
       },
       { heading: 'Test Tool', labels: ['Test setting'] },
       { heading: 'Saved in this browser', labels: [] },
@@ -267,6 +309,7 @@ describe('the settings page', () => {
       store.setImperialPrecision(64);
       store.setCutOptimizerKerf(5);
       store.setLanguage('es');
+      store.setTheme('dark');
     }
 
     it('explains that Settings are kept only in this browser, next to a danger button', async () => {
@@ -312,6 +355,7 @@ describe('the settings page', () => {
       expect(store.unitSystem()).toBe('metric');
       expect(store.imperialPrecision()).toBe(16);
       expect(store.cutOptimizerSetByUser().kerf).toBe(false);
+      expect(store.theme()).toBe('system');
       expect(document.querySelector('dialog')).toBeNull();
       expect(store.language()).toBe('en');
       expect(page.querySelector('main h1')?.textContent.trim()).toBe('Settings');

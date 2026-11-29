@@ -2,6 +2,7 @@ import {
   chosenSettings,
   isImperialPrecision,
   isSettingLength,
+  isTheme,
   isUnitSystem,
   settingsDocument,
 } from './settings-document.calc';
@@ -135,6 +136,29 @@ describe('chosenSettings', () => {
     const chosen = { unitSystem: 'imperial', imperialPrecision: 8, trimMillimetres: 6 } as const;
 
     expect(chosenSettings(settingsDocument(chosen))).toEqual(chosen);
+  });
+});
+
+describe('Theme in the settings document', () => {
+  it.each(['light', 'dark'] as const)('saves and reads back %s', (theme) => {
+    expect(settingsDocument({ theme })).toStrictEqual({ version: 1, theme });
+    expect(chosenSettings({ version: 1, theme })).toStrictEqual({ theme });
+  });
+
+  it.each([
+    ['system', 'system'],
+    ['another colour', 'sepia'],
+    ['a different case', 'Dark'],
+    ['a number', 1],
+    ['null', null],
+  ])('drops %s and keeps the other Settings', (_description, theme) => {
+    expect(chosenSettings({ version: 1, theme, unitSystem: 'imperial' })).toStrictEqual({
+      unitSystem: 'imperial',
+    });
+  });
+
+  it.each(['light', 'dark', 'system'])('accepts only light and dark: %s', (value) => {
+    expect(isTheme(value)).toBe(value !== 'system');
   });
 });
 

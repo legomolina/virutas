@@ -8,6 +8,7 @@ import { translocoTesting } from '../../../testing/transloco-testing';
 import type { ImperialPrecision } from '../../shared/measurement/show-length.calc';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
 import { SettingsStorage } from './settings-storage';
+import type { Theme } from './settings-store';
 import { SettingsStore } from './settings-store';
 
 function configure(
@@ -141,6 +142,80 @@ describe('SettingsStore', () => {
       TestBed.inject(TranslocoService).setActiveLang('es');
 
       expect(store.language()).toBe('es');
+    });
+  });
+
+  describe('Theme', () => {
+    it('is System until one is chosen', () => {
+      const store = setUp(['en-GB']);
+
+      expect(store.theme()).toBe('system');
+    });
+
+    it.each(['light', 'dark'] as const)('saves %s', (theme) => {
+      const storage = new FakeSettingsStorage();
+      const store = setUp(['en-GB'], storage);
+
+      store.setTheme(theme);
+
+      expect(store.theme()).toBe(theme);
+      expect(storage.lastSaved).toStrictEqual({ version: 1, theme });
+    });
+
+    it('does not save System: it removes the Theme from the document', () => {
+      const storage = new FakeSettingsStorage({ version: 1, theme: 'dark', unitSystem: 'metric' });
+      const store = setUp(['en-GB'], storage);
+
+      store.setTheme('system');
+
+      expect(store.theme()).toBe('system');
+      expect(storage.lastSaved).toStrictEqual({ version: 1, unitSystem: 'metric' });
+    });
+
+    it('starts from the saved Theme', () => {
+      const store = setUp(['en-GB'], new FakeSettingsStorage({ version: 1, theme: 'dark' }));
+
+      expect(store.theme()).toBe('dark');
+    });
+
+    it('falls back to System for an invalid saved Theme, keeping the other Settings', () => {
+      const store = setUp(
+        ['en-GB'],
+        new FakeSettingsStorage({ version: 1, theme: 'sepia', unitSystem: 'imperial' }),
+      );
+
+      expect(store.theme()).toBe('system');
+      expect(store.unitSystem()).toBe('imperial');
+    });
+
+    it('goes back to System on resetAll, and saves nothing chosen', () => {
+      const storage = new FakeSettingsStorage({ version: 1, theme: 'dark' });
+      const store = setUp(['en-GB'], storage);
+
+      store.resetAll();
+
+      expect(store.theme()).toBe('system');
+      expect(storage.lastSaved).toStrictEqual({ version: 1 });
+    });
+
+    it('follows a change made in another tab, without saving it again', () => {
+      const storage = new FakeSettingsStorage();
+      const store = setUp(['en-GB'], storage);
+
+      storage.changeInAnotherTab({ version: 1, theme: 'light' });
+      expect(store.theme()).toBe('light');
+
+      storage.changeInAnotherTab({ version: 1 });
+      expect(store.theme()).toBe('system');
+      expect(storage.saves).toEqual([]);
+    });
+
+    it('rejects a Theme that is not System, Light or Dark', () => {
+      const store = setUp(['en-GB']);
+
+      expect(() => {
+        store.setTheme('sepia' as Theme);
+      }).toThrow(RangeError);
     });
   });
 

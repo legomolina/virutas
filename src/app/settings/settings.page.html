@@ -30,6 +30,14 @@
     [value]="language()"
     (valueChange)="chooseLanguage($event)"
   />
+  <wt-segmented-control
+    name="theme"
+    [label]="'settings.theme.label' | transloco"
+    [hint]="'settings.theme.hint' | transloco"
+    [options]="themes()"
+    [value]="theme()"
+    (valueChange)="chooseTheme($event)"
+  />
 </section>
 
 @for (section of toolSections.value(); track section.tool.path) {
