@@ -68,7 +68,7 @@ class Host {
  */
 class FakeResizeObserver {
   static readonly instances: FakeResizeObserver[] = [];
-  private readonly callback: ResizeObserverCallback;
+  readonly callback: ResizeObserverCallback;
   readonly observed = new Set<Element>();
 
   constructor(callback: ResizeObserverCallback) {
