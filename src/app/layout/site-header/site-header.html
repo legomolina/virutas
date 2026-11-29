@@ -35,6 +35,7 @@
           aria-controls="site-tools"
           [attr.aria-expanded]="toolsOpen()"
           [attr.data-active]="onToolPage.isActive ? '' : null"
+          (focusout)="toolsFocusLeft($event)"
         >
           {{ 'shell.toolsNav' | transloco }}
           <wt-icon name="chevron-down" size="sm" />
@@ -53,8 +54,8 @@
                 [routerLink]="['/', tool.path]"
                 routerLinkActive
                 ariaCurrentWhenActive="page"
-                (click)="closeTools(false)"
-                (keydown.escape)="closeTools(true)"
+                (click)="closeTools()"
+                (keydown.escape)="escapeTools()"
               >
                 {{ tool.nameKey | transloco }}
               </a>

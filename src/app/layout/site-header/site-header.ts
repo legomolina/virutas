@@ -90,12 +90,16 @@ export class SiteHeader {
     this.menuOpen.set(event.newState === 'open');
   }
 
-  /** Close the Tools dropdown when focus moves on past it, so it never covers what has focus (WCAG 2.4.11). */
+  /**
+   * Close the Tools dropdown when focus leaves it or its button for anywhere
+   * else (Tab past the list, Shift+Tab back from the button), so it never
+   * covers what has focus (WCAG 2.4.11).
+   */
   protected toolsFocusLeft(event: FocusEvent): void {
     const list = this.toolsList()?.nativeElement;
     const button = this.toolsButton()?.nativeElement;
     if (list && button && !stillWithin(event.relatedTarget, list, button)) {
-      this.closeTools(false);
+      this.closeTools();
     }
   }
 
@@ -103,20 +107,21 @@ export class SiteHeader {
     this.toolsOpen.set(event.newState === 'open');
   }
 
-  /**
-   * Close the Tools dropdown: on choosing a Tool (even the current one, which
-   * starts no navigation) and on Escape, which gives focus back to the button.
-   * The browser closes it on Escape too; doing it here as well makes sure focus
-   * goes back.
-   */
-  protected closeTools(refocusButton: boolean): void {
+  /** Close the Tools dropdown, as when a Tool is chosen (even the current one, which starts no navigation). */
+  protected closeTools(): void {
     const list = this.toolsList()?.nativeElement;
     if (list) {
       hide(list);
     }
-    if (refocusButton) {
-      this.toolsButton()?.nativeElement.focus();
-    }
+  }
+
+  /**
+   * Close the Tools dropdown on Escape and give focus back to its button. The
+   * browser does this too; doing it here as well makes sure focus goes back.
+   */
+  protected escapeTools(): void {
+    this.closeTools();
+    this.toolsButton()?.nativeElement.focus();
   }
 
   private closeMenu(): void {

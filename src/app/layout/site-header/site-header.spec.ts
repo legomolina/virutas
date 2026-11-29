@@ -380,6 +380,7 @@ describe('SiteHeader', () => {
     const { fixture, root } = await renderWithToolsOpen('/');
     // jsdom's stylesheet hides a popover it cannot open, so the link cannot take focus first.
     const link = toolLink(toolsList(root), 'Other Tool');
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
     expect(document.activeElement).not.toBe(toolsButton(root));
 
     link.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -391,6 +392,7 @@ describe('SiteHeader', () => {
 
   it('closes the Tools dropdown when a Tool is chosen', async () => {
     const { fixture, root } = await renderWithToolsOpen('/');
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
 
     toolLink(toolsList(root), 'Other Tool').click();
     await fixture.whenStable();
@@ -401,6 +403,7 @@ describe('SiteHeader', () => {
 
   it('closes the Tools dropdown when the current Tool is chosen again', async () => {
     const { fixture, root } = await renderWithToolsOpen('/test-tool');
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
 
     toolLink(toolsList(root), 'Test Tool').click();
     await fixture.whenStable();
@@ -416,10 +419,28 @@ describe('SiteHeader', () => {
     await fixture.whenStable();
     expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
 
+    toolsButton(root).dispatchEvent(
+      new FocusEvent('focusout', { relatedTarget: toolLink(list, 'Other Tool') }),
+    );
+    await fixture.whenStable();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
+
     list.dispatchEvent(
       new FocusEvent('focusout', { relatedTarget: root.querySelector('a[href="/settings"]') }),
     );
     await fixture.whenStable();
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('closes the Tools dropdown when focus moves back past its button, as with Shift+Tab', async () => {
+    const { fixture, root } = await renderWithToolsOpen('/');
+    expect(toolsButton(root).getAttribute('aria-expanded')).toBe('true');
+
+    toolsButton(root).dispatchEvent(
+      new FocusEvent('focusout', { relatedTarget: root.querySelector('header a[href="/"]') }),
+    );
+    await fixture.whenStable();
+
     expect(toolsButton(root).getAttribute('aria-expanded')).toBe('false');
   });
 

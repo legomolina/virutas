@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { appRoutes } from './routes';
 
@@ -38,7 +38,11 @@ async function headerLayout(page: Page): Promise<{ rows: number; overflow: numbe
 // and a Tool's page shows its link in bold, so every page is checked.
 test.describe('the site header fits on one row', () => {
   for (const width of [600, 768, 1024, 1152, 1280]) {
-    for (const locale of ['en-US', 'es-ES']) {
+    // The settings link's text proves the language under test is the one shown.
+    for (const { locale, settings } of [
+      { locale: 'en-US', settings: 'Settings' },
+      { locale: 'es-ES', settings: 'Ajustes' },
+    ]) {
       test.describe(`at ${width}px in ${locale}`, () => {
         test.use({ locale, viewport: { width, height: 720 } });
 
@@ -46,6 +50,11 @@ test.describe('the site header fits on one row', () => {
           for (const { path } of appRoutes) {
             await page.goto(path);
             await expect(page.getByRole('heading', { level: 1 })).not.toBeEmpty();
+            await expect(
+              page.getByRole('banner').getByRole('link', { name: settings }),
+            ).toBeVisible();
+            // Measure with the self-hosted fonts in place, not the narrower fallback.
+            await page.evaluate(async () => document.fonts.ready);
 
             expect(await headerLayout(page), path).toEqual({ rows: 1, overflow: 0 });
           }
@@ -85,9 +94,9 @@ test.describe('the Tools navigation', () => {
 test.describe('the Tools dropdown', () => {
   test.use({ viewport: { width: 768, height: 720 } });
 
-  const toolsButton = (page: Page): ReturnType<Page['getByRole']> =>
+  const toolsButton = (page: Page): Locator =>
     page.getByRole('banner').getByRole('button', { name: 'Tools' });
-  const toolLink = (page: Page, name: string): ReturnType<Page['getByRole']> =>
+  const toolLink = (page: Page, name: string): Locator =>
     page.getByRole('banner').getByRole('link', { name, exact: true });
 
   test('lists the Tools as links, marking the current one, and Escape closes it', async ({
@@ -124,7 +133,8 @@ test.describe('the Tools dropdown', () => {
     await toolsButton(page).click();
     await expect(toolLink(page, 'Cut Optimizer')).toBeVisible();
 
-    await page.getByRole('heading', { level: 1 }).click();
+    // The header's top padding, away from every control and from the list below the header.
+    await page.getByRole('banner').click({ position: { x: 450, y: 4 } });
 
     await expect(toolLink(page, 'Cut Optimizer')).toBeHidden();
     await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'false');
@@ -158,6 +168,18 @@ test.describe('the Tools dropdown', () => {
 
     await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeFocused();
     await expect(toolLink(page, 'Cut Optimizer')).toBeHidden();
+  });
+
+  test('closes when focus moves back past its button', async ({ page }) => {
+    await page.goto('/settings');
+    await toolsButton(page).click();
+    await expect(toolLink(page, 'Unit Converter')).toBeVisible();
+
+    await page.keyboard.press('Shift+Tab');
+
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Virutas' })).toBeFocused();
+    await expect(toolLink(page, 'Unit Converter')).toBeHidden();
+    await expect(toolsButton(page)).toHaveAttribute('aria-expanded', 'false');
   });
 });
 
