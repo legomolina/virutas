@@ -2,7 +2,10 @@ import { Component, input } from '@angular/core';
 import {
   LucideArrowRight,
   LucideChevronDown,
+  LucideCircleCheck,
+  LucideInfo,
   LucideMenu,
+  LucideOctagonX,
   LucidePrinter,
   LucideSlidersHorizontal,
   LucideTriangleExclamationPoint,
@@ -13,8 +16,11 @@ import {
 export type IconName =
   | 'arrow-right'
   | 'chevron-down'
+  | 'circle-check'
   | 'github'
+  | 'info'
   | 'menu'
+  | 'octagon-x'
   | 'printer'
   | 'sliders-horizontal'
   | 'triangle-exclamation-point'
@@ -32,7 +38,10 @@ export type IconName =
   imports: [
     LucideArrowRight,
     LucideChevronDown,
+    LucideCircleCheck,
+    LucideInfo,
     LucideMenu,
+    LucideOctagonX,
     LucidePrinter,
     LucideSlidersHorizontal,
     LucideTriangleExclamationPoint,

@@ -1,0 +1,31 @@
+<wt-icon toast-icon [name]="icon()" />
+<div toast-text>
+  <p [id]="titleId" toast-title>{{ title().key | transloco: title().params }}</p>
+  @if (description(); as description) {
+    <p>{{ description.key | transloco: description.params }}</p>
+  }
+</div>
+<button
+  type="button"
+  toast-close
+  [attr.aria-label]="'toast.close' | transloco"
+  [attr.aria-describedby]="titleId"
+  (click)="dismiss.emit()"
+>
+  <wt-icon name="x" />
+</button>
+@if (actions().length > 0) {
+  <div toast-actions>
+    @for (item of actions(); track $index) {
+      @if (item.href; as href) {
+        <a toast-action [routerLink]="href" (click)="action.emit(item)">{{
+          item.label.key | transloco: item.label.params
+        }}</a>
+      } @else {
+        <button type="button" toast-action (click)="action.emit(item)">
+          {{ item.label.key | transloco: item.label.params }}
+        </button>
+      }
+    }
+  </div>
+}
