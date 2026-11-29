@@ -51,9 +51,14 @@ _Spanish_: Imperial
 ### Settings
 
 **Settings**:
-The woodworker's preferences that outlast a single Job and a single visit: the global ones (preferred Unit System, Imperial precision, language) and each Tool's defaults, such as the Kerf a new Cutting Plan starts from. Only the values the woodworker chose are kept; the rest follow the browser or the Unit System. Not the values of the Job in progress.
+The woodworker's preferences that outlast a single Job and a single visit: the global ones (preferred Unit System, Imperial precision, language, Theme) and each Tool's defaults, such as the Kerf a new Cutting Plan starts from. Only the values the woodworker chose are kept; the rest follow the browser or the Unit System. Not the values of the Job in progress.
 _Avoid_: Preferences, config, options, using "settings" for the values of the current Job
 _Spanish_: Ajustes
+
+**Theme**:
+The colour scheme the site is shown in: System (follows the device's light or dark preference), Light or Dark. System is the default.
+_Avoid_: Mode, appearance, colour scheme, skin
+_Spanish_: Tema (System: Sistema, Light: Claro, Dark: Oscuro)
 
 ### Cut Optimizer
 

@@ -46,6 +46,13 @@
       "inch": "in"
     },
     "language": "Language",
+    "theme": {
+      "label": "Theme",
+      "hint": "System follows your device's setting.",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "reset": {
       "heading": "Saved in this browser",
       "explanation": "Settings are kept only in this browser. Resetting clears them and goes back to your browser's language and Unit System and every default.",

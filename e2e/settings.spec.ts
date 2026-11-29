@@ -25,6 +25,33 @@ test('the Unit System is chosen with the arrow keys', async ({ page }) => {
   await expect(unitSystem.getByRole('radio', { name: 'Imperial' })).toBeFocused();
 });
 
+test.describe('the Theme', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('Dark turns the page dark and survives a reload', async ({ page }) => {
+    await page.goto('/settings');
+    const colorScheme = async (): Promise<string> =>
+      page.evaluate(() => getComputedStyle(document.documentElement).colorScheme);
+    expect(await colorScheme()).toBe('light');
+    const theme = page.getByRole('radiogroup', { name: 'Theme' });
+    await expect(theme).toHaveAccessibleDescription("System follows your device's setting.");
+    await expect(theme.getByRole('radio', { name: 'System' })).toBeChecked();
+
+    await theme.getByRole('radio', { name: 'Dark' }).check();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await colorScheme()).toBe('dark');
+
+    await page.reload();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    expect(await colorScheme()).toBe('dark');
+    await expect(
+      page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }),
+    ).toBeChecked();
+  });
+});
+
 test('the Imperial precision is described by its hint', async ({ page }) => {
   await page.goto('/settings');
 

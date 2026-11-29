@@ -46,6 +46,13 @@
       "inch": "pulg."
     },
     "language": "Idioma",
+    "theme": {
+      "label": "Tema",
+      "hint": "Sistema sigue el ajuste de tu dispositivo.",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
     "reset": {
       "heading": "Guardado en este navegador",
       "explanation": "Los ajustes se guardan solo en este navegador. Al restablecerlos se borran y vuelven el idioma y el sistema de medida de tu navegador y todos los valores por defecto.",

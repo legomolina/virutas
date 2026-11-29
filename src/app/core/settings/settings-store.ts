@@ -10,15 +10,19 @@ import type { Lang } from '../i18n/langs';
 import { isLang } from '../i18n/langs';
 import type { CutOptimizerDefaults } from './cut-optimizer-defaults.calc';
 import { cutOptimizerDefaults } from './cut-optimizer-defaults.calc';
-import type { ChosenSettings } from './settings-document.calc';
+import type { ChosenSettings, ChosenTheme } from './settings-document.calc';
 import {
   chosenSettings,
   isImperialPrecision,
   isSettingLength,
+  isTheme,
   isUnitSystem,
   settingsDocument,
 } from './settings-document.calc';
 import { SettingsStorage } from './settings-storage';
+
+/** The Theme the site is shown in: System follows the device's light or dark preference. */
+export type Theme = ChosenTheme | 'system';
 
 /** The Cut Optimizer settings a woodworker can set a default for. */
 export type CutOptimizerSetting = 'kerf' | 'trim' | 'minimumOffcutLength';
@@ -70,6 +74,8 @@ export class SettingsStore {
 
   private readonly minimumOffcutLengthState = signal<number | undefined>(undefined);
 
+  private readonly themeState = signal<ChosenTheme | undefined>(undefined);
+
   /** The language the woodworker chose, or `undefined` while it follows the browser. */
   private chosenLanguage: Lang | undefined;
 
@@ -81,6 +87,9 @@ export class SettingsStore {
 
   /** The denominator Imperial lengths are rounded to: 16 shows lengths to the nearest 1/16". */
   readonly imperialPrecision = computed(() => this.imperialPrecisionState() ?? DEFAULT_PRECISION);
+
+  /** The Theme the site is shown in: System follows the device until Light or Dark is chosen. */
+  readonly theme = computed<Theme>(() => this.themeState() ?? 'system');
 
   /**
    * The Kerf, Trim and minimum Offcut length new Cut Optimizer jobs start from, in
@@ -140,6 +149,18 @@ export class SettingsStore {
       throw new RangeError(`Imperial precision must be one of ${IMPERIAL_PRECISIONS.join(', ')}`);
     }
     this.imperialPrecisionState.set(precision);
+    this.save();
+  }
+
+  /**
+   * System is not saved: it removes the Theme from the document.
+   * @throws RangeError when `theme` is not System, Light or Dark.
+   */
+  setTheme(theme: Theme): void {
+    if (theme !== 'system' && !isTheme(theme)) {
+      throw new RangeError('The Theme must be system, light or dark');
+    }
+    this.themeState.set(theme === 'system' ? undefined : theme);
     this.save();
   }
 
@@ -208,6 +229,7 @@ export class SettingsStore {
     this.kerfState.set(chosen.kerfMillimetres);
     this.trimState.set(chosen.trimMillimetres);
     this.minimumOffcutLengthState.set(chosen.minimumOffcutLengthMillimetres);
+    this.themeState.set(chosen.theme);
     this.chosenLanguage = chosen.language;
     const language = chosen.language ?? languageFallback;
     if (language !== undefined && language !== this.transloco.getActiveLang()) {
@@ -237,6 +259,7 @@ export class SettingsStore {
           unitSystem: this.unitSystemState(),
           imperialPrecision: this.imperialPrecisionState(),
           language: this.chosenLanguage,
+          theme: this.themeState(),
           kerfMillimetres: this.kerfState(),
           trimMillimetres: this.trimState(),
           minimumOffcutLengthMillimetres: this.minimumOffcutLengthState(),

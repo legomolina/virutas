@@ -3,6 +3,7 @@ import type { Type } from '@angular/core';
 import { Component, computed, inject, resource } from '@angular/core';
 import { TranslocoPipe, translateSignal } from '@jsverse/transloco';
 import { isLang, LANGUAGE_OPTIONS } from '../core/i18n/langs';
+import type { Theme } from '../core/settings/settings-store';
 import { SettingsStore } from '../core/settings/settings-store';
 import type { ToolEntry } from '../core/tool-registry/tool-entry';
 import { TOOL_REGISTRY } from '../core/tool-registry/tool-registry';
@@ -86,6 +87,20 @@ export default class SettingsPage {
 
   protected readonly language = this.settings.language;
 
+  private readonly system = translateSignal('settings.theme.system');
+
+  private readonly light = translateSignal('settings.theme.light');
+
+  private readonly dark = translateSignal('settings.theme.dark');
+
+  protected readonly themes = computed<readonly SegmentedOption<Theme>[]>(() => [
+    { value: 'system', label: this.system() },
+    { value: 'light', label: this.light() },
+    { value: 'dark', label: this.dark() },
+  ]);
+
+  protected readonly theme = this.settings.theme;
+
   /** Loaded once, when the page opens: a language switch keeps them, and what was typed in them. */
   protected readonly toolSections = resource({
     loader: async () => loadToolSections(this.tools),
@@ -114,6 +129,10 @@ export default class SettingsPage {
     if (denominator !== undefined) {
       this.settings.setImperialPrecision(denominator);
     }
+  }
+
+  protected chooseTheme(theme: Theme): void {
+    this.settings.setTheme(theme);
   }
 
   protected chooseLanguage(language: string): void {
