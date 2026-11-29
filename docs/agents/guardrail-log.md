@@ -6,6 +6,10 @@ Add an entry whenever you add, change or remove a guardrail, or when one catches
 
 Add new entries at the top, in the same shape: a date, then **What happened**, **Root cause** and **Guardrail**. Keep it a list, not a table: Prettier re-aligns a whole table whenever a row widens it, so parallel branches conflict on every line.
 
+- **2026-11-29**
+  - **What happened:** The repo named only the design system artifact. The screens artifact, which holds every page and the shared header, was mentioned nowhere, so a design ticket could update one artifact and leave the other behind.
+  - **Root cause:** No written rule for which artifact a design change belongs in.
+  - **Guardrail:** ADR 0003 ("Design artifacts") names both artifacts and the rule: a change to a token, component or pattern updates both, a change to a page only the screens. `CLAUDE.md` > Styling points to it. No lint rule: the artifacts live outside the repo.
 - **2026-11-27**
   - **What happened:** #149, #150 and #151 were closed by their merged PRs and kept `in-progress`.
   - **Root cause:** `release` (`claude.yml`) keeps `in-progress` while an open PR closes the issue, and nothing removed it once that PR merged.

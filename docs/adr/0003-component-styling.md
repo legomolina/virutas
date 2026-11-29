@@ -24,6 +24,15 @@ Every UI building block is an Angular `@Component` with emulated (scoped) styles
 - Colours become `--<name>`; aliases (`{tape-ink}`) become `var(--tape-ink)`. Spacing, radius and size tokens become `--<name>`. Font families become `--font-<family>`, and each text style becomes a `font` shorthand `--text-<style>` (plus `--text-<style>-letter-spacing` when it sets one), used as `font: var(--text-body)`. There are no size-only tokens: a component sets type with a `--text-*` shorthand, and `font-size` only takes `inherit` (or a future token).
 - The theme follows `prefers-color-scheme` only, but `tokens.css` is ready for a forced theme: light on `:root`, dark inside `@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) }` and again on `:root[data-theme="dark"]`. Each theme also sets `color-scheme`. Only printing sets `data-theme`: paper is white, so `core/print/provide-light-print.ts` forces `data-theme="light"` while the page is printed (or print media is emulated) and gives back what `<html>` had afterwards (#114). Print styles live in each component's own `@media print` block, with tokens and logical properties like any other rule.
 
+## Design artifacts
+
+The design lives in two artifacts, kept in sync:
+
+- **Design system** (https://claude.ai/artifact/7WbCYr1KNbFfmVqsvCyoRs): tokens, components and patterns (buttons, fields, the app header and Menu, dialogs, icons).
+- **Screens** (https://claude.ai/artifact/NTuHFqmZ3SMUh7ekcm4TBZ): the pages (home, each Tool, settings) and the shared shell pieces they import, built with the design system and its tokens.
+
+A design change that touches a token, a component or a pattern updates both artifacts: the design system first, then every screen that shows it. A change that only touches a page updates the screens artifact alone. When the design system's tokens change, refresh the repo's snapshot as described above. Decided on 2026-11-29, while planning the header and Tool card styling epic.
+
 ## Fonts
 
 Self-hosted in `public/fonts/`, with no Google Fonts or other external requests: woff2, latin subset (covers Spanish), and only the weights the design system uses (Barlow 400/500/600, IBM Plex Mono 400/500), each folder with its `OFL.txt`. `font-display: swap`; Barlow 400 is preloaded in `index.html`.

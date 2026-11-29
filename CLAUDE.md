@@ -101,6 +101,8 @@ Runtime i18n with Transloco (`docs/adr/0001-runtime-i18n-with-transloco.md`), se
 
 Full decisions in `docs/adr/0003-component-styling.md`; lint enforces most of them.
 
+- Two design artifacts, kept in sync (ADR 0003, "Design artifacts"): the design system (tokens, components, patterns) and the screens. A design change to a token, component or pattern updates both; a change to a page only updates the screens.
+
 - Every component and directive selector uses the `wt` prefix. A single native element is an attribute selector (`button[wt-button]`); composites and form fields are elements (`<wt-number-field>`). Every building block is a `@Component` with scoped styles, never a styling directive.
 - Reflect inputs that affect styling on the host under the same name (`host: { '[attr.variant]': 'variant()' }`) and style them with `:host([variant="primary"])`.
 - No `::ng-deep`, no `!important`, no BEM, no utility classes. At most one class per selector, kebab-case; prefer element selectors.
