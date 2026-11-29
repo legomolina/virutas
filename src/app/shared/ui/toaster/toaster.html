@@ -1,0 +1,36 @@
+<section [attr.aria-label]="'toaster.label' | transloco">
+  <ol>
+    @for (toast of toasts(); track toast.id) {
+      <li>
+        <wt-toast
+          [title]="toast.title"
+          [description]="toast.description"
+          [actions]="toast.actions ?? []"
+          [variant]="toast.variant"
+          (action)="choose(toast.id, $event)"
+          (dismiss)="dismiss.emit(toast.id)"
+        />
+      </li>
+    }
+  </ol>
+  <div aria-live="polite">
+    @for (toast of polite(); track toast.id) {
+      <div>
+        <p>{{ toast.title.key | transloco: toast.title.params }}</p>
+        @if (toast.description; as description) {
+          <p>{{ description.key | transloco: description.params }}</p>
+        }
+      </div>
+    }
+  </div>
+  <div aria-live="assertive">
+    @for (toast of assertive(); track toast.id) {
+      <div>
+        <p>{{ toast.title.key | transloco: toast.title.params }}</p>
+        @if (toast.description; as description) {
+          <p>{{ description.key | transloco: description.params }}</p>
+        }
+      </div>
+    }
+  </div>
+</section>
