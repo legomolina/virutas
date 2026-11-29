@@ -52,6 +52,29 @@ test.describe('the Theme', () => {
   });
 });
 
+test.describe('the Theme in the footer', () => {
+  test.use({ colorScheme: 'light' });
+
+  test('Dark turns the page dark, shows on the Settings page and survives a reload', async ({
+    page,
+  }) => {
+    await page.goto('/settings');
+    const footerTheme = page.getByRole('contentinfo').getByLabel('Theme');
+
+    await footerTheme.selectOption('dark');
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(
+      page.getByRole('radiogroup', { name: 'Theme' }).getByRole('radio', { name: 'Dark' }),
+    ).toBeChecked();
+
+    await page.reload();
+
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await expect(page.getByRole('contentinfo').getByLabel('Theme')).toHaveValue('dark');
+  });
+});
+
 test('the Imperial precision is described by its hint', async ({ page }) => {
   await page.goto('/settings');
 
