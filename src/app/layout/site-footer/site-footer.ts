@@ -40,9 +40,8 @@ export class SiteFooter {
   }
 
   protected chooseTheme(theme: string): void {
-    const chosen = this.themes().find((option) => option.value === theme);
-    if (chosen?.value === 'system' || chosen?.value === 'light' || chosen?.value === 'dark') {
-      this.settings.setTheme(chosen.value);
+    if (theme === 'system' || theme === 'light' || theme === 'dark') {
+      this.settings.setTheme(theme);
     }
   }
 }
