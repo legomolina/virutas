@@ -6,7 +6,7 @@ import { expectNoAxeViolations } from '../../../../testing/expect-no-axe-violati
 import { translocoTesting } from '../../../../testing/transloco-testing';
 import type { ToastAction } from '../toast/toast';
 import { Toaster } from './toaster';
-import type { OpenToast, ToasterAction } from './toaster';
+import type { ChosenToastAction, OpenToast } from './toaster';
 
 const RESET: ToastAction = { label: { key: 'settings.reset.button' } };
 const CANCEL: ToastAction = { label: { key: 'confirm.cancel' } };
@@ -44,15 +44,56 @@ const OFFLINE_TOAST: OpenToast = {
     <button type="button">Elsewhere</button>
     <wt-toaster
       [toasts]="toasts()"
-      (action)="chosen.push($event)"
-      (dismiss)="dismissed.push($event)"
+      (action)="chosen.push($event); events.push('action')"
+      (dismiss)="dismissed.push($event); events.push('dismiss')"
     />
   `,
 })
 class Host {
   readonly toasts = signal<readonly OpenToast[]>([]);
-  readonly chosen: ToasterAction[] = [];
+  readonly chosen: ChosenToastAction[] = [];
   readonly dismissed: number[] = [];
+  /** Every output, in the order the toaster emitted them. */
+  readonly events: string[] = [];
+
+  /** Removes a toast, as whoever owns the toasts does on dismiss. */
+  remove(id: number): void {
+    this.toasts.update((toasts) => toasts.filter((toast) => toast.id !== id));
+  }
+}
+
+/**
+ * A stand-in for the browser's ResizeObserver, which jsdom lacks: `resize()`
+ * reports a new height for everything observed.
+ */
+class FakeResizeObserver {
+  static readonly instances: FakeResizeObserver[] = [];
+  private readonly callback: ResizeObserverCallback;
+  readonly observed = new Set<Element>();
+
+  constructor(callback: ResizeObserverCallback) {
+    this.callback = callback;
+    FakeResizeObserver.instances.push(this);
+  }
+
+  observe(target: Element): void {
+    this.observed.add(target);
+  }
+
+  unobserve(target: Element): void {
+    this.observed.delete(target);
+  }
+
+  disconnect(): void {
+    this.observed.clear();
+  }
+
+  resize(blockSize: number): void {
+    const entries = [...this.observed].map(
+      (target) => ({ target, contentRect: { height: blockSize } }) as ResizeObserverEntry,
+    );
+    this.callback(entries, this);
+  }
 }
 
 async function render(
@@ -217,6 +258,92 @@ describe('Toaster', () => {
 
     expect(fixture.componentInstance.chosen).toEqual([{ id: 1, action: RESET }]);
     expect(fixture.componentInstance.dismissed).toEqual([1]);
+    expect(fixture.componentInstance.events).toEqual(['action', 'dismiss']);
+  });
+
+  it('gives focus to the next toast when the toast that had it closes', async () => {
+    const { fixture, root } = await render([RESET_TOAST, NOT_FOUND_TOAST, SAVED_TOAST]);
+    const close = button(root, 'Close', 1);
+    close.focus();
+
+    close.click();
+    fixture.componentInstance.remove(2);
+    await fixture.whenStable();
+
+    expect(shownTitles(root)).toEqual(['Reset all settings?', 'Saved in this browser']);
+    expect(document.activeElement).toBe(button(root, 'Close', 1));
+  });
+
+  it('gives focus to the toast before when the last one closes from an action', async () => {
+    const { fixture, root } = await render([NOT_FOUND_TOAST, RESET_TOAST]);
+    const reset = button(root, 'Reset all settings');
+    reset.focus();
+
+    reset.click();
+    fixture.componentInstance.remove(1);
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(button(root, 'Close', 0));
+  });
+
+  it('leaves focus alone when a toast closes while focus is elsewhere', async () => {
+    const { fixture, root } = await render([RESET_TOAST, NOT_FOUND_TOAST]);
+    const elsewhere = root.querySelector<HTMLButtonElement>(':scope > button');
+    button(root, 'Close', 0).click();
+    elsewhere?.focus();
+
+    fixture.componentInstance.remove(1);
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('leaves focus alone until the closed toast actually leaves', async () => {
+    const { fixture, root } = await render([RESET_TOAST, NOT_FOUND_TOAST]);
+    const close = button(root, 'Close', 0);
+    close.focus();
+
+    close.click();
+    await fixture.whenStable();
+
+    expect(document.activeElement).toBe(close);
+  });
+
+  describe('with a ResizeObserver', () => {
+    beforeEach(() => {
+      FakeResizeObserver.instances.length = 0;
+      vi.stubGlobal('ResizeObserver', FakeResizeObserver);
+    });
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      document.documentElement.style.removeProperty('scroll-padding-block-end');
+    });
+
+    function resize(blockSize: number): void {
+      for (const observer of FakeResizeObserver.instances) {
+        observer.resize(blockSize);
+      }
+    }
+
+    it('keeps the page from scrolling focus under it, by its own height', async () => {
+      await render([RESET_TOAST]);
+
+      resize(180);
+
+      expect(document.documentElement.style.getPropertyValue('scroll-padding-block-end')).toBe(
+        '180px',
+      );
+    });
+
+    it('stops reserving room when it goes away', async () => {
+      const { fixture } = await render([RESET_TOAST]);
+      resize(180);
+
+      fixture.destroy();
+
+      expect(document.documentElement.style.getPropertyValue('scroll-padding-block-end')).toBe('');
+    });
   });
 
   it('never moves focus when a toast opens', async () => {
@@ -255,6 +382,7 @@ describe('Toaster', () => {
     expect(announced(root, 'assertive')).toEqual([
       'Página no encontrada No hay ninguna página en esta dirección.',
     ]);
+    expect(announced(root, 'polite')[0]?.startsWith('¿Restablecer todos los ajustes? ')).toBe(true);
     expect(button(root, 'Cancelar').type).toBe('button');
   });
 

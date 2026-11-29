@@ -18,7 +18,7 @@
   <div toast-actions>
     @for (item of actions(); track $index) {
       @if (item.href; as href) {
-        <a toast-action [href]="href" (click)="action.emit(item)">{{
+        <a toast-action [routerLink]="href" (click)="action.emit(item)">{{
           item.label.key | transloco: item.label.params
         }}</a>
       } @else {

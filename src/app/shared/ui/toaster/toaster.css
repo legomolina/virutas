@@ -17,7 +17,7 @@
 
 /* Oldest toast at the top, newest at the bottom; it scrolls past half the viewport. */
 ol {
-  overflow-block: auto;
+  overflow: auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);

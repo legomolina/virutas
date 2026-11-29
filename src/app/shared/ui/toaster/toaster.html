@@ -1,36 +1,28 @@
 <section [attr.aria-label]="'toaster.label' | transloco">
   <ol>
-    @for (toast of toasts(); track toast.id) {
+    @for (toast of toasts(); track toast.id; let index = $index) {
       <li>
         <wt-toast
           [title]="toast.title"
           [description]="toast.description"
           [actions]="toast.actions ?? []"
           [variant]="toast.variant"
-          (action)="choose(toast.id, $event)"
-          (dismiss)="dismiss.emit(toast.id)"
+          (action)="choose(index, toast.id, $event)"
+          (dismiss)="close(index, toast.id)"
         />
       </li>
     }
   </ol>
-  <div aria-live="polite">
-    @for (toast of polite(); track toast.id) {
-      <div>
-        <p>{{ toast.title.key | transloco: toast.title.params }}</p>
-        @if (toast.description; as description) {
-          <p>{{ description.key | transloco: description.params }}</p>
-        }
-      </div>
-    }
-  </div>
-  <div aria-live="assertive">
-    @for (toast of assertive(); track toast.id) {
-      <div>
-        <p>{{ toast.title.key | transloco: toast.title.params }}</p>
-        @if (toast.description; as description) {
-          <p>{{ description.key | transloco: description.params }}</p>
-        }
-      </div>
-    }
-  </div>
+  @for (region of liveRegions(); track region.politeness) {
+    <div [attr.aria-live]="region.politeness">
+      @for (toast of region.toasts; track toast.id) {
+        <div>
+          <p>{{ toast.title.key | transloco: toast.title.params }}</p>
+          @if (toast.description; as description) {
+            <p>{{ description.key | transloco: description.params }}</p>
+          }
+        </div>
+      }
+    </div>
+  }
 </section>

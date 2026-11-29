@@ -1,4 +1,5 @@
 import { Component, computed, input, output } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { Icon } from '../icon/icon';
 import type { IconName } from '../icon/icon';
@@ -12,7 +13,10 @@ export interface ToastText {
   readonly params?: Readonly<Record<string, unknown>>;
 }
 
-/** Something to do about a toast. With `href` it navigates, as a link; otherwise it is a button. */
+/**
+ * Something to do about a toast. With `href`, a path inside the app, it
+ * navigates there as a router link; otherwise it is a button.
+ */
 export interface ToastAction {
   readonly label: ToastText;
   readonly href?: string;
@@ -46,7 +50,7 @@ let nextId = 0;
  */
 @Component({
   selector: 'wt-toast',
-  imports: [Icon, TranslocoPipe],
+  imports: [Icon, RouterLink, TranslocoPipe],
   templateUrl: './toast.html',
   styleUrl: './toast.css',
   host: { '[attr.variant]': 'variant()' },

@@ -1,11 +1,13 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { TranslocoService } from '@jsverse/transloco';
 import { expectNoAxeViolations } from '../../../../testing/expect-no-axe-violations';
 import { translocoTesting } from '../../../../testing/transloco-testing';
 import { Toast } from './toast';
 import type { ToastAction, ToastActions, ToastText, ToastVariant } from './toast';
+import es from '../../../../../public/i18n/es.json';
 
 const RESET: ToastAction = { label: { key: 'settings.reset.button' } };
 const CANCEL: ToastAction = { label: { key: 'confirm.cancel' } };
@@ -34,8 +36,14 @@ class Host {
   dismissals = 0;
 }
 
+@Component({ selector: 'wt-settings-page', template: '' })
+class SettingsPage {}
+
 async function render(): Promise<{ fixture: ComponentFixture<Host>; root: HTMLElement }> {
-  TestBed.configureTestingModule({ imports: [translocoTesting()] });
+  TestBed.configureTestingModule({
+    imports: [translocoTesting()],
+    providers: [provideRouter([{ path: 'settings', component: SettingsPage }])],
+  });
   const fixture = TestBed.createComponent(Host);
   document.body.append(fixture.nativeElement as HTMLElement);
   await fixture.whenStable();
@@ -114,7 +122,10 @@ describe('Toast', () => {
     TestBed.inject(TranslocoService).setActiveLang('es');
     await fixture.whenStable();
 
-    expect(texts(root)[0]).toBe('¿Restablecer todos los ajustes?');
+    expect(texts(root)).toEqual([
+      '¿Restablecer todos los ajustes?',
+      es.settings.reset.confirmMessage,
+    ]);
     expect(actionNames(root)).toEqual(['Restablecer todos los ajustes']);
     expect(control(root, 'Cerrar').tagName).toBe('BUTTON');
   });
@@ -127,28 +138,32 @@ describe('Toast', () => {
 
   it('reflects its variant on its host', async () => {
     const { fixture, root } = await render();
+    const reflected: (string | null)[] = [];
 
-    fixture.componentInstance.variant.set('error');
-    await fixture.whenStable();
-
-    expect(toast(root).getAttribute('variant')).toBe('error');
-  });
-
-  it('draws a decorative icon of its own for each variant', async () => {
-    const { fixture, root } = await render();
-    const variants: ToastVariant[] = ['info', 'success', 'warning', 'error'];
-    const drawings: (string | undefined)[] = [];
-
-    for (const variant of variants) {
+    for (const variant of ['success', 'warning', 'error', 'info'] as const) {
       fixture.componentInstance.variant.set(variant);
       await fixture.whenStable();
-      const icon = toast(root).querySelector('wt-icon[toast-icon]');
-      expect(icon?.getAttribute('aria-hidden')).toBe('true');
-      drawings.push(icon?.querySelector('svg')?.innerHTML);
+      reflected.push(toast(root).getAttribute('variant'));
     }
 
-    expect(new Set(drawings).size).toBe(variants.length);
-    expect(drawings.every((drawing) => drawing !== undefined && drawing !== '')).toBe(true);
+    expect(reflected).toEqual(['success', 'warning', 'error', 'info']);
+  });
+
+  // The design system's icon for each variant, by its Lucide name.
+  it.each([
+    ['info', 'info'],
+    ['success', 'circle-check'],
+    ['warning', 'triangle-exclamation-point'],
+    ['error', 'octagon-x'],
+  ] as const)('draws the decorative %s icon, Lucide %s', async (variant, lucideName) => {
+    const { fixture, root } = await render();
+
+    fixture.componentInstance.variant.set(variant);
+    await fixture.whenStable();
+
+    const icon = toast(root).querySelector('wt-icon[toast-icon]');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(icon?.querySelector('svg')?.classList.contains(`lucide-${lucideName}`)).toBe(true);
   });
 
   it('has no hidden prefix in front of its title, which carries the meaning on its own', async () => {
@@ -221,21 +236,19 @@ describe('Toast', () => {
     expect(fixture.componentInstance.dismissals).toBe(0);
   });
 
-  it('shows an action that navigates as a link', async () => {
+  it('shows an action that navigates as a link, routed inside the app', async () => {
     const { fixture, root } = await render();
     const settings: ToastAction = { label: { key: 'settings.title' }, href: '/settings' };
     fixture.componentInstance.actions.set([settings]);
     await fixture.whenStable();
 
     const link = control(root, 'Settings');
-    link.addEventListener('click', (event) => {
-      event.preventDefault();
-    });
     link.click();
     await fixture.whenStable();
 
     expect(link.tagName).toBe('A');
     expect(link.getAttribute('href')).toBe('/settings');
+    expect(TestBed.inject(Router).url).toBe('/settings');
     expect(fixture.componentInstance.chosen).toEqual([settings]);
   });
 
@@ -244,9 +257,11 @@ describe('Toast', () => {
     const close = control(root, 'Close');
     close.focus();
 
-    close.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    close.dispatchEvent(escape);
     await fixture.whenStable();
 
+    expect(escape.defaultPrevented).toBe(false);
     expect(fixture.componentInstance.dismissals).toBe(0);
     expect(document.activeElement).toBe(close);
   });
