@@ -7,6 +7,7 @@ import { otherTool, testTool } from '../testing/test-tool/test-tool';
 import { translocoTesting } from '../testing/transloco-testing';
 import { App } from './app';
 import { appRoutes } from './app.routes';
+import { ToastStore } from './core/toast/toast-store';
 import { TOOL_REGISTRY } from './core/tool-registry/tool-registry';
 
 async function navigate(fixture: ComponentFixture<App>, url: string): Promise<void> {
@@ -184,6 +185,78 @@ describe('the app shell', () => {
 
     expect(page.querySelector('main h1')?.textContent).toBe('Page not found');
     expect(page.querySelector('main a')?.getAttribute('href')).toBe('/');
+  });
+
+  describe('notifications', () => {
+    function notifications(page: HTMLElement): HTMLElement | null {
+      return page.querySelector('section[aria-label="Notifications"]');
+    }
+
+    it.each(['/', '/test-tool', '/no-such-page'])(
+      'has the notifications region between the main content and the footer at %s',
+      async (url) => {
+        const { page } = await setUp(url);
+
+        const region = notifications(page);
+        expect(region).not.toBeNull();
+        expect(region?.closest('main, footer')).toBeNull();
+        expect(page.querySelector('main ~ wt-toaster ~ wt-site-footer')).not.toBeNull();
+      },
+    );
+
+    it('shows the open toasts, oldest first', async () => {
+      const { page, fixture } = await setUp('/');
+      const store = TestBed.inject(ToastStore);
+
+      store.show({ title: { key: 'app.update.title' } });
+      store.show({ title: { key: 'notFound.title' }, variant: 'error' });
+      await fixture.whenStable();
+
+      expect(
+        [...(notifications(page)?.querySelectorAll('ol > li') ?? [])].map(
+          (item) => item.querySelector('p')?.textContent.trim() ?? '',
+        ),
+      ).toEqual(['A new version of Virutas is ready', 'Page not found']);
+      await expectNoAxeViolations(page);
+    });
+
+    it('closes a toast with its close button', async () => {
+      const { page, fixture } = await setUp('/');
+      TestBed.inject(ToastStore).show({ title: { key: 'app.update.title' } });
+      await fixture.whenStable();
+
+      notifications(page)?.querySelector<HTMLButtonElement>('button[aria-label="Close"]')?.click();
+      await fixture.whenStable();
+
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
+      expect(notifications(page)?.querySelectorAll('li')).toHaveLength(0);
+    });
+
+    it("runs a toast's action when it is chosen, then closes the toast", async () => {
+      const { page, fixture } = await setUp('/');
+      let runs = 0;
+      TestBed.inject(ToastStore).show({
+        title: { key: 'app.update.title' },
+        actions: [
+          {
+            label: { key: 'app.update.reload' },
+            run: (): void => {
+              runs += 1;
+            },
+          },
+        ],
+      });
+      await fixture.whenStable();
+
+      const action = [...(notifications(page)?.querySelectorAll('button') ?? [])].find(
+        (button) => button.textContent.trim() === 'Reload',
+      );
+      action?.click();
+      await fixture.whenStable();
+
+      expect(runs).toBe(1);
+      expect(notifications(page)?.querySelectorAll('li')).toHaveLength(0);
+    });
   });
 
   it.each(['/', '/test-tool', '/no-such-page'])('has no WCAG AA violations at %s', async (url) => {

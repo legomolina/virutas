@@ -2,7 +2,12 @@
   "app": {
     "name": "Virutas",
     "pageTitle": "{{ page }} – {{ appName }}",
-    "description": "Woodworking calculators that run in your browser: convert measurements, set the Fence for a Bevel Cut and plan your Cuts with the least Waste."
+    "description": "Woodworking calculators that run in your browser: convert measurements, set the Fence for a Bevel Cut and plan your Cuts with the least Waste.",
+    "update": {
+      "title": "A new version of Virutas is ready",
+      "description": "Reloading clears the current Job.",
+      "reload": "Reload"
+    }
   },
   "home": {
     "intro": "Quick, exact answers for the workshop: convert measurements and plan your cuts.",
