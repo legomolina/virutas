@@ -3,3 +3,25 @@
   flex-direction: column;
   gap: var(--space-6);
 }
+
+p {
+  color: var(--ink-muted);
+}
+
+/* Linear and Sheet side by side when there is room, one above the other when not. */
+div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-8);
+  align-items: start;
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+h3 {
+  font: var(--text-title);
+}

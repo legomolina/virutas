@@ -1,9 +1,31 @@
 {
   "intro": "Plan how to cut your Parts out of your Stock with the least Waste.",
+  "cuttingType": {
+    "label": "Cutting Type",
+    "hint": "Linear for boards and battens, Sheet for plywood, MDF and other sheet goods. Changing it starts a new job.",
+    "linear": "Linear",
+    "sheet": "Sheet",
+    "confirm": {
+      "linear": {
+        "heading": "Switch to Linear?",
+        "message": "Your Stock, Cut List and Cutting Plan are cleared and the job settings go back to your Linear defaults. This cannot be undone.",
+        "action": "Switch to Linear"
+      },
+      "sheet": {
+        "heading": "Switch to Sheet?",
+        "message": "Your Stock, Cut List and Cutting Plan are cleared and the job settings go back to your Sheet defaults. This cannot be undone.",
+        "action": "Switch to Sheet"
+      }
+    }
+  },
   "settings": {
+    "description": "Defaults for every new job, one set per Cutting Type, because the two usually mean different saws. The Cut Optimizer opens on the Cutting Type you used last.",
+    "linear": "Linear",
+    "sheet": "Sheet",
     "kerf": "Kerf",
     "trim": "Trim",
     "minimumOffcutLength": "Minimum Offcut Length",
+    "minimumOffcutWidth": "Minimum Offcut Width",
     "defaultHint": "Leave empty to use the default, {{ value }}.",
     "error": {
       "unreadable": "That isn't a length. Try 3 mm, 1/8\" or 2 1/2\".",
@@ -13,8 +35,10 @@
   "stock": {
     "title": "Stock",
     "description": "The lengths you can cut from. For example 2400, 94 1/2\" or 2400 mm; without a unit, numbers use your preferred Unit System.",
+    "sheetDescription": "The sheets you can cut from. Length runs along the grain; for MDF and other material without grain, it is the longer side. Leave a quantity empty for as many as you need to buy.",
     "entry": "Stock {{ n }}",
     "length": { "label": "Length" },
+    "width": { "label": "Width" },
     "quantity": { "label": "Quantity", "hint": "Empty means as many as needed." },
     "add": "Add Stock",
     "remove": "Remove",
@@ -23,9 +47,15 @@
   "cutList": {
     "title": "Cut List",
     "description": "The Parts you need, for example 720, 28 3/8\" or 720 mm long. A name is optional; it helps you tell Parts apart in the Cutting Plan.",
+    "sheetDescription": "The Parts you need, each with a Length along the grain and a Width across it, for example 720 × 560 mm. A name is optional; it helps you tell Parts apart in the Cutting Plan.",
     "entry": "Part {{ n }}",
     "name": { "label": "Name (optional)" },
     "length": { "label": "Length" },
+    "width": { "label": "Width" },
+    "followsGrain": {
+      "label": "Follows Grain",
+      "hint": "Keep its Length along the grain of the Stock. Leave it off to let the Part turn for a better fit."
+    },
     "quantity": { "label": "Quantity" },
     "add": "Add Part",
     "remove": "Remove",
@@ -34,12 +64,17 @@
   "errors": {
     "lengthUnreadable": "That length can't be read. Try something like 2400, 94 1/2\" or 2400 mm.",
     "lengthNotPositive": "A length must be greater than zero.",
+    "widthUnreadable": "That width can't be read. Try something like 1220, 48\" or 1220 mm.",
+    "widthNotPositive": "A width must be greater than zero.",
     "quantityNotPositiveInteger": "The quantity must be a whole number greater than zero, or empty for as many as needed.",
     "partQuantityNotPositiveInteger": "The quantity must be a whole number greater than zero."
   },
   "jobSettings": {
     "title": "Job settings",
-    "description": "Prefilled from your defaults. Changes here apply only to this job.",
+    "description": {
+      "linear": "Prefilled from your Linear defaults. Changes here apply only to this job.",
+      "sheet": "Prefilled from your Sheet defaults. Changes here apply only to this job."
+    },
     "defaultsLink": "Change your defaults in Settings",
     "kerf": {
       "label": "Kerf",
@@ -49,18 +84,33 @@
       "label": "Trim at each end",
       "hint": "Cut off both ends of every Stock before placing Parts."
     },
+    "sheetTrim": {
+      "label": "Trim at each edge",
+      "hint": "Cut off all four edges of every Stock before placing Parts."
+    },
     "minimumOffcutLength": {
       "label": "Minimum Offcut Length",
-      "hint": "Shorter leftovers count as Waste."
+      "hint": "Shorter leftovers count as Waste.",
+      "sheetHint": "Leftovers shorter than this count as Waste."
+    },
+    "minimumOffcutWidth": {
+      "label": "Minimum Offcut Width",
+      "hint": "Leftovers narrower than this count as Waste."
     },
     "errors": {
       "empty": "Enter a length, or 0 for none.",
       "unreadable": "That length can't be read. Try something like 5 mm, 1/8\" or 0.",
       "negative": "A length can't be negative. Use 0 or more."
     },
+    "widthErrors": {
+      "empty": "Enter a width, or 0 for none.",
+      "unreadable": "That width can't be read. Try something like 300 mm, 12\" or 0.",
+      "negative": "A width can't be negative. Use 0 or more."
+    },
     "strategy": {
       "label": "Strategy",
       "hint": "Uses as few Stock as possible, then the least total Stock length, then keeps the longest Offcuts.",
+      "sheetHint": "Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts.",
       "fewestStock": "Fewest Stock"
     }
   },
@@ -69,6 +119,7 @@
     "building": "Building the Cutting Plan…",
     "failed": "The Cutting Plan could not be built. Try again.",
     "placeholder": "Your Cutting Plan appears here once you generate it.",
+    "sheetComingSoon": "Generating a Sheet Cutting Plan is coming soon. For now you can type the Stock, the Cut List and the job settings.",
     "blocked": {
       "invalidFields": "Fix the fields marked above to generate the Cutting Plan.",
       "incompleteEntries": "Fill in the length of every Stock and the length and quantity of every Part, or remove the ones you don't need.",

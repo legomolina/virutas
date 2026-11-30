@@ -1,4 +1,13 @@
 <label>
-  <input #box type="checkbox" [checked]="checked()" (change)="checked.set(box.checked)" />
+  <input
+    #box
+    type="checkbox"
+    [attr.aria-describedby]="hint() ? hintId : null"
+    [checked]="checked()"
+    (change)="checked.set(box.checked)"
+  />
   {{ label() }}
 </label>
+@if (hint(); as hint) {
+  <p [id]="hintId">{{ hint }}</p>
+}

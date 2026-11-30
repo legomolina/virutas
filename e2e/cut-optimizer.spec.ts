@@ -63,18 +63,25 @@ test.describe('the settings', () => {
   test('have a Cut Optimizer section whose defaults follow the Unit System', async ({ page }) => {
     await page.goto('/settings');
     const section = page.getByRole('region', { name: 'Cut Optimizer' });
+    const linear = section.getByRole('region', { name: 'Linear' });
+    const sheet = section.getByRole('region', { name: 'Sheet' });
 
-    await expect(section.getByLabel('Kerf')).toHaveAccessibleDescription(/1\/8"/);
+    await expect(linear.getByLabel('Kerf')).toHaveAccessibleDescription(/1\/8"/);
+    await expect(sheet.getByLabel('Minimum Offcut Width')).toHaveAccessibleDescription(/12"/);
 
     await page.getByRole('radio', { name: 'Metric' }).check();
 
-    await expect(section.getByLabel('Kerf')).toHaveAccessibleDescription(/3 mm/);
-    await expect(section.getByLabel('Minimum Offcut Length')).toHaveAccessibleDescription(/300 mm/);
+    await expect(linear.getByLabel('Kerf')).toHaveAccessibleDescription(/3 mm/);
+    await expect(linear.getByLabel('Minimum Offcut Length')).toHaveAccessibleDescription(/300 mm/);
+    await expect(sheet.getByLabel('Minimum Offcut Width')).toHaveAccessibleDescription(/300 mm/);
   });
 
   test('show a message on a field with a value that is not a length', async ({ page }) => {
     await page.goto('/settings');
-    const trim = page.getByRole('region', { name: 'Cut Optimizer' }).getByLabel('Trim');
+    const trim = page
+      .getByRole('region', { name: 'Cut Optimizer' })
+      .getByRole('region', { name: 'Linear' })
+      .getByLabel('Trim');
 
     await trim.fill('abc');
 
@@ -445,6 +452,95 @@ for (const copy of FLOW_LANGUAGES) {
     });
   });
 }
+
+test.describe('the Cutting Type', () => {
+  test('switches from the keyboard, asking first when the job has entries, and is remembered', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    const cuttingType = page.getByRole('radiogroup', { name: 'Cutting Type' });
+    const linear = cuttingType.getByRole('radio', { name: 'Linear' });
+    const sheet = cuttingType.getByRole('radio', { name: 'Sheet' });
+    const stock1 = page
+      .getByRole('region', { name: 'Stock' })
+      .getByRole('group', { name: 'Stock 1' });
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    const confirmation = page.getByRole('alertdialog', { name: 'Switch to Sheet?' });
+    await expect(cuttingType).toHaveAccessibleDescription(/Changing it starts a new job\./);
+    await expect(linear).toBeChecked();
+    await stock1.getByLabel('Length').fill('96');
+
+    await linear.focus();
+    await page.keyboard.press('ArrowRight');
+
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(linear).toBeChecked();
+    await page.keyboard.press('Escape');
+
+    await expect(confirmation).toHaveCount(0);
+    // Focus moves to the Cutting Type kept once the confirmation has settled; the dialog
+    // hides on Escape a moment before that.
+    await expect(linear).toBeFocused();
+    await expect(page.locator('wt-confirm-dialog')).toHaveCount(0);
+    await expect(linear).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('96');
+
+    await sheet.focus();
+    await page.keyboard.press('Space');
+    await expect(confirmation).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(confirmation.getByRole('button', { name: 'Switch to Sheet' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(confirmation).toHaveCount(0);
+    await expect(sheet).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('');
+    await expect(stock1.getByLabel('Width')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate Cutting Plan' })).toHaveCount(0);
+
+    // Space toggles the checkbox, the browser's own behaviour (see wt-checkbox).
+    const followsGrain = part1.getByRole('checkbox', { name: 'Follows Grain' });
+    await expect(followsGrain).toHaveAccessibleDescription(
+      'Keep its Length along the grain of the Stock. Leave it off to let the Part turn for a better fit.',
+    );
+    await followsGrain.focus();
+    await page.keyboard.press('Space');
+    await expect(followsGrain).toBeChecked();
+
+    await page.reload();
+
+    await expect(sheet).toBeChecked();
+    await expect(followsGrain).not.toBeChecked();
+
+    // An empty job switches straight away.
+    await sheet.focus();
+    await page.keyboard.press('ArrowLeft');
+
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(linear).toBeChecked();
+    await expect(stock1.getByLabel('Width')).toHaveCount(0);
+  });
+
+  test('on a narrow screen, stacks the fields of a Sheet Part', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 667 });
+    await page.goto('/cut-optimizer');
+    await page.getByRole('radio', { name: 'Sheet' }).check();
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+
+    // boundingBox() does not wait, so wait for the Sheet fields to be shown first.
+    await expect(part1.getByLabel('Width')).toBeVisible();
+    const length = await part1.getByLabel('Length').boundingBox();
+    const width = await part1.getByLabel('Width').boundingBox();
+
+    expect(length).not.toBeNull();
+    expect(width?.y).toBeGreaterThan(length!.y + length!.height);
+  });
+});
 
 test.describe('from the keyboard alone', () => {
   // Metric, so the Stock lengths read in millimetres.

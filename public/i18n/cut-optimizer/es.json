@@ -1,9 +1,31 @@
 {
   "intro": "Planifica cómo cortar tus piezas del material con el mínimo desperdicio.",
+  "cuttingType": {
+    "label": "Tipo de despiece",
+    "hint": "Lineal para tablas y listones, Tableros para contrachapado, MDF y otros tableros. Al cambiarlo empiezas un trabajo nuevo.",
+    "linear": "Lineal",
+    "sheet": "Tableros",
+    "confirm": {
+      "linear": {
+        "heading": "¿Cambiar a Lineal?",
+        "message": "Se borran tu material, tu lista de piezas y tu plan de corte, y los ajustes del trabajo vuelven a tus valores por defecto de Lineal. No se puede deshacer.",
+        "action": "Cambiar a Lineal"
+      },
+      "sheet": {
+        "heading": "¿Cambiar a Tableros?",
+        "message": "Se borran tu material, tu lista de piezas y tu plan de corte, y los ajustes del trabajo vuelven a tus valores por defecto de Tableros. No se puede deshacer.",
+        "action": "Cambiar a Tableros"
+      }
+    }
+  },
   "settings": {
+    "description": "Valores por defecto para cada trabajo nuevo, uno por tipo de despiece, porque cada uno suele usar una sierra distinta. El optimizador de cortes se abre con el último tipo de despiece que usaste.",
+    "linear": "Lineal",
+    "sheet": "Tableros",
     "kerf": "Grosor de corte",
     "trim": "Saneado",
     "minimumOffcutLength": "Longitud mínima de retal",
+    "minimumOffcutWidth": "Anchura mínima de retal",
     "defaultHint": "Déjalo vacío para usar el valor por defecto, {{ value }}.",
     "error": {
       "unreadable": "No es una longitud. Prueba con 3 mm, 1/8\" o 2 1/2\".",
@@ -13,8 +35,10 @@
   "stock": {
     "title": "Material",
     "description": "Las longitudes de las que puedes cortar. Por ejemplo 2400, 94 1/2\" o 2400 mm; sin unidad, los números usan tu sistema de medida preferido.",
+    "sheetDescription": "Los tableros de los que puedes cortar. La longitud va a lo largo de la veta; en el MDF y otros materiales sin veta, es el lado más largo. Deja la cantidad vacía para comprar tantos como hagan falta.",
     "entry": "Material {{ n }}",
     "length": { "label": "Longitud" },
+    "width": { "label": "Anchura" },
     "quantity": { "label": "Cantidad", "hint": "Vacía: tanto material como haga falta." },
     "add": "Añadir material",
     "remove": "Quitar",
@@ -23,9 +47,15 @@
   "cutList": {
     "title": "Lista de piezas",
     "description": "Las piezas que necesitas, por ejemplo de 720, 28 3/8\" o 720 mm de longitud. El nombre es opcional; te ayuda a distinguir las piezas en el plan de corte.",
+    "sheetDescription": "Las piezas que necesitas, cada una con una longitud a lo largo de la veta y una anchura a través de ella, por ejemplo 720 × 560 mm. El nombre es opcional; te ayuda a distinguir las piezas en el plan de corte.",
     "entry": "Pieza {{ n }}",
     "name": { "label": "Nombre (opcional)" },
     "length": { "label": "Longitud" },
+    "width": { "label": "Anchura" },
+    "followsGrain": {
+      "label": "Sigue la veta",
+      "hint": "Mantiene su longitud a lo largo de la veta del material. Déjalo sin marcar para que la pieza pueda girarse si así encaja mejor."
+    },
     "quantity": { "label": "Cantidad" },
     "add": "Añadir pieza",
     "remove": "Quitar",
@@ -34,12 +64,17 @@
   "errors": {
     "lengthUnreadable": "No se puede leer esa longitud. Prueba con algo como 2400, 94 1/2\" o 2400 mm.",
     "lengthNotPositive": "Una longitud debe ser mayor que cero.",
+    "widthUnreadable": "No se puede leer esa anchura. Prueba con algo como 1220, 48\" o 1220 mm.",
+    "widthNotPositive": "Una anchura debe ser mayor que cero.",
     "quantityNotPositiveInteger": "La cantidad debe ser un número entero mayor que cero, o quedar vacía para usar tanto material como haga falta.",
     "partQuantityNotPositiveInteger": "La cantidad debe ser un número entero mayor que cero."
   },
   "jobSettings": {
     "title": "Ajustes del trabajo",
-    "description": "Se rellenan con tus valores por defecto. Los cambios aquí solo afectan a este trabajo.",
+    "description": {
+      "linear": "Se rellenan con tus valores por defecto de Lineal. Los cambios aquí solo afectan a este trabajo.",
+      "sheet": "Se rellenan con tus valores por defecto de Tableros. Los cambios aquí solo afectan a este trabajo."
+    },
     "defaultsLink": "Cambia tus valores por defecto en Ajustes",
     "kerf": {
       "label": "Grosor de corte",
@@ -49,18 +84,33 @@
       "label": "Saneado en cada extremo",
       "hint": "Se corta en ambos extremos de cada material antes de colocar las piezas."
     },
+    "sheetTrim": {
+      "label": "Saneado en cada borde",
+      "hint": "Se cortan los cuatro bordes de cada material antes de colocar las piezas."
+    },
     "minimumOffcutLength": {
       "label": "Longitud mínima de retal",
-      "hint": "Los sobrantes más cortos cuentan como desperdicio."
+      "hint": "Los sobrantes más cortos cuentan como desperdicio.",
+      "sheetHint": "Los sobrantes más cortos que esto cuentan como desperdicio."
+    },
+    "minimumOffcutWidth": {
+      "label": "Anchura mínima de retal",
+      "hint": "Los sobrantes más estrechos que esto cuentan como desperdicio."
     },
     "errors": {
       "empty": "Escribe una longitud, o 0 para ninguna.",
       "unreadable": "No se puede leer esa longitud. Prueba con algo como 5 mm, 1/8\" o 0.",
       "negative": "Una longitud no puede ser negativa. Usa 0 o más."
     },
+    "widthErrors": {
+      "empty": "Escribe una anchura, o 0 para ninguna.",
+      "unreadable": "No se puede leer esa anchura. Prueba con algo como 300 mm, 12\" o 0.",
+      "negative": "Una anchura no puede ser negativa. Usa 0 o más."
+    },
     "strategy": {
       "label": "Estrategia",
       "hint": "Usa el menor número de materiales posible, después la menor longitud total de material y después conserva los retales más largos.",
+      "sheetHint": "Usa el menor número de materiales posible, después la menor superficie total de material y después conserva los retales más grandes.",
       "fewestStock": "Menos material"
     }
   },
@@ -69,6 +119,7 @@
     "building": "Generando el plan de corte…",
     "failed": "No se ha podido generar el plan de corte. Vuelve a intentarlo.",
     "placeholder": "Tu plan de corte aparecerá aquí cuando lo generes.",
+    "sheetComingSoon": "Pronto podrás generar el plan de corte de Tableros. Por ahora puedes escribir el material, la lista de piezas y los ajustes del trabajo.",
     "blocked": {
       "invalidFields": "Corrige los campos marcados arriba para generar el plan de corte.",
       "incompleteEntries": "Rellena la longitud de cada material y la longitud y la cantidad de cada pieza, o quita los que no necesites.",

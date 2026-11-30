@@ -159,6 +159,190 @@ describe('CutOptimizerStore', () => {
     });
   });
 
+  describe('Cutting Type', () => {
+    it('starts on Linear when none was chosen before', () => {
+      expect(TestBed.inject(CutOptimizerStore).cuttingType()).toBe('linear');
+    });
+
+    it('starts on the Cutting Type chosen last, with one empty Sheet Stock entry and Part', () => {
+      TestBed.inject(SettingsStore).setCuttingType('sheet');
+
+      const store = TestBed.inject(CutOptimizerStore);
+
+      expect({
+        cuttingType: store.cuttingType(),
+        sheetStock: store.sheetStock(),
+        sheetCutList: store.sheetCutList(),
+      }).toEqual({
+        cuttingType: 'sheet',
+        sheetStock: [{ id: 1, length: '', width: '', quantity: '' }],
+        sheetCutList: [
+          { id: 1, name: '', length: '', width: '', quantity: '', followsGrain: false },
+        ],
+      });
+    });
+
+    it('keeps the Sheet Stock and Cut List as typed', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.startJob('sheet');
+
+      store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '2' }]);
+      store.setSheetCutList([
+        { id: 1, name: 'side', length: '720', width: '560', quantity: '2', followsGrain: true },
+      ]);
+
+      expect([store.sheetStock(), store.sheetCutList()]).toEqual([
+        [{ id: 1, length: '2440', width: '1220', quantity: '2' }],
+        [{ id: 1, name: 'side', length: '720', width: '560', quantity: '2', followsGrain: true }],
+      ]);
+    });
+
+    it('starts a new job on the Cutting Type chosen, and remembers it for the next visit', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setStock([{ id: 1, length: '2400', quantity: '' }]);
+      store.setCutList([{ id: 2, name: 'leg', length: '720', quantity: '2' }]);
+      store.setJobSettingsEdits({ kerf: '2' });
+      store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+
+      store.startJob('sheet');
+
+      expect({
+        cuttingType: store.cuttingType(),
+        stock: store.stock(),
+        cutList: store.cutList(),
+        jobSettingsEdits: store.jobSettingsEdits(),
+        strategy: store.strategy(),
+        generated: store.generated(),
+      }).toEqual({
+        cuttingType: 'sheet',
+        stock: [{ id: 1, length: '', quantity: '' }],
+        cutList: [{ id: 1, name: '', length: '', quantity: '' }],
+        jobSettingsEdits: {},
+        strategy: 'fewest-stock',
+        generated: undefined,
+      });
+      expect(store.generated()).toBeUndefined();
+      expect(TestBed.inject(SettingsStore).cuttingType()).toBe('sheet');
+    });
+
+    it('clears the Sheet job too when going back to Linear', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      // Typed before the Sheet job started: it must not come back with the new Linear job.
+      store.setStock([{ id: 1, length: '2400', quantity: '' }]);
+      store.setCutList([{ id: 1, name: 'leg', length: '720', quantity: '2' }]);
+      store.startJob('sheet');
+      store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '' }]);
+      store.setSheetCutList([
+        { id: 1, name: '', length: '720', width: '560', quantity: '1', followsGrain: true },
+      ]);
+      store.setJobSettingsEdits({ minimumOffcutWidth: '100' });
+
+      store.startJob('linear');
+
+      expect({
+        cuttingType: store.cuttingType(),
+        stock: store.stock(),
+        cutList: store.cutList(),
+        sheetStock: store.sheetStock(),
+        sheetCutList: store.sheetCutList(),
+        jobSettingsEdits: store.jobSettingsEdits(),
+      }).toEqual({
+        cuttingType: 'linear',
+        stock: [{ id: 1, length: '', quantity: '' }],
+        cutList: [{ id: 1, name: '', length: '', quantity: '' }],
+        sheetStock: [{ id: 1, length: '', width: '', quantity: '' }],
+        sheetCutList: [
+          { id: 1, name: '', length: '', width: '', quantity: '', followsGrain: false },
+        ],
+        jobSettingsEdits: {},
+      });
+      expect(TestBed.inject(SettingsStore).cuttingType()).toBe('linear');
+    });
+
+    it('does not follow a Cutting Type chosen in another tab, which would drop what is typed', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setStock([{ id: 1, length: '2400', quantity: '' }]);
+
+      TestBed.inject(SettingsStore).setCuttingType('sheet');
+
+      expect(store.cuttingType()).toBe('linear');
+      expect(store.stock()).toEqual([{ id: 1, length: '2400', quantity: '' }]);
+    });
+  });
+
+  describe('has entries', () => {
+    it('is false for a new job', () => {
+      expect(TestBed.inject(CutOptimizerStore).hasEntries()).toBe(false);
+    });
+
+    it('is false while every entry is blank, whatever the job settings', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setStock([
+        { id: 1, length: ' ', quantity: '' },
+        { id: 2, length: '', quantity: '' },
+      ]);
+      store.setJobSettingsEdits({ kerf: '5' });
+
+      expect(store.hasEntries()).toBe(false);
+    });
+
+    it.each<[string, (store: CutOptimizerStore) => void]>([
+      [
+        'a Stock entry',
+        (store): void => {
+          store.setStock([{ id: 1, length: '', quantity: '2' }]);
+        },
+      ],
+      [
+        'a Part',
+        (store): void => {
+          store.setCutList([{ id: 1, name: 'leg', length: '', quantity: '' }]);
+        },
+      ],
+    ])('is true once %s of a Linear job is typed', (_, change) => {
+      const store = TestBed.inject(CutOptimizerStore);
+
+      change(store);
+
+      expect(store.hasEntries()).toBe(true);
+    });
+
+    it.each<[string, (store: CutOptimizerStore) => void]>([
+      [
+        'a Stock entry',
+        (store): void => {
+          store.setSheetStock([{ id: 1, length: '', width: '1220', quantity: '' }]);
+        },
+      ],
+      [
+        'a Part',
+        (store): void => {
+          store.setSheetCutList([
+            { id: 1, name: '', length: '', width: '', quantity: '1', followsGrain: false },
+          ]);
+        },
+      ],
+    ])('is true once %s of a Sheet job is typed', (_, change) => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.startJob('sheet');
+
+      change(store);
+
+      expect(store.hasEntries()).toBe(true);
+    });
+
+    it('does not count a blank Sheet Part that only Follows Grain', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.startJob('sheet');
+
+      store.setSheetCutList([
+        { id: 1, name: '', length: '', width: '', quantity: '', followsGrain: true },
+      ]);
+
+      expect(store.hasEntries()).toBe(false);
+    });
+  });
+
   it('starts a new job again in a fresh app', () => {
     const first = TestBed.inject(CutOptimizerStore);
     first.setStock([{ id: 1, length: '2400', quantity: '' }]);

@@ -28,6 +28,14 @@ export function readQuantity(text: string): QuantityReading {
     : { state: 'error' };
 }
 
+/**
+ * Whether every text of an entry is empty or blanks. Anything that is not text, such as its id or
+ * whether a Part Follows Grain, is not typed.
+ */
+export function isBlank(entry: object): boolean {
+  return Object.values(entry).every((value) => typeof value !== 'string' || value.trim() === '');
+}
+
 /** The id for a new entry: after the highest in `entries`, so no id is reused. */
 export function nextEntryId(entries: readonly Identified[]): number {
   return Math.max(0, ...entries.map((entry) => entry.id)) + 1;

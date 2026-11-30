@@ -40,6 +40,20 @@ export type CutOptimizerSetting = 'kerf' | 'trim' | 'minimumOffcutLength';
 /** Which Cut Optimizer defaults the user has set, as opposed to following the Unit System. */
 export type CutOptimizerSetByUser = Readonly<Record<CutOptimizerSetting, boolean>>;
 
+/** The Cut Optimizer settings a woodworker can set a Sheet default for. */
+export type SheetCutOptimizerSetting = CutOptimizerSetting | 'minimumOffcutWidth';
+
+/** Which Sheet defaults the user has set, as opposed to following the Unit System. */
+export type SheetCutOptimizerSetByUser = Readonly<Record<SheetCutOptimizerSetting, boolean>>;
+
+/** The key each Sheet setting is kept under. */
+const SHEET_KEYS = {
+  kerf: 'kerfMillimetres',
+  trim: 'trimMillimetres',
+  minimumOffcutLength: 'minimumOffcutLengthMillimetres',
+  minimumOffcutWidth: 'minimumOffcutWidthMillimetres',
+} as const satisfies Record<SheetCutOptimizerSetting, keyof SheetCutOptimizerDefaults>;
+
 /** Lengths are shown to the nearest 1/16" until the user picks another precision. */
 const DEFAULT_PRECISION: ImperialPrecision = 16;
 
@@ -88,7 +102,7 @@ export class SettingsStore {
 
   private readonly cuttingTypeState = signal<CuttingType | undefined>(undefined);
 
-  /** The Sheet defaults the woodworker chose; the Sheet setters come with the Cutting Type selector. */
+  /** The Sheet defaults the woodworker chose. */
   private readonly sheetState = signal<Partial<SheetCutOptimizerDefaults>>({});
 
   /** The language the woodworker chose, or `undefined` while it follows the browser. */
@@ -137,6 +151,17 @@ export class SettingsStore {
     trim: this.trimState() !== undefined,
     minimumOffcutLength: this.minimumOffcutLengthState() !== undefined,
   }));
+
+  /** Which Sheet defaults the user has set, so a settings field can tell a chosen value from a default. */
+  readonly sheetCutOptimizerSetByUser = computed<SheetCutOptimizerSetByUser>(() => {
+    const chosen = this.sheetState();
+    return {
+      kerf: chosen.kerfMillimetres !== undefined,
+      trim: chosen.trimMillimetres !== undefined,
+      minimumOffcutLength: chosen.minimumOffcutLengthMillimetres !== undefined,
+      minimumOffcutWidth: chosen.minimumOffcutWidthMillimetres !== undefined,
+    };
+  });
 
   /** The language the UI is shown in. */
   readonly language = toSignal(this.transloco.langChanges$.pipe(filter(isLang)), {
@@ -235,6 +260,25 @@ export class SettingsStore {
       minimumOffcutLength: this.minimumOffcutLengthState,
     }[setting];
     state.set(undefined);
+    this.save();
+  }
+
+  /**
+   * Sets the Sheet default for `setting`; the Linear one stays as it is.
+   * @throws RangeError when `millimetres` is negative or not a finite number.
+   */
+  setSheetCutOptimizerDefault(setting: SheetCutOptimizerSetting, millimetres: number): void {
+    const length = validLength(millimetres);
+    this.sheetState.update((chosen) => ({ ...chosen, [SHEET_KEYS[setting]]: length }));
+    this.save();
+  }
+
+  /** Puts the Sheet default for `setting` back to the one for the Unit System, and stops saving it. */
+  resetSheetCutOptimizerDefault(setting: SheetCutOptimizerSetting): void {
+    this.sheetState.update((chosen) => {
+      const { [SHEET_KEYS[setting]]: _reset, ...rest } = chosen;
+      return rest;
+    });
     this.save();
   }
 

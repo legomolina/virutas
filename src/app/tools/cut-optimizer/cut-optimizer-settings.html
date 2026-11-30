@@ -1,26 +1,67 @@
 @if (translations()) {
-  <wt-length-setting-field
-    name="cut-optimizer-kerf"
-    [label]="'cutOptimizer.settings.kerf' | transloco"
-    [millimetres]="userValue('kerf')"
-    [defaultMillimetres]="fallback().kerfMillimetres"
-    (lengthChange)="settings.setCutOptimizerKerf($event)"
-    (defaultRequested)="settings.resetCutOptimizerDefault('kerf')"
-  />
-  <wt-length-setting-field
-    name="cut-optimizer-trim"
-    [label]="'cutOptimizer.settings.trim' | transloco"
-    [millimetres]="userValue('trim')"
-    [defaultMillimetres]="fallback().trimMillimetres"
-    (lengthChange)="settings.setCutOptimizerTrim($event)"
-    (defaultRequested)="settings.resetCutOptimizerDefault('trim')"
-  />
-  <wt-length-setting-field
-    name="cut-optimizer-minimum-offcut-length"
-    [label]="'cutOptimizer.settings.minimumOffcutLength' | transloco"
-    [millimetres]="userValue('minimumOffcutLength')"
-    [defaultMillimetres]="fallback().minimumOffcutLengthMillimetres"
-    (lengthChange)="settings.setCutOptimizerMinimumOffcutLength($event)"
-    (defaultRequested)="settings.resetCutOptimizerDefault('minimumOffcutLength')"
-  />
+  <p>{{ 'cutOptimizer.settings.description' | transloco }}</p>
+  <div>
+    <section aria-labelledby="cut-optimizer-settings-linear">
+      <h3 id="cut-optimizer-settings-linear">{{ 'cutOptimizer.settings.linear' | transloco }}</h3>
+      <wt-length-setting-field
+        name="cut-optimizer-kerf"
+        [label]="'cutOptimizer.settings.kerf' | transloco"
+        [millimetres]="userValue('kerf')"
+        [defaultMillimetres]="fallback().kerfMillimetres"
+        (lengthChange)="settings.setCutOptimizerKerf($event)"
+        (defaultRequested)="settings.resetCutOptimizerDefault('kerf')"
+      />
+      <wt-length-setting-field
+        name="cut-optimizer-trim"
+        [label]="'cutOptimizer.settings.trim' | transloco"
+        [millimetres]="userValue('trim')"
+        [defaultMillimetres]="fallback().trimMillimetres"
+        (lengthChange)="settings.setCutOptimizerTrim($event)"
+        (defaultRequested)="settings.resetCutOptimizerDefault('trim')"
+      />
+      <wt-length-setting-field
+        name="cut-optimizer-minimum-offcut-length"
+        [label]="'cutOptimizer.settings.minimumOffcutLength' | transloco"
+        [millimetres]="userValue('minimumOffcutLength')"
+        [defaultMillimetres]="fallback().minimumOffcutLengthMillimetres"
+        (lengthChange)="settings.setCutOptimizerMinimumOffcutLength($event)"
+        (defaultRequested)="settings.resetCutOptimizerDefault('minimumOffcutLength')"
+      />
+    </section>
+    <section aria-labelledby="cut-optimizer-settings-sheet">
+      <h3 id="cut-optimizer-settings-sheet">{{ 'cutOptimizer.settings.sheet' | transloco }}</h3>
+      <wt-length-setting-field
+        name="cut-optimizer-sheet-kerf"
+        [label]="'cutOptimizer.settings.kerf' | transloco"
+        [millimetres]="sheetUserValue('kerf')"
+        [defaultMillimetres]="sheetFallback().kerfMillimetres"
+        (lengthChange)="settings.setSheetCutOptimizerDefault('kerf', $event)"
+        (defaultRequested)="settings.resetSheetCutOptimizerDefault('kerf')"
+      />
+      <wt-length-setting-field
+        name="cut-optimizer-sheet-trim"
+        [label]="'cutOptimizer.settings.trim' | transloco"
+        [millimetres]="sheetUserValue('trim')"
+        [defaultMillimetres]="sheetFallback().trimMillimetres"
+        (lengthChange)="settings.setSheetCutOptimizerDefault('trim', $event)"
+        (defaultRequested)="settings.resetSheetCutOptimizerDefault('trim')"
+      />
+      <wt-length-setting-field
+        name="cut-optimizer-sheet-minimum-offcut-length"
+        [label]="'cutOptimizer.settings.minimumOffcutLength' | transloco"
+        [millimetres]="sheetUserValue('minimumOffcutLength')"
+        [defaultMillimetres]="sheetFallback().minimumOffcutLengthMillimetres"
+        (lengthChange)="settings.setSheetCutOptimizerDefault('minimumOffcutLength', $event)"
+        (defaultRequested)="settings.resetSheetCutOptimizerDefault('minimumOffcutLength')"
+      />
+      <wt-length-setting-field
+        name="cut-optimizer-sheet-minimum-offcut-width"
+        [label]="'cutOptimizer.settings.minimumOffcutWidth' | transloco"
+        [millimetres]="sheetUserValue('minimumOffcutWidth')"
+        [defaultMillimetres]="sheetFallback().minimumOffcutWidthMillimetres"
+        (lengthChange)="settings.setSheetCutOptimizerDefault('minimumOffcutWidth', $event)"
+        (defaultRequested)="settings.resetSheetCutOptimizerDefault('minimumOffcutWidth')"
+      />
+    </section>
+  </div>
 }

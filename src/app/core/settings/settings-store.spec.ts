@@ -768,6 +768,99 @@ describe('SettingsStore', () => {
         expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(2);
       });
 
+      it('report which values the user has set', () => {
+        const store = setUp(['en-GB']);
+        expect(store.sheetCutOptimizerSetByUser()).toEqual({
+          kerf: false,
+          trim: false,
+          minimumOffcutLength: false,
+          minimumOffcutWidth: false,
+        });
+
+        store.setSheetCutOptimizerDefault('trim', 10);
+        store.setSheetCutOptimizerDefault('minimumOffcutWidth', 0);
+
+        expect(store.sheetCutOptimizerSetByUser()).toEqual({
+          kerf: false,
+          trim: true,
+          minimumOffcutLength: false,
+          minimumOffcutWidth: true,
+        });
+      });
+
+      it('keep each value set, save it, and leave the Linear defaults alone', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+
+        store.setSheetCutOptimizerDefault('kerf', 2.5);
+        store.setSheetCutOptimizerDefault('trim', 10);
+        store.setSheetCutOptimizerDefault('minimumOffcutLength', 400);
+        store.setSheetCutOptimizerDefault('minimumOffcutWidth', 200);
+
+        expect(store.sheetCutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 2.5,
+          trimMillimetres: 10,
+          minimumOffcutLengthMillimetres: 400,
+          minimumOffcutWidthMillimetres: 200,
+        });
+        expect(store.cutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 3,
+          trimMillimetres: 0,
+          minimumOffcutLengthMillimetres: 300,
+        });
+        expect(setUpAgain(storage).sheetCutOptimizerDefaults().minimumOffcutWidthMillimetres).toBe(
+          200,
+        );
+      });
+
+      it('are left alone when a Linear default changes', () => {
+        const store = setUp(['en-GB']);
+
+        store.setCutOptimizerKerf(5);
+        store.setCutOptimizerTrim(20);
+
+        expect(store.sheetCutOptimizerDefaults()).toMatchObject({
+          kerfMillimetres: 3,
+          trimMillimetres: 0,
+        });
+      });
+
+      it('go back to following the Unit System when one is reset, and stop being saved', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+        store.setSheetCutOptimizerDefault('kerf', 2);
+        store.setSheetCutOptimizerDefault('minimumOffcutWidth', 200);
+
+        store.resetSheetCutOptimizerDefault('minimumOffcutWidth');
+        store.setUnitSystem('imperial');
+
+        expect(store.sheetCutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 2,
+          trimMillimetres: 0,
+          minimumOffcutLengthMillimetres: 304.8,
+          minimumOffcutWidthMillimetres: 304.8,
+        });
+        expect(store.sheetCutOptimizerSetByUser().minimumOffcutWidth).toBe(false);
+        expect(storage.lastSaved).toStrictEqual({
+          version: 2,
+          unitSystem: 'imperial',
+          cutOptimizer: { sheet: { kerfMillimetres: 2 } },
+        });
+      });
+
+      it.each([-1, Number.NaN, Number.POSITIVE_INFINITY])(
+        'reject %s and keep the current value',
+        (millimetres) => {
+          const store = setUp(['en-GB']);
+          store.setSheetCutOptimizerDefault('minimumOffcutWidth', 200);
+
+          expect(() => {
+            store.setSheetCutOptimizerDefault('minimumOffcutWidth', millimetres);
+          }).toThrow(RangeError);
+          expect(store.sheetCutOptimizerDefaults().minimumOffcutWidthMillimetres).toBe(200);
+        },
+      );
+
       it('stay in the saved document when a Linear default changes', () => {
         const storage = new FakeSettingsStorage({
           version: 2,

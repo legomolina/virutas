@@ -1,4 +1,18 @@
-import { entryAfterRemoving, nextEntryId, readQuantity } from './typed-entry.calc';
+import { entryAfterRemoving, isBlank, nextEntryId, readQuantity } from './typed-entry.calc';
+
+describe('isBlank', () => {
+  it('is true when every text is empty or blanks, whatever the id', () => {
+    expect(isBlank({ id: 4, name: '', length: '  ', quantity: '' })).toBe(true);
+  });
+
+  it('is false once any text is typed', () => {
+    expect(isBlank({ id: 1, name: '', length: '', quantity: '2' })).toBe(false);
+  });
+
+  it('does not count a choice that is not typed, such as Follows Grain', () => {
+    expect(isBlank({ id: 1, length: '', width: '', followsGrain: true })).toBe(true);
+  });
+});
 
 describe('readQuantity', () => {
   it('reads an empty text as empty', () => {

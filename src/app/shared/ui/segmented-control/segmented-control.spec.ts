@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { expectNoAxeViolations } from '../../../../testing/expect-no-axe-violations';
@@ -111,6 +111,53 @@ describe('SegmentedControl', () => {
 
   it('checks the option whose value is set from outside', async () => {
     const { fixture, root } = await render();
+
+    fixture.componentInstance.unit.set('imperial');
+    await fixture.whenStable();
+
+    expect(radios(root)).toEqual([
+      ['Metric', false],
+      ['Imperial', true],
+    ]);
+  });
+
+  it('keeps the checked option when the choice is put back before it is applied', async () => {
+    @Component({
+      selector: 'wt-held-host',
+      imports: [SegmentedControl],
+      template: `
+        <wt-segmented-control
+          name="unit-system"
+          label="Unit System"
+          [options]="options"
+          [value]="unit()"
+          (valueChange)="ask($event)"
+        />
+      `,
+    })
+    class HeldHost {
+      private readonly control = viewChild.required<SegmentedControl<Unit>>(SegmentedControl<Unit>);
+      readonly options = UNITS;
+      readonly unit = signal<Unit>('metric');
+
+      /** Holds the choice back, as a page does while it asks to confirm it. */
+      ask(choice: Unit): void {
+        if (choice !== this.unit()) {
+          this.control().value.set(this.unit());
+        }
+      }
+    }
+    const fixture = TestBed.createComponent(HeldHost);
+    await fixture.whenStable();
+    const root = fixture.nativeElement as HTMLElement;
+
+    radio(root, 'Imperial').click();
+    await fixture.whenStable();
+
+    expect(radios(root)).toEqual([
+      ['Metric', true],
+      ['Imperial', false],
+    ]);
 
     fixture.componentInstance.unit.set('imperial');
     await fixture.whenStable();

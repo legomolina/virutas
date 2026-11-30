@@ -44,8 +44,11 @@ div {
   }
 
   hgroup,
+  wt-segmented-control,
   wt-stock-section,
   wt-cut-list-section,
+  wt-sheet-stock-section,
+  wt-sheet-cut-list-section,
   wt-job-settings-section,
   #generate {
     display: none;

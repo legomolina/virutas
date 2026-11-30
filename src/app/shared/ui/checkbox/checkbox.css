@@ -1,5 +1,7 @@
 :host {
-  display: inline-block;
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
 }
 
 label {
@@ -25,4 +27,11 @@ input {
   margin: 0;
 
   accent-color: var(--ink);
+}
+
+/* Starts under the label text, past the box and the gap beside it. */
+p {
+  padding-inline-start: calc(var(--space-6) + var(--space-3));
+  font: var(--text-caption);
+  color: var(--ink-muted);
 }
