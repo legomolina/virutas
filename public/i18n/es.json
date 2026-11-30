@@ -2,7 +2,12 @@
   "app": {
     "name": "Virutas",
     "pageTitle": "{{ page }} – {{ appName }}",
-    "description": "Calculadoras de carpintería que funcionan en tu navegador: convierte medidas, coloca la guía paralela para un corte a bisel y planifica tus cortes con el menor desperdicio."
+    "description": "Calculadoras de carpintería que funcionan en tu navegador: convierte medidas, coloca la guía paralela para un corte a bisel y planifica tus cortes con el menor desperdicio.",
+    "update": {
+      "title": "Hay una versión nueva de Virutas",
+      "description": "Al recargar se borran los datos del trabajo actual.",
+      "reload": "Recargar"
+    }
   },
   "home": {
     "intro": "Respuestas rápidas y exactas para el taller: convierte medidas y planifica tus cortes.",
@@ -20,6 +25,12 @@
   "dialog": {
     "close": "Cerrar"
   },
+  "toast": {
+    "close": "Cerrar"
+  },
+  "toaster": {
+    "label": "Notificaciones"
+  },
   "shell": {
     "skipLink": "Saltar al contenido principal",
     "toolsNav": "Herramientas",
@@ -27,7 +38,8 @@
     "menu": "Menú",
     "opensInNewTab": "{{ name }} (se abre en una pestaña nueva)",
     "privacy": "Funciona por completo en tu navegador. Nada de lo que escribes se envía a ningún sitio.",
-    "language": "Idioma"
+    "language": "Idioma",
+    "theme": "Tema"
   },
   "settings": {
     "title": "Ajustes",
@@ -46,6 +58,13 @@
       "inch": "pulg."
     },
     "language": "Idioma",
+    "theme": {
+      "label": "Tema",
+      "hint": "Sistema sigue el ajuste de tu dispositivo.",
+      "system": "Sistema",
+      "light": "Claro",
+      "dark": "Oscuro"
+    },
     "reset": {
       "heading": "Guardado en este navegador",
       "explanation": "Los ajustes se guardan solo en este navegador. Al restablecerlos se borran y vuelven el idioma y el sistema de medida de tu navegador y todos los valores por defecto.",

@@ -1,13 +1,25 @@
 <footer>
   <p>{{ 'shell.privacy' | transloco }}</p>
   <div>
-    <label for="language">{{ 'shell.language' | transloco }}</label>
-    <select
-      wt-select
-      id="language"
-      [options]="languages"
-      [value]="language()"
-      (valueChange)="chooseLanguage($event)"
-    ></select>
+    <div>
+      <label for="language">{{ 'shell.language' | transloco }}</label>
+      <select
+        wt-select
+        id="language"
+        [options]="languages"
+        [value]="language()"
+        (valueChange)="chooseLanguage($event)"
+      ></select>
+    </div>
+    <div>
+      <label for="theme">{{ 'shell.theme' | transloco }}</label>
+      <select
+        wt-select
+        id="theme"
+        [options]="themes()"
+        [value]="theme()"
+        (valueChange)="chooseTheme($event)"
+      ></select>
+    </div>
   </div>
 </footer>

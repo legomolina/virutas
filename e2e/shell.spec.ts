@@ -211,6 +211,34 @@ test('the brand leads home from any page', async ({ page }) => {
   await expect(page).toHaveTitle('Virutas');
 });
 
+test('the notifications region is on every page, between the main content and the footer, taking no room while empty', async ({
+  page,
+}) => {
+  for (const { path, heading } of appRoutes) {
+    await page.goto(path);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
+
+    const region = page.getByRole('region', { name: 'Notifications' });
+    await expect(region, path).toBeAttached();
+    const layout = await page.evaluate(() => {
+      const main = document.querySelector('main');
+      const toaster = document.querySelector('wt-toaster');
+      const footer = document.querySelector('wt-site-footer');
+      if (!main || !toaster || !footer) {
+        throw new Error('No main content, toaster or footer.');
+      }
+      const follows = (before: Element, after: Element): boolean =>
+        Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+      return {
+        inOrder: follows(main, toaster) && follows(toaster, footer),
+        gap: footer.getBoundingClientRect().top - main.getBoundingClientRect().bottom,
+      };
+    });
+    expect(layout.inOrder, path).toBe(true);
+    expect(layout.gap, path).toBeCloseTo(0, 1);
+  }
+});
+
 test('the brand mark loads on a page below the root', async ({ page }) => {
   await page.goto('/settings/');
 

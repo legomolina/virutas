@@ -2,7 +2,12 @@
   "app": {
     "name": "Virutas",
     "pageTitle": "{{ page }} – {{ appName }}",
-    "description": "Woodworking calculators that run in your browser: convert measurements, set the Fence for a Bevel Cut and plan your Cuts with the least Waste."
+    "description": "Woodworking calculators that run in your browser: convert measurements, set the Fence for a Bevel Cut and plan your Cuts with the least Waste.",
+    "update": {
+      "title": "A new version of Virutas is ready",
+      "description": "Reloading clears the current Job.",
+      "reload": "Reload"
+    }
   },
   "home": {
     "intro": "Quick, exact answers for the workshop: convert measurements and plan your cuts.",
@@ -20,6 +25,12 @@
   "dialog": {
     "close": "Close"
   },
+  "toast": {
+    "close": "Close"
+  },
+  "toaster": {
+    "label": "Notifications"
+  },
   "shell": {
     "skipLink": "Skip to main content",
     "toolsNav": "Tools",
@@ -27,7 +38,8 @@
     "menu": "Menu",
     "opensInNewTab": "{{ name }} (opens in a new tab)",
     "privacy": "Runs entirely in your browser. Nothing you type is sent anywhere.",
-    "language": "Language"
+    "language": "Language",
+    "theme": "Theme"
   },
   "settings": {
     "title": "Settings",
@@ -46,6 +58,13 @@
       "inch": "in"
     },
     "language": "Language",
+    "theme": {
+      "label": "Theme",
+      "hint": "System follows your device's setting.",
+      "system": "System",
+      "light": "Light",
+      "dark": "Dark"
+    },
     "reset": {
       "heading": "Saved in this browser",
       "explanation": "Settings are kept only in this browser. Resetting clears them and goes back to your browser's language and Unit System and every default.",
