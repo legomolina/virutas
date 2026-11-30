@@ -1,8 +1,13 @@
+@let sheet = cuttingType() === 'sheet';
 <section id="job-settings" aria-labelledby="job-settings-title">
   <hgroup>
     <h2 id="job-settings-title">{{ 'cutOptimizer.jobSettings.title' | transloco }}</h2>
     <p>
-      {{ 'cutOptimizer.jobSettings.description' | transloco }}
+      @if (sheet) {
+        {{ 'cutOptimizer.jobSettings.description.sheet' | transloco }}
+      } @else {
+        {{ 'cutOptimizer.jobSettings.description.linear' | transloco }}
+      }
       <a routerLink="/settings">{{ 'cutOptimizer.jobSettings.defaultsLink' | transloco }}</a>
     </p>
   </hgroup>
@@ -12,6 +17,12 @@
       empty: 'cutOptimizer.jobSettings.errors.empty' | transloco,
       unreadable: 'cutOptimizer.jobSettings.errors.unreadable' | transloco,
       negative: 'cutOptimizer.jobSettings.errors.negative' | transloco,
+    };
+  @let widthMessages =
+    {
+      empty: 'cutOptimizer.jobSettings.widthErrors.empty' | transloco,
+      unreadable: 'cutOptimizer.jobSettings.widthErrors.unreadable' | transloco,
+      negative: 'cutOptimizer.jobSettings.widthErrors.negative' | transloco,
     };
   @let texts = this.texts();
   @let errors = this.errors();
@@ -28,8 +39,16 @@
     />
     <wt-text-field
       name="job-trim"
-      [label]="'cutOptimizer.jobSettings.trim.label' | transloco"
-      [hint]="'cutOptimizer.jobSettings.trim.hint' | transloco"
+      [label]="
+        sheet
+          ? ('cutOptimizer.jobSettings.sheetTrim.label' | transloco)
+          : ('cutOptimizer.jobSettings.trim.label' | transloco)
+      "
+      [hint]="
+        sheet
+          ? ('cutOptimizer.jobSettings.sheetTrim.hint' | transloco)
+          : ('cutOptimizer.jobSettings.trim.hint' | transloco)
+      "
       [error]="errors.trim && messages[errors.trim]"
       measurement
       [value]="texts.trim"
@@ -38,12 +57,27 @@
     <wt-text-field
       name="job-minimum-offcut-length"
       [label]="'cutOptimizer.jobSettings.minimumOffcutLength.label' | transloco"
-      [hint]="'cutOptimizer.jobSettings.minimumOffcutLength.hint' | transloco"
+      [hint]="
+        sheet
+          ? ('cutOptimizer.jobSettings.minimumOffcutLength.sheetHint' | transloco)
+          : ('cutOptimizer.jobSettings.minimumOffcutLength.hint' | transloco)
+      "
       [error]="errors.minimumOffcutLength && messages[errors.minimumOffcutLength]"
       measurement
       [value]="texts.minimumOffcutLength"
       (valueChange)="edit('minimumOffcutLength', $event)"
     />
+    @if (sheet) {
+      <wt-text-field
+        name="job-minimum-offcut-width"
+        [label]="'cutOptimizer.jobSettings.minimumOffcutWidth.label' | transloco"
+        [hint]="'cutOptimizer.jobSettings.minimumOffcutWidth.hint' | transloco"
+        [error]="errors.minimumOffcutWidth && widthMessages[errors.minimumOffcutWidth]"
+        measurement
+        [value]="texts.minimumOffcutWidth"
+        (valueChange)="edit('minimumOffcutWidth', $event)"
+      />
+    }
   </div>
 
   <wt-select-field

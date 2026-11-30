@@ -1,13 +1,24 @@
 import { computed, inject, Service, signal } from '@angular/core';
-import type { CutOptimizerDefaults } from '../../core/settings/cut-optimizer-defaults.calc';
+import type {
+  CutOptimizerDefaults,
+  CuttingType,
+} from '../../core/settings/cut-optimizer-defaults.calc';
 import { SettingsStore } from '../../core/settings/settings-store';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
 import type { TypedCutListEntry } from './cut-list-entry.calc';
 import { emptyCutListEntry } from './cut-list-entry.calc';
 import type { CutOptimizerInput, CuttingPlan, StrategyId } from './cut-optimizer.calc';
-import type { JobSettingsTexts } from './job-settings.calc';
+import type { SheetJobSettingsTexts } from './job-settings.calc';
+import type { TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
+import { emptySheetCutListEntry } from './sheet-cut-list-entry.calc';
+import type { TypedSheetStockEntry } from './sheet-stock-entry.calc';
+import { emptySheetStockEntry } from './sheet-stock-entry.calc';
 import type { TypedStockEntry } from './stock-entry.calc';
 import { emptyStockEntry } from './stock-entry.calc';
+import { isBlank } from './typed-entry.calc';
+
+/** The job settings changed in a job, as typed; a Linear job has no Minimum Offcut Width. */
+export type JobSettingsEdits = Partial<SheetJobSettingsTexts>;
 
 /**
  * Everything the engine's input is read from, at one moment. Compared by identity: any change
@@ -16,7 +27,7 @@ import { emptyStockEntry } from './stock-entry.calc';
 export interface InputSnapshot {
   readonly stock: readonly TypedStockEntry[];
   readonly cutList: readonly TypedCutListEntry[];
-  readonly jobSettingsEdits: Partial<JobSettingsTexts>;
+  readonly jobSettingsEdits: JobSettingsEdits;
   readonly strategy: StrategyId;
   readonly defaults: CutOptimizerDefaults;
   readonly unitSystem: UnitSystem;
@@ -31,25 +42,43 @@ export interface GeneratedPlan {
 }
 
 /**
- * The Cut Optimizer job: the Stock, Cut List and job settings as typed, and the last Cutting
- * Plan. It lives in memory for the browser session: it survives leaving the Tool and coming
- * back, not a reload, and nothing is written to browser storage.
+ * The Cut Optimizer job: its Cutting Type, the Stock, Cut List and job settings as typed, and the
+ * last Cutting Plan. It lives in memory for the browser session: it survives leaving the Tool and
+ * coming back, not a reload, and nothing is written to browser storage. Only the Cutting Type is
+ * remembered, as a Setting, for the next visit.
  */
 @Service()
 export class CutOptimizerStore {
   private readonly settings = inject(SettingsStore);
 
+  /** Chosen once, when the job starts: a Cutting Type chosen later in another tab is not followed. */
+  private readonly cuttingTypeState = signal<CuttingType>(this.settings.cuttingType());
   private readonly stockState = signal<readonly TypedStockEntry[]>([emptyStockEntry([])]);
   private readonly cutListState = signal<readonly TypedCutListEntry[]>([emptyCutListEntry([])]);
-  private readonly jobSettingsEditsState = signal<Partial<JobSettingsTexts>>({});
+  private readonly sheetStockState = signal<readonly TypedSheetStockEntry[]>([
+    emptySheetStockEntry([]),
+  ]);
+  private readonly sheetCutListState = signal<readonly TypedSheetCutListEntry[]>([
+    emptySheetCutListEntry([]),
+  ]);
+  private readonly jobSettingsEditsState = signal<JobSettingsEdits>({});
   private readonly strategyState = signal<StrategyId>('fewest-stock');
   private readonly generatedState = signal<GeneratedPlan | undefined>(undefined);
 
-  /** The Stock entries as typed; a new job starts with one empty entry. */
+  /** Whether this job cuts boards and battens (Linear) or sheet goods (Sheet). */
+  readonly cuttingType = this.cuttingTypeState.asReadonly();
+
+  /** The Stock entries of a Linear job as typed; a new job starts with one empty entry. */
   readonly stock = this.stockState.asReadonly();
 
-  /** The Cut List as typed; a new job starts with one empty Part. */
+  /** The Cut List of a Linear job as typed; a new job starts with one empty Part. */
   readonly cutList = this.cutListState.asReadonly();
+
+  /** The Stock entries of a Sheet job as typed; a new job starts with one empty entry. */
+  readonly sheetStock = this.sheetStockState.asReadonly();
+
+  /** The Cut List of a Sheet job as typed; a new job starts with one empty Part. */
+  readonly sheetCutList = this.sheetCutListState.asReadonly();
 
   /** The job settings changed in this job, as typed; the others follow the defaults. */
   readonly jobSettingsEdits = this.jobSettingsEditsState.asReadonly();
@@ -59,6 +88,18 @@ export class CutOptimizerStore {
 
   /** The last Cutting Plan generated, with its input, if any. */
   readonly generated = this.generatedState.asReadonly();
+
+  /**
+   * Whether any Stock or Cut List entry of this job has something typed, so starting a new job
+   * would lose it. The job settings do not count: they come back from the defaults.
+   */
+  readonly hasEntries = computed(() => {
+    const entries: readonly object[] =
+      this.cuttingTypeState() === 'sheet'
+        ? [...this.sheetStockState(), ...this.sheetCutListState()]
+        : [...this.stockState(), ...this.cutListState()];
+    return entries.some((entry) => !isBlank(entry));
+  });
 
   /**
    * Everything the engine's input is read from, as it is now. Changing the language or the
@@ -79,6 +120,23 @@ export class CutOptimizerStore {
     return generated !== undefined && generated.inputSnapshot !== this.inputSnapshot();
   });
 
+  /**
+   * Starts a new job on `cuttingType` (ADR 0007): every entry, job setting and the Cutting Plan
+   * go, so the job settings follow that Cutting Type's defaults. The Cutting Type is saved as the
+   * one the next visit starts on.
+   */
+  startJob(cuttingType: CuttingType): void {
+    this.settings.setCuttingType(cuttingType);
+    this.cuttingTypeState.set(cuttingType);
+    this.stockState.set([emptyStockEntry([])]);
+    this.cutListState.set([emptyCutListEntry([])]);
+    this.sheetStockState.set([emptySheetStockEntry([])]);
+    this.sheetCutListState.set([emptySheetCutListEntry([])]);
+    this.jobSettingsEditsState.set({});
+    this.strategyState.set('fewest-stock');
+    this.generatedState.set(undefined);
+  }
+
   setStock(entries: readonly TypedStockEntry[]): void {
     this.stockState.set(entries);
   }
@@ -87,7 +145,15 @@ export class CutOptimizerStore {
     this.cutListState.set(entries);
   }
 
-  setJobSettingsEdits(edits: Partial<JobSettingsTexts>): void {
+  setSheetStock(entries: readonly TypedSheetStockEntry[]): void {
+    this.sheetStockState.set(entries);
+  }
+
+  setSheetCutList(entries: readonly TypedSheetCutListEntry[]): void {
+    this.sheetCutListState.set(entries);
+  }
+
+  setJobSettingsEdits(edits: JobSettingsEdits): void {
     this.jobSettingsEditsState.set(edits);
   }
 

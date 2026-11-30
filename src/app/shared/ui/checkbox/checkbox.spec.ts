@@ -76,6 +76,68 @@ describe('Checkbox', () => {
     expect(fixture.componentInstance.everyStock()).toBe(true);
   });
 
+  it('has no description when it has no hint', async () => {
+    const { root } = await render();
+
+    expect(checkbox(root, 'Show every Stock').hasAttribute('aria-describedby')).toBe(false);
+    expect(root.querySelector('p')).toBeNull();
+  });
+
+  describe('with a hint', () => {
+    @Component({
+      selector: 'wt-hinted-host',
+      imports: [Checkbox],
+      template: `
+        <wt-checkbox label="Follows Grain" [hint]="hint()" />
+        <wt-checkbox label="Follows Grain too" hint="Another hint." />
+      `,
+    })
+    class HintedHost {
+      readonly hint = signal('Keep its Length along the grain of the Stock.');
+    }
+
+    async function renderHinted(): Promise<{
+      fixture: ComponentFixture<HintedHost>;
+      root: HTMLElement;
+    }> {
+      const fixture = TestBed.createComponent(HintedHost);
+      await fixture.whenStable();
+      return { fixture, root: fixture.nativeElement as HTMLElement };
+    }
+
+    function descriptionOf(root: HTMLElement, input: HTMLInputElement): string {
+      const id = input.getAttribute('aria-describedby') ?? 'missing';
+      return root.querySelector(`[id="${id}"]`)?.textContent.trim() ?? '';
+    }
+
+    it('shows the hint and describes the checkbox with it', async () => {
+      const { fixture, root } = await renderHinted();
+      const box = checkbox(root, 'Follows Grain');
+
+      expect(descriptionOf(root, box)).toBe('Keep its Length along the grain of the Stock.');
+
+      fixture.componentInstance.hint.set('Mantén su longitud a lo largo de la veta.');
+      await fixture.whenStable();
+
+      expect(descriptionOf(root, box)).toBe('Mantén su longitud a lo largo de la veta.');
+    });
+
+    it('gives each checkbox its own hint', async () => {
+      const { root } = await renderHinted();
+
+      expect(descriptionOf(root, checkbox(root, 'Follows Grain too'))).toBe('Another hint.');
+      expect(checkbox(root, 'Follows Grain').getAttribute('aria-describedby')).not.toBe(
+        checkbox(root, 'Follows Grain too').getAttribute('aria-describedby'),
+      );
+    });
+
+    it('has no accessibility violations', async () => {
+      const { root } = await renderHinted();
+
+      await expectNoAxeViolations(root);
+    });
+  });
+
   it('has no accessibility violations, unchecked or checked', async () => {
     const { fixture, root } = await render();
     await expectNoAxeViolations(root);

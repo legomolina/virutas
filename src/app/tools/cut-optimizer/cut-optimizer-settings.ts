@@ -1,14 +1,21 @@
 import { Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { provideTranslocoScope, TranslocoPipe, TranslocoService } from '@jsverse/transloco';
-import { cutOptimizerDefaults } from '../../core/settings/cut-optimizer-defaults.calc';
-import type { CutOptimizerSetting } from '../../core/settings/settings-store';
+import {
+  cutOptimizerDefaults,
+  sheetCutOptimizerDefaults,
+} from '../../core/settings/cut-optimizer-defaults.calc';
+import type {
+  CutOptimizerSetting,
+  SheetCutOptimizerSetting,
+} from '../../core/settings/settings-store';
 import { SettingsStore } from '../../core/settings/settings-store';
 import { LengthSettingField } from './components/length-setting-field/length-setting-field';
 
 /**
- * The Cut Optimizer's section of the settings page: the Kerf, Trim and minimum Offcut length
- * new jobs start from. The page puts it under the Tool's name, so it renders only the fields.
+ * The Cut Optimizer's section of the settings page: the defaults new jobs start from, one set
+ * per Cutting Type (ADR 0007). The page puts it under the Tool's name, so it renders only the
+ * explanation and the two groups.
  */
 @Component({
   selector: 'wt-cut-optimizer-settings',
@@ -28,10 +35,15 @@ export class CutOptimizerSettings {
     inject(TranslocoService).selectTranslation('cut-optimizer'),
   );
 
-  /** What applies under the preferred Unit System when the user has set nothing. */
+  /** What applies to Linear under the preferred Unit System when the user has set nothing. */
   protected readonly fallback = computed(() => cutOptimizerDefaults(this.settings.unitSystem()));
 
-  /** The value the user set, or `undefined` while the default applies. */
+  /** What applies to Sheet under the preferred Unit System when the user has set nothing. */
+  protected readonly sheetFallback = computed(() =>
+    sheetCutOptimizerDefaults(this.settings.unitSystem()),
+  );
+
+  /** The Linear value the user set, or `undefined` while the default applies. */
   protected userValue(setting: CutOptimizerSetting): number | undefined {
     if (!this.settings.cutOptimizerSetByUser()[setting]) {
       return undefined;
@@ -41,6 +53,20 @@ export class CutOptimizerSettings {
       kerf: current.kerfMillimetres,
       trim: current.trimMillimetres,
       minimumOffcutLength: current.minimumOffcutLengthMillimetres,
+    }[setting];
+  }
+
+  /** The Sheet value the user set, or `undefined` while the default applies. */
+  protected sheetUserValue(setting: SheetCutOptimizerSetting): number | undefined {
+    if (!this.settings.sheetCutOptimizerSetByUser()[setting]) {
+      return undefined;
+    }
+    const current = this.settings.sheetCutOptimizerDefaults();
+    return {
+      kerf: current.kerfMillimetres,
+      trim: current.trimMillimetres,
+      minimumOffcutLength: current.minimumOffcutLengthMillimetres,
+      minimumOffcutWidth: current.minimumOffcutWidthMillimetres,
     }[setting];
   }
 }

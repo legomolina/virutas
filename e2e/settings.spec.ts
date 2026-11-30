@@ -88,9 +88,12 @@ test('the Settings chosen are kept after a reload', async ({ page }) => {
   await page.getByRole('radio', { name: 'Imperial' }).check();
   await page.getByLabel('Imperial precision').selectOption('32');
   const cutOptimizer = page.getByRole('region', { name: 'Cut Optimizer' });
-  await cutOptimizer.getByLabel('Kerf').fill('3/32');
-  await cutOptimizer.getByLabel('Trim').fill('1/4');
-  await cutOptimizer.getByLabel('Minimum Offcut Length').fill('10');
+  const linear = cutOptimizer.getByRole('region', { name: 'Linear' });
+  const sheet = cutOptimizer.getByRole('region', { name: 'Sheet' });
+  await linear.getByLabel('Kerf').fill('3/32');
+  await linear.getByLabel('Trim').fill('1/4');
+  await linear.getByLabel('Minimum Offcut Length').fill('10');
+  await sheet.getByLabel('Minimum Offcut Width').fill('6');
   await page.getByRole('main').getByLabel('Language').selectOption('es');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Ajustes');
 
@@ -101,9 +104,13 @@ test('the Settings chosen are kept after a reload', async ({ page }) => {
   await expect(page.getByRole('radio', { name: 'Imperial' })).toBeChecked();
   await expect(page.getByLabel('Precisión imperial')).toHaveValue('32');
   const cutOptimizerInSpanish = page.getByRole('region', { name: 'Optimizador de cortes' });
-  await expect(cutOptimizerInSpanish.getByLabel('Grosor de corte')).toHaveValue('3/32"');
-  await expect(cutOptimizerInSpanish.getByLabel('Saneado')).toHaveValue('1/4"');
-  await expect(cutOptimizerInSpanish.getByLabel('Longitud mínima de retal')).toHaveValue('10"');
+  const linearInSpanish = cutOptimizerInSpanish.getByRole('region', { name: 'Lineal' });
+  const sheetInSpanish = cutOptimizerInSpanish.getByRole('region', { name: 'Tableros' });
+  await expect(linearInSpanish.getByLabel('Grosor de corte')).toHaveValue('3/32"');
+  await expect(linearInSpanish.getByLabel('Saneado')).toHaveValue('1/4"');
+  await expect(linearInSpanish.getByLabel('Longitud mínima de retal')).toHaveValue('10"');
+  await expect(sheetInSpanish.getByLabel('Grosor de corte')).toHaveValue('');
+  await expect(sheetInSpanish.getByLabel('Anchura mínima de retal')).toHaveValue('6"');
 });
 
 test('Reset all settings, from the keyboard, brings back the defaults after a reload', async ({

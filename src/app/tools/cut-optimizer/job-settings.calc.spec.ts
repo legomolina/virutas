@@ -1,4 +1,59 @@
-import { readJobSettings } from './job-settings.calc';
+import { readJobSettings, readSheetJobSettings } from './job-settings.calc';
+
+describe('readSheetJobSettings', () => {
+  const SHEET = { kerf: '3', trim: '10', minimumOffcutLength: '300', minimumOffcutWidth: '150' };
+
+  it('reads the Kerf, Trim and minimum Offcut Length and Width in millimetres', () => {
+    expect(readSheetJobSettings(SHEET, 'metric')).toStrictEqual({
+      errors: {},
+      settings: {
+        kerfMillimetres: 3,
+        trimMillimetres: 10,
+        minimumOffcutLengthMillimetres: 300,
+        minimumOffcutWidthMillimetres: 150,
+      },
+    });
+  });
+
+  it('reads the minimum Offcut Width as a bare number in the preferred Unit System', () => {
+    expect(
+      readSheetJobSettings({ ...SHEET, minimumOffcutWidth: '6' }, 'imperial').settings
+        ?.minimumOffcutWidthMillimetres,
+    ).toBeCloseTo(152.4, 9);
+  });
+
+  it('accepts zero for the minimum Offcut Width', () => {
+    expect(
+      readSheetJobSettings({ ...SHEET, minimumOffcutWidth: '0' }, 'metric').settings
+        ?.minimumOffcutWidthMillimetres,
+    ).toBe(0);
+  });
+
+  it.each([
+    ['-1', 'negative'],
+    ['wide', 'unreadable'],
+    ['', 'empty'],
+  ] as const)(
+    'flags the minimum Offcut Width %j as %s, on the minimum Offcut Width only',
+    (minimumOffcutWidth, error) => {
+      expect(readSheetJobSettings({ ...SHEET, minimumOffcutWidth }, 'metric')).toStrictEqual({
+        errors: { minimumOffcutWidth: error },
+      });
+    },
+  );
+
+  it('gives no settings when only a setting shared with Linear cannot be used', () => {
+    expect(readSheetJobSettings({ ...SHEET, trim: '' }, 'metric')).toStrictEqual({
+      errors: { trim: 'empty' },
+    });
+  });
+
+  it('flags the settings it shares with Linear the same way', () => {
+    expect(
+      readSheetJobSettings({ ...SHEET, kerf: '-3', minimumOffcutWidth: 'x' }, 'metric'),
+    ).toStrictEqual({ errors: { kerf: 'negative', minimumOffcutWidth: 'unreadable' } });
+  });
+});
 
 describe('readJobSettings', () => {
   it('reads the Kerf, Trim and minimum Offcut length in millimetres', () => {

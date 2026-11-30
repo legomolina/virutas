@@ -6,6 +6,7 @@ import type { JobSettingsTexts } from './job-settings.calc';
 import { readJobSettings } from './job-settings.calc';
 import type { StockEntryTexts } from './stock-entry.calc';
 import { readStockEntry } from './stock-entry.calc';
+import { isBlank } from './typed-entry.calc';
 
 /** Everything the woodworker typed or chose to generate a Cutting Plan. */
 export interface CuttingPlanRequestTexts {
@@ -25,11 +26,6 @@ export type CuttingPlanBlocker = 'invalid-fields' | 'incomplete-entries' | 'miss
 export type CuttingPlanRequest =
   | { readonly ok: true; readonly input: CutOptimizerInput }
   | { readonly ok: false; readonly reason: CuttingPlanBlocker };
-
-/** Whether every text of an entry is empty; anything that is not text, such as its id, is not typed. */
-function isBlank(entry: object): boolean {
-  return Object.values(entry).every((value) => typeof value !== 'string' || value.trim() === '');
-}
 
 interface Reading<T> {
   readonly errors: object;

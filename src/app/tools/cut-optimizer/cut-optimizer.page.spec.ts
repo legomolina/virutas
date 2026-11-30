@@ -10,6 +10,7 @@ import { translocoTesting } from '../../../testing/transloco-testing';
 import type { CutOptimizerInput, CuttingPlan } from './cut-optimizer.calc';
 import { planCuts } from './cut-optimizer.calc';
 import CutOptimizerPage from './cut-optimizer.page';
+import { CutOptimizerStore } from './cut-optimizer.store';
 import type { CuttingPlanner } from './cutting-planner';
 import { CUTTING_PLANNER } from './cutting-planner';
 
@@ -2050,6 +2051,445 @@ describe('CutOptimizerPage', () => {
         ['Part 1', 'leg', '720', '6'],
         ['Part 2', 'rail', '', ''],
       ]);
+    });
+  });
+
+  describe('Cutting Type', () => {
+    let restoreDialogApi: () => void;
+
+    /**
+     * jsdom lacks `showModal()` and `close()`. This gives every `<dialog>` the browser's
+     * behaviour: `showModal()` opens it and focuses its `autofocus` element, `close()` closes
+     * it and fires `close`.
+     */
+    beforeEach(() => {
+      const { prototype } = HTMLDialogElement;
+      Object.assign(prototype, {
+        showModal(this: HTMLDialogElement): void {
+          this.setAttribute('open', '');
+          this.querySelector<HTMLElement>('[autofocus]')?.focus();
+        },
+        close(this: HTMLDialogElement): void {
+          if (this.hasAttribute('open')) {
+            this.removeAttribute('open');
+            this.dispatchEvent(new Event('close'));
+          }
+        },
+      });
+      restoreDialogApi = (): void => {
+        Reflect.deleteProperty(prototype, 'showModal');
+        Reflect.deleteProperty(prototype, 'close');
+      };
+    });
+
+    afterEach(() => {
+      // A confirmation left open would block the next test's.
+      document.querySelector<HTMLButtonElement>('dialog button[autofocus]')?.click();
+      restoreDialogApi();
+    });
+
+    function cuttingTypeGroup(fixture: ComponentFixture<CutOptimizerPage>): HTMLElement {
+      const group = root(fixture).querySelector<HTMLElement>('[role="radiogroup"]');
+      if (!group) {
+        throw new Error('No Cutting Type selector.');
+      }
+      return group;
+    }
+
+    function radio(fixture: ComponentFixture<CutOptimizerPage>, label: string): HTMLInputElement {
+      return field(cuttingTypeGroup(fixture), label);
+    }
+
+    /** The label of the checked Cutting Type. */
+    function checkedType(fixture: ComponentFixture<CutOptimizerPage>): string {
+      return (
+        [...cuttingTypeGroup(fixture).querySelectorAll('input')]
+          .find((input) => input.checked)
+          ?.labels?.[0]?.textContent.trim() ?? ''
+      );
+    }
+
+    async function choose(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      label: string,
+    ): Promise<void> {
+      radio(fixture, label).click();
+      await fixture.whenStable();
+    }
+
+    function dialog(): HTMLDialogElement | null {
+      return document.querySelector('dialog');
+    }
+
+    async function answer(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      label: string,
+    ): Promise<void> {
+      const match = [...document.querySelectorAll('dialog button')].find(
+        (candidate) => candidate.textContent.trim() === label,
+      );
+      if (!(match instanceof HTMLButtonElement)) {
+        throw new Error(`No dialog button "${label}".`);
+      }
+      match.click();
+      await fixture.whenStable();
+    }
+
+    /** The visible labels of the fields of an entry, in order, the checkbox included. */
+    function labels(entry: HTMLElement): string[] {
+      return [...entry.querySelectorAll('input')].map(
+        (input) => input.labels?.[0]?.textContent.trim() ?? '',
+      );
+    }
+
+    /** The visible labels of the job settings, in order. */
+    function jobSettingLabels(fixture: ComponentFixture<CutOptimizerPage>): string[] {
+      return labels(jobSettings(fixture));
+    }
+
+    function text(fixture: ComponentFixture<CutOptimizerPage>): string {
+      return textOf(root(fixture));
+    }
+
+    async function renderOn(
+      cuttingType: 'linear' | 'sheet',
+    ): Promise<ComponentFixture<CutOptimizerPage>> {
+      const fixture = render();
+      if (cuttingType === 'sheet') {
+        // As if the Cut Optimizer had opened on Sheet, the Cutting Type chosen last.
+        TestBed.inject(CutOptimizerStore).startJob('sheet');
+      }
+      await fixture.whenStable();
+      return fixture;
+    }
+
+    it('is chosen with a labelled, described group of radio buttons before the Stock', async () => {
+      const fixture = await renderOn('linear');
+      const group = cuttingTypeGroup(fixture);
+
+      expect(
+        root(fixture).querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
+      ).toBe('Cutting Type');
+      expect(description(fixture, group)).toEqual([
+        'Linear for boards and battens, Sheet for plywood, MDF and other sheet goods. Changing it starts a new job.',
+      ]);
+      expect([...group.querySelectorAll('label')].map((l) => l.textContent.trim())).toEqual([
+        'Linear',
+        'Sheet',
+      ]);
+      expect(checkedType(fixture)).toBe('Linear');
+      expect(
+        group.compareDocumentPosition(root(fixture).querySelector('section#stock')!) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    });
+
+    it('opens on the Cutting Type chosen last', async () => {
+      const fixture = await renderOn('sheet');
+
+      expect(checkedType(fixture)).toBe('Sheet');
+      expect(labels(stockEntry(fixture, 'Stock 1'))).toEqual(['Length', 'Width', 'Quantity']);
+    });
+
+    it('switches an empty job straight away, and remembers the choice', async () => {
+      const fixture = await renderOn('linear');
+
+      await choose(fixture, 'Sheet');
+
+      expect(dialog()).toBeNull();
+      expect(checkedType(fixture)).toBe('Sheet');
+      expect(TestBed.inject(SettingsStore).cuttingType()).toBe('sheet');
+    });
+
+    it('does not count job settings as typed entries', async () => {
+      const fixture = await renderOn('linear');
+      await type(fixture, field(jobSettings(fixture), 'Kerf'), '5');
+
+      await choose(fixture, 'Sheet');
+
+      expect(dialog()).toBeNull();
+      expect(checkedType(fixture)).toBe('Sheet');
+      expect(shownJobSettings(fixture)[0]).toBe('3 mm');
+    });
+
+    it('asks first when the job has an entry typed, and leaves the selection put meanwhile', async () => {
+      const fixture = await renderOn('linear');
+      await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), '2400');
+
+      await choose(fixture, 'Sheet');
+
+      expect(dialog()?.getAttribute('role')).toBe('alertdialog');
+      expect(textOf(dialog()?.querySelector('h2'))).toBe('Switch to Sheet?');
+      expect(textOf(dialog())).toContain(
+        'Your Stock, Cut List and Cutting Plan are cleared and the job settings go back to your Sheet defaults. This cannot be undone.',
+      );
+      expect(document.activeElement?.textContent.trim()).toBe('Cancel');
+      expect(checkedType(fixture)).toBe('Linear');
+    });
+
+    it('keeps the job and its Cutting Type when cancelled', async () => {
+      const fixture = await renderOn('linear');
+      await type(fixture, field(part(fixture, 'Part 1'), 'Name (optional)'), 'leg');
+
+      await choose(fixture, 'Sheet');
+      await answer(fixture, 'Cancel');
+
+      expect(dialog()).toBeNull();
+      expect(checkedType(fixture)).toBe('Linear');
+      expect(document.activeElement).toBe(radio(fixture, 'Linear'));
+      expect(shownParts(fixture)).toEqual([['Part 1', 'leg', '', '']]);
+      expect(TestBed.inject(SettingsStore).cuttingType()).toBe('linear');
+    });
+
+    it('starts a new Sheet job from the Sheet defaults when confirmed', async () => {
+      const fixture = await renderOn('linear');
+      const settings = TestBed.inject(SettingsStore);
+      settings.setCutOptimizerKerf(4);
+      settings.setCutOptimizerTrim(5);
+      settings.setCutOptimizerMinimumOffcutLength(500);
+      settings.setSheetCutOptimizerDefault('kerf', 2);
+      settings.setSheetCutOptimizerDefault('trim', 10);
+      settings.setSheetCutOptimizerDefault('minimumOffcutLength', 400);
+      settings.setSheetCutOptimizerDefault('minimumOffcutWidth', 150);
+      await fill(fixture, [['2400', '']], [['leg', '720', '2']]);
+      await type(fixture, field(jobSettings(fixture), 'Trim at each end'), '10');
+      await press(fixture, generateButton(fixture));
+
+      await choose(fixture, 'Sheet');
+      await answer(fixture, 'Switch to Sheet');
+
+      expect(checkedType(fixture)).toBe('Sheet');
+      expect(shownStock(fixture)).toEqual([['Stock 1', '', '', '']]);
+      expect(labels(part(fixture, 'Part 1'))).toEqual([
+        'Name (optional)',
+        'Length',
+        'Width',
+        'Quantity',
+        'Follows Grain',
+      ]);
+      expect(jobSettingLabels(fixture)).toEqual([
+        'Kerf',
+        'Trim at each edge',
+        'Minimum Offcut Length',
+        'Minimum Offcut Width',
+      ]);
+      expect(shownJobSettings(fixture)).toEqual(['2 mm', '10 mm', '400 mm', '150 mm']);
+      expect(root(fixture).querySelector('section#cutting-plan')).toBeNull();
+      expect(settings.cuttingType()).toBe('sheet');
+    });
+
+    it('asks before going back to Linear, and starts it from the Linear defaults', async () => {
+      const fixture = await renderOn('sheet');
+      const settings = TestBed.inject(SettingsStore);
+      settings.setCutOptimizerKerf(4);
+      settings.setCutOptimizerTrim(5);
+      settings.setCutOptimizerMinimumOffcutLength(500);
+      settings.setSheetCutOptimizerDefault('trim', 10);
+      settings.setSheetCutOptimizerDefault('minimumOffcutLength', 400);
+      await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Width'), '1220');
+
+      await choose(fixture, 'Linear');
+      expect(textOf(dialog()?.querySelector('h2'))).toBe('Switch to Linear?');
+      expect(textOf(dialog())).toContain('the job settings go back to your Linear defaults');
+      await answer(fixture, 'Switch to Linear');
+
+      expect(checkedType(fixture)).toBe('Linear');
+      expect(shownStock(fixture)).toEqual([['Stock 1', '', '']]);
+      expect(jobSettingLabels(fixture)).toEqual([
+        'Kerf',
+        'Trim at each end',
+        'Minimum Offcut Length',
+      ]);
+      expect(shownJobSettings(fixture)).toEqual(['4 mm', '5 mm', '500 mm']);
+    });
+
+    it('does not offer to generate a Sheet Cutting Plan yet', async () => {
+      const fixture = await renderOn('sheet');
+
+      expect(
+        [...root(fixture).querySelectorAll('button')].map((b) => b.textContent.trim()),
+      ).not.toContain('Generate Cutting Plan');
+      expect(text(fixture)).toContain('Generating a Sheet Cutting Plan is coming soon.');
+    });
+
+    it('describes the Sheet Stock and the Sheet job settings', async () => {
+      const fixture = await renderOn('sheet');
+
+      expect(text(fixture)).toContain(
+        'The sheets you can cut from. Length runs along the grain; for MDF and other material without grain, it is the longer side.',
+      );
+      expect(text(fixture)).toContain('Prefilled from your Sheet defaults.');
+      expect(description(fixture, field(jobSettings(fixture), 'Trim at each edge'))).toEqual([
+        'Cut off all four edges of every Stock before placing Parts.',
+      ]);
+      expect(description(fixture, field(jobSettings(fixture), 'Minimum Offcut Length'))).toEqual([
+        'Leftovers shorter than this count as Waste.',
+      ]);
+      expect(description(fixture, field(jobSettings(fixture), 'Minimum Offcut Width'))).toEqual([
+        'Leftovers narrower than this count as Waste.',
+      ]);
+    });
+
+    it('says the Linear job settings come from the Linear defaults', async () => {
+      const fixture = await renderOn('linear');
+
+      expect(text(fixture)).toContain('Prefilled from your Linear defaults.');
+    });
+
+    describe('in a Sheet job', () => {
+      it('shows a message on each Stock field that cannot be used, linked to its field', async () => {
+        const fixture = await renderOn('sheet');
+        const stock1 = stockEntry(fixture, 'Stock 1');
+
+        await type(fixture, field(stock1, 'Length'), '0');
+        expect(description(fixture, field(stock1, 'Length'))).toEqual([
+          'A length must be greater than zero.',
+        ]);
+        await type(fixture, field(stock1, 'Length'), '2440');
+        await type(fixture, field(stock1, 'Width'), 'wide');
+        await type(fixture, field(stock1, 'Quantity'), '0');
+
+        expect(description(fixture, field(stock1, 'Width'))).toEqual([
+          'That width can\'t be read. Try something like 1220, 48" or 1220 mm.',
+        ]);
+        expect(field(stock1, 'Width').getAttribute('aria-invalid')).toBe('true');
+        expect(field(stock1, 'Length').getAttribute('aria-invalid')).toBeNull();
+        expect(description(fixture, field(stock1, 'Quantity'))).toContain(
+          'The quantity must be a whole number greater than zero, or empty for as many as needed.',
+        );
+
+        await type(fixture, field(stock1, 'Width'), '0');
+
+        expect(description(fixture, field(stock1, 'Width'))).toEqual([
+          'A width must be greater than zero.',
+        ]);
+      });
+
+      it('shows a message on each Part field that cannot be used, linked to its field', async () => {
+        const fixture = await renderOn('sheet');
+        const part1 = part(fixture, 'Part 1');
+
+        await type(fixture, field(part1, 'Length'), '0');
+        await type(fixture, field(part1, 'Width'), '5oo');
+        await type(fixture, field(part1, 'Quantity'), '1.5');
+
+        expect(alerts(fixture)).toEqual([
+          'A length must be greater than zero.',
+          'That width can\'t be read. Try something like 1220, 48" or 1220 mm.',
+          'The quantity must be a whole number greater than zero.',
+        ]);
+        expect(description(fixture, field(part1, 'Width'))).toEqual([
+          'That width can\'t be read. Try something like 1220, 48" or 1220 mm.',
+        ]);
+      });
+
+      it('lets a Part Follow Grain, off by default, with a hint describing the checkbox', async () => {
+        const fixture = await renderOn('sheet');
+        const followsGrain = field(part(fixture, 'Part 1'), 'Follows Grain');
+
+        expect(followsGrain.type).toBe('checkbox');
+        expect(followsGrain.checked).toBe(false);
+        expect(description(fixture, followsGrain)).toEqual([
+          'Keep its Length along the grain of the Stock. Leave it off to let the Part turn for a better fit.',
+        ]);
+
+        followsGrain.click();
+        await fixture.whenStable();
+
+        expect(TestBed.inject(CutOptimizerStore).sheetCutList()[0].followsGrain).toBe(true);
+        expect(field(part(fixture, 'Part 1'), 'Follows Grain').checked).toBe(true);
+      });
+
+      it('shows a message on a minimum Offcut Width that cannot be used', async () => {
+        const fixture = await renderOn('sheet');
+        const width = field(jobSettings(fixture), 'Minimum Offcut Width');
+
+        await type(fixture, width, '-5');
+
+        expect(description(fixture, width)).toEqual([
+          'Leftovers narrower than this count as Waste.',
+          "A width can't be negative. Use 0 or more.",
+        ]);
+        expect(width.getAttribute('aria-invalid')).toBe('true');
+
+        await type(fixture, width, 'wide');
+        expect(alerts(fixture)).toEqual([
+          'That width can\'t be read. Try something like 300 mm, 12" or 0.',
+        ]);
+        await type(fixture, width, '');
+        expect(alerts(fixture)).toEqual(['Enter a width, or 0 for none.']);
+      });
+
+      it('adds and removes Stock and Parts, moving focus as in Linear', async () => {
+        const fixture = await renderOn('sheet');
+
+        await press(fixture, button(root(fixture), 'Add Stock'));
+        expect(document.activeElement).toBe(field(stockEntry(fixture, 'Stock 2'), 'Length'));
+        await press(fixture, button(root(fixture), 'Add Part'));
+        expect(document.activeElement).toBe(field(part(fixture, 'Part 2'), 'Name (optional)'));
+
+        await press(fixture, button(root(fixture), 'Remove Part 2'));
+        expect(document.activeElement).toBe(field(part(fixture, 'Part 1'), 'Name (optional)'));
+        await press(fixture, button(root(fixture), 'Remove Stock 2'));
+        expect(document.activeElement).toBe(field(stockEntry(fixture, 'Stock 1'), 'Length'));
+        await press(fixture, button(root(fixture), 'Remove Stock 1'));
+        expect(document.activeElement).toBe(button(root(fixture), 'Add Stock'));
+      });
+
+      it('is translated to Spanish with the glossary terms', async () => {
+        const fixture = await renderOn('sheet');
+
+        TestBed.inject(TranslocoService).setActiveLang('es');
+        await fixture.whenStable();
+
+        expect(
+          [...cuttingTypeGroup(fixture).querySelectorAll('label')].map((l) => l.textContent.trim()),
+        ).toEqual(['Lineal', 'Tableros']);
+        expect(labels(part(fixture, 'Pieza 1'))).toEqual([
+          'Nombre (opcional)',
+          'Longitud',
+          'Anchura',
+          'Cantidad',
+          'Sigue la veta',
+        ]);
+        expect(jobSettingLabels(fixture)).toEqual([
+          'Grosor de corte',
+          'Saneado en cada borde',
+          'Longitud mínima de retal',
+          'Anchura mínima de retal',
+        ]);
+      });
+
+      it('asks in Spanish', async () => {
+        const fixture = await renderOn('sheet');
+        TestBed.inject(TranslocoService).setActiveLang('es');
+        await fixture.whenStable();
+        await type(fixture, field(stockEntry(fixture, 'Material 1'), 'Anchura'), '1220');
+
+        await choose(fixture, 'Lineal');
+
+        expect(textOf(dialog()?.querySelector('h2'))).toBe('¿Cambiar a Lineal?');
+        await answer(fixture, 'Cambiar a Lineal');
+        expect(checkedType(fixture)).toBe('Lineal');
+      });
+
+      it('has no accessibility violations, with messages shown', async () => {
+        const fixture = await renderOn('sheet');
+        await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Width'), 'wide');
+        await type(fixture, field(part(fixture, 'Part 1'), 'Length'), '0');
+
+        await expectNoAxeViolations(root(fixture));
+      });
+    });
+
+    it('has no accessibility violations with the confirmation open', async () => {
+      const fixture = await renderOn('linear');
+      await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), '2400');
+
+      await choose(fixture, 'Sheet');
+
+      expect(dialog()).not.toBeNull();
+      await expectNoAxeViolations(document.body);
     });
   });
 });
