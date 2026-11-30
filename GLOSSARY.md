@@ -22,7 +22,7 @@ _Avoid_: Unit calculator, converter
 _Spanish_: Conversor de unidades
 
 **Cut Optimizer**:
-The tool that plans how to cut the required pieces out of the available stock while minimizing waste. It currently does **linear (1D) optimization only**: Stock and Parts are defined by their length. Two-dimensional optimization for sheet goods is planned but out of scope for now.
+The tool that plans how to cut the required pieces out of the available stock while minimizing waste. It does linear optimization, where Stock and Parts have a Length only (boards, battens), and two-dimensional optimization, where they have a Length and a Width (sheet goods). In two-dimensional optimization every Cut runs from edge to edge of the piece being cut, so any Cutting Plan can be made on a table saw or with a track saw.
 _Avoid_: Cut list optimizer, nesting tool
 _Spanish_: Optimizador de cortes
 
@@ -51,11 +51,21 @@ _Spanish_: Imperial
 ### Settings
 
 **Settings**:
-The woodworker's preferences that outlast a single Job and a single visit: the global ones (preferred Unit System, Imperial precision, language) and each Tool's defaults, such as the Kerf a new Cutting Plan starts from. Only the values the woodworker chose are kept; the rest follow the browser or the Unit System. Not the values of the Job in progress.
+The woodworker's preferences that outlast a single Job and a single visit: the global ones (preferred Unit System, Imperial precision, language, Theme) and each Tool's defaults, such as the Kerf a new Cutting Plan starts from. Only the values the woodworker chose are kept; the rest follow the browser or the Unit System. Not the values of the Job in progress.
 _Avoid_: Preferences, config, options, using "settings" for the values of the current Job
 _Spanish_: Ajustes
 
+**Theme**:
+The colour scheme the site is shown in: System (follows the device's light or dark preference), Light or Dark. System is the default.
+_Avoid_: Mode, appearance, colour scheme, skin
+_Spanish_: Tema (System: Sistema, Light: Claro, Dark: Oscuro)
+
 ### Cut Optimizer
+
+**Cutting Type**:
+Whether a Job cuts Stock that has a Length only (Linear: boards and battens) or a Length and a Width (Sheet: sheet goods). Each Job has exactly one; changing it starts a new Job.
+_Avoid_: Mode, 1D/2D, dimension, cut type
+_Spanish_: Tipo de despiece (Linear: Lineal, Sheet: Tableros)
 
 **Cut List**:
 The Parts required for a Job, each with its length, quantity and optional name.
@@ -72,14 +82,19 @@ An optimization criterion the Cut Optimizer can use to build a Cutting Plan, suc
 _Avoid_: Optimizer, algorithm, mode
 _Spanish_: Estrategia
 
+**Follows Grain**:
+Said of a Part in a Sheet Job that must keep its Length along the Length of the Stock. A Part that does not follow grain may be turned a quarter turn to fit better.
+_Avoid_: Locked, fixed orientation, no rotation
+_Spanish_: Sigue la veta
+
 **Unplaced Part**:
 A Part that could not be fitted into any available Stock and is reported to the user as missing from the Cutting Plan.
 _Avoid_: Failed part, leftover part, error
 _Spanish_: Pieza sin colocar
 
 **Stock**:
-A length of material available to be cut, such as a board or batten, either bought in a standard length or left over in the shop.
-_Avoid_: Board, bar, material, lumber
+Material available to be cut, either bought in a standard size or left over in the shop: a board or batten (a Length only) or a sheet of plywood, MDF or melamine (a Length and a Width).
+_Avoid_: Board, bar, material, lumber, sheet, panel
 _Spanish_: Material
 
 **Part**:
@@ -87,10 +102,25 @@ A piece of a required length that must be obtained by cutting Stock.
 _Avoid_: Piece, cut, component
 _Spanish_: Pieza
 
+**Length**:
+The measurement of a Stock or Part along its grain. For material with no grain, such as MDF, the longer of its two measurements.
+_Avoid_: Long side, height
+_Spanish_: Longitud
+
+**Width**:
+The measurement of a Stock or Part across its Length. Only Stock and Parts in two-dimensional optimization have one.
+_Avoid_: Breadth, short side, depth
+_Spanish_: Anchura
+
 **Cut**:
 A single pass of the saw through a Stock.
 _Avoid_: Using "cut" to mean a Part
 _Spanish_: Corte
+
+**Cut Sequence**:
+The order in which the Cuts of one Stock are made in a Cutting Plan, each Cut running from edge to edge of the piece it divides.
+_Avoid_: Cut order, steps, cutting instructions
+_Spanish_: Secuencia de corte
 
 **Kerf**:
 The width of material removed and lost in every Cut.
@@ -98,22 +128,27 @@ _Avoid_: Blade thickness, saw width
 _Spanish_: Grosor de corte
 
 **Trim**:
-The length removed from each end of a Stock before placing Parts, to discard damaged or out-of-square ends.
+The amount removed from each end of a Stock (and, for a Stock with a Width, from each of its four edges) before placing Parts, to discard damaged or out-of-square edges.
 _Avoid_: Margin, allowance, end cut
 _Spanish_: Saneado
 
 **Minimum Offcut Length**:
-The user-defined threshold that decides whether a leftover of a Stock is worth keeping: leftovers at least this long are Offcuts, shorter ones are Waste.
+The user-defined threshold that decides whether a leftover of a Stock is long enough to keep. In a Sheet Job the longer side of a leftover is compared with it.
 _Avoid_: Minimum reusable length, scrap threshold
 _Spanish_: Longitud mínima de retal
 
+**Minimum Offcut Width**:
+In a Sheet Job, the user-defined threshold the shorter side of a leftover is compared with to decide whether it is wide enough to keep.
+_Avoid_: Minimum reusable width, scrap threshold
+_Spanish_: Anchura mínima de retal
+
 **Offcut**:
-A leftover of a Stock that is at least the Minimum Offcut Length, kept for future work.
+A leftover of a Stock that is at least the Minimum Offcut Length (and, in a Sheet Job, at least the Minimum Offcut Width), kept for future work.
 _Avoid_: Remnant, scrap, leftover
 _Spanish_: Retal
 
 **Waste**:
-Material that cannot be reused: leftovers shorter than the Minimum Offcut Length, Trim, and Kerf.
+Material that cannot be reused: leftovers that are not Offcuts, Trim, and Kerf.
 _Avoid_: Scrap, loss
 _Spanish_: Desperdicio
 
