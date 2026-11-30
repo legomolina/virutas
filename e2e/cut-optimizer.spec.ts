@@ -528,10 +528,13 @@ test.describe('the Cutting Type', () => {
       .getByRole('region', { name: 'Cut List' })
       .getByRole('group', { name: 'Part 1' });
 
+    // boundingBox() does not wait, so wait for the Sheet fields to be shown first.
+    await expect(part1.getByLabel('Width')).toBeVisible();
     const length = await part1.getByLabel('Length').boundingBox();
     const width = await part1.getByLabel('Width').boundingBox();
 
-    expect(width?.y).toBeGreaterThan((length?.y ?? Infinity) + (length?.height ?? 0));
+    expect(length).not.toBeNull();
+    expect(width?.y).toBeGreaterThan(length!.y + length!.height);
   });
 });
 
