@@ -28,7 +28,7 @@ describe('showArea', () => {
 
   describe('Imperial', () => {
     it.each([
-      // Worked example: the same sheet is 2 976 800 / 92 903.04 = 32.0432 ft².
+      // Worked example: the same sheet is 2 976 800 / 92 903.04 = 32.0420 ft².
       { squareMillimetres: 2_976_800, language: 'en', expected: '≈ 32.04 ft²' },
       { squareMillimetres: 2_976_800, language: 'es', expected: '≈ 32,04 ft²' },
       // 1 ft² = 304.8 × 304.8 mm² = 92 903.04 mm².
@@ -45,14 +45,33 @@ describe('showArea', () => {
     );
   });
 
-  it('flags whether the shown value was rounded', () => {
-    expect(showArea(1_500_000, 'metric', { language: 'en' }).approximate).toBe(false);
-    expect(showArea(2_976_800, 'metric', { language: 'en' }).approximate).toBe(true);
+  it.each([
+    { squareMillimetres: 1_500_000, unitSystem: 'metric', approximate: false },
+    { squareMillimetres: 2_976_800, unitSystem: 'metric', approximate: true },
+    { squareMillimetres: 4999, unitSystem: 'metric', approximate: true },
+    { squareMillimetres: 139_354.56, unitSystem: 'imperial', approximate: false },
+    { squareMillimetres: 2_976_800, unitSystem: 'imperial', approximate: true },
+    // 0.0001 ft² rounds to zero.
+    { squareMillimetres: 9, unitSystem: 'imperial', approximate: true },
+  ] as const)(
+    'flags $squareMillimetres mm² in $unitSystem as approximate: $approximate',
+    ({ squareMillimetres, unitSystem, approximate }) => {
+      expect(showArea(squareMillimetres, unitSystem, { language: 'en' }).approximate).toBe(
+        approximate,
+      );
+    },
+  );
+
+  it('has no thousands separator', () => {
+    expect(showArea(1_234_000_000, 'metric', { language: 'es' }).text).toBe('1234 m²');
   });
 
-  it.each([Number.NaN, Number.POSITIVE_INFINITY])('rejects %d, which is not an area', (value) => {
-    expect(() => showArea(value, 'metric', { language: 'en' })).toThrow(
-      'Cannot show an area that is not a finite number of square millimetres',
-    );
-  });
+  it.each([Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY])(
+    'rejects %d, which is not an area',
+    (value) => {
+      expect(() => showArea(value, 'metric', { language: 'en' })).toThrow(
+        new RangeError('Cannot show an area that is not a finite number of square millimetres'),
+      );
+    },
+  );
 });
