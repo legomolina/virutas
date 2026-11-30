@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { expect } from '@playwright/test';
 
 /**
  * Generates a Cutting Plan in millimetres on the Cut Optimizer page (already open) whose layouts
@@ -46,6 +47,8 @@ export async function generateSheetCuttingPlan(page: Page): Promise<void> {
   const stock1 = page
     .getByRole('region', { name: 'Stock', exact: true })
     .getByRole('group', { name: 'Stock 1' });
+  // Linear has a "Stock 1" Length too: type only once the Sheet fields have replaced it.
+  await expect(stock1.getByLabel('Width')).toBeVisible();
   await stock1.getByLabel('Length').fill('1220 mm');
   await stock1.getByLabel('Width').fill('820 mm');
 
@@ -69,5 +72,7 @@ export async function generateSheetCuttingPlan(page: Page): Promise<void> {
   await jobSettings.getByLabel('Minimum Offcut Length').fill('300 mm');
   await jobSettings.getByLabel('Minimum Offcut Width').fill('200 mm');
 
-  await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+  const generate = page.getByRole('button', { name: 'Generate Cutting Plan' });
+  await expect(generate).toBeEnabled();
+  await generate.click();
 }
