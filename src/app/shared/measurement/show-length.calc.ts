@@ -60,12 +60,12 @@ interface ShownMagnitude extends Rounded {
   readonly text: string;
 }
 
-function isClose(a: number, b: number): boolean {
+export function isClose(a: number, b: number): boolean {
   return Math.abs(a - b) <= TOLERANCE * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
 /** Rounds a non-negative value to the nearest multiple of `1 / stepsPerUnit`. */
-function roundToSteps(value: number, stepsPerUnit: number): Rounded {
+export function roundToSteps(value: number, stepsPerUnit: number): Rounded {
   const steps = Math.round(Number((value * stepsPerUnit).toPrecision(SIGNIFICANT_DIGITS)));
   return { steps, approximate: !isClose(steps / stepsPerUnit, value) };
 }
@@ -100,7 +100,7 @@ function formatFeetAndInches(steps: number, precision: ImperialPrecision): strin
  * Shows a whole number of steps of `10^-decimals` as a decimal number, without trailing zeros.
  * There is deliberately no thousands separator: `2.440 mm` or `2,440 mm` would read back as 2.44 mm.
  */
-function formatDecimal(steps: number, decimals: number, language: Language): string {
+export function formatDecimal(steps: number, decimals: number, language: Language): string {
   const digits = String(steps).padStart(decimals + 1, '0');
   const whole = digits.slice(0, digits.length - decimals);
   const fraction = digits.slice(digits.length - decimals).replace(/0+$/u, '');
