@@ -1,0 +1,262 @@
+@let plan = view();
+
+<section id="cutting-plan" aria-labelledby="plan-title">
+  <!-- Always on the page, so a screen reader announces the message when it appears. -->
+  <div role="status">
+    @if (outOfDate()) {
+      <p id="plan-out-of-date-message">
+        <wt-icon name="triangle-exclamation-point" />
+        <span>
+          <strong>{{ 'cutOptimizer.plan.outOfDate.title' | transloco }}</strong>
+          {{ 'cutOptimizer.plan.outOfDate.message' | transloco }}
+        </span>
+      </p>
+    }
+  </div>
+
+  <div #summary id="plan-summary" tabindex="-1" role="group" aria-labelledby="plan-title">
+    <div id="plan-heading">
+      <h2 id="plan-title">{{ 'cutOptimizer.plan.title' | transloco }}</h2>
+      @if (outOfDate()) {
+        <span id="plan-out-of-date">{{ 'cutOptimizer.plan.outOfDate.badge' | transloco }}</span>
+      }
+      <button wt-button type="button" (click)="print()">
+        <wt-icon name="printer" />
+        {{ 'cutOptimizer.plan.print' | transloco }}
+      </button>
+    </div>
+
+    <dl>
+      <div>
+        <dt>{{ 'cutOptimizer.plan.stockUsed.label' | transloco }}</dt>
+        <dd>
+          {{ 'cutOptimizer.plan.stockUsed.total' | transloco: { count: plan.stockTotal } }}
+        </dd>
+        @for (used of plan.stockUsed; track used.size) {
+          <dd>
+            {{
+              'cutOptimizer.plan.stockUsed.line'
+                | transloco: { count: used.count, length: used.size }
+            }}
+          </dd>
+        }
+      </div>
+      <div>
+        <dt>{{ 'cutOptimizer.plan.waste.label' | transloco }}</dt>
+        <dd>{{ plan.waste }}</dd>
+        <dd>
+          {{
+            'cutOptimizer.plan.sheet.wastePercentage'
+              | transloco: { percentage: plan.wastePercentage }
+          }}
+        </dd>
+        <dd class="hint">{{ 'cutOptimizer.plan.waste.hint' | transloco }}</dd>
+      </div>
+      <div>
+        <dt>{{ 'cutOptimizer.plan.offcuts.label' | transloco }}</dt>
+        @if (plan.offcuts.length === 0) {
+          <dd>{{ 'cutOptimizer.plan.offcuts.none' | transloco }}</dd>
+        } @else {
+          <dd>{{ plan.offcuts.length }}</dd>
+          <dd>{{ plan.offcuts.join(', ') }}</dd>
+        }
+      </div>
+    </dl>
+
+    @let strategy = plan.strategy | transloco;
+    <p id="plan-settings">
+      {{
+        'cutOptimizer.plan.sheet.settingsUsed'
+          | transloco
+            : {
+                kerf: plan.settings.kerf,
+                trim: plan.settings.trim,
+                minimumOffcut: plan.settings.minimumOffcut,
+                strategy,
+              }
+      }}
+    </p>
+  </div>
+
+  @if (plan.unplacedCount > 0) {
+    <section id="unplaced-parts" aria-labelledby="unplaced-parts-title">
+      <hgroup>
+        <h3 id="unplaced-parts-title">
+          {{ 'cutOptimizer.plan.unplaced.title' | transloco: { count: plan.unplacedCount } }}
+        </h3>
+        <p>{{ 'cutOptimizer.plan.unplaced.description' | transloco }}</p>
+      </hgroup>
+      <ul>
+        @for (group of plan.unplaced; track group.reason) {
+          <li>
+            <span>
+              @for (part of group.parts; track $index) {
+                {{
+                  (part.followsGrain
+                    ? part.name === undefined
+                      ? 'cutOptimizer.plan.sheet.unplaced.unnamedFollowsGrain'
+                      : 'cutOptimizer.plan.sheet.unplaced.namedFollowsGrain'
+                    : part.name === undefined
+                      ? 'cutOptimizer.plan.sheet.unplaced.unnamed'
+                      : 'cutOptimizer.plan.sheet.unplaced.named'
+                  ) | transloco: part
+                }}{{ $last ? '.' : '; ' }}
+              }
+            </span>
+            @switch (group.reason) {
+              @case ('too-big') {
+                {{ 'cutOptimizer.plan.sheet.unplaced.tooBig' | transloco: plan.largest }}
+              }
+              @case ('too-long-grain') {
+                {{ 'cutOptimizer.plan.sheet.unplaced.tooLongGrain' | transloco: plan.largest }}
+              }
+              @case ('too-wide-grain') {
+                {{ 'cutOptimizer.plan.sheet.unplaced.tooWideGrain' | transloco: plan.largest }}
+              }
+              @case ('too-big-grain') {
+                {{ 'cutOptimizer.plan.sheet.unplaced.tooBigGrain' | transloco: plan.largest }}
+              }
+              @case ('insufficient-stock') {
+                {{ 'cutOptimizer.plan.unplaced.insufficientStock' | transloco }}
+              }
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+
+  @if (plan.layouts.length > 0) {
+    <section id="layouts" aria-labelledby="layouts-title">
+      <div id="layouts-header">
+        <h3 id="layouts-title">{{ 'cutOptimizer.plan.layouts.title' | transloco }}</h3>
+        <wt-checkbox
+          [label]="'cutOptimizer.plan.layouts.showEveryStock' | transloco"
+          [(checked)]="showEveryStock"
+        />
+      </div>
+
+      <wt-sheet-diagram-legend
+        [labels]="{
+          part: 'cutOptimizer.plan.sheet.layouts.legend.part' | transloco,
+          turned: 'cutOptimizer.plan.sheet.layouts.legend.turned' | transloco,
+          trim: 'cutOptimizer.plan.sheet.layouts.legend.trim' | transloco,
+          offcut: 'cutOptimizer.plan.sheet.layouts.legend.offcut' | transloco,
+          waste: 'cutOptimizer.plan.sheet.layouts.legend.waste' | transloco,
+        }"
+      />
+
+      @let offcutTerm = 'cutOptimizer.plan.layouts.bar.offcut' | transloco;
+      @let grainCaption = 'cutOptimizer.plan.sheet.layouts.grain' | transloco;
+      @for (layout of plan.layouts; track $index; let n = $index) {
+        <article [attr.aria-labelledby]="'layout-' + n + '-title'">
+          <h4 [id]="'layout-' + n + '-title'">
+            @switch (layout.kind) {
+              @case ('group') {
+                {{
+                  'cutOptimizer.plan.sheet.layouts.groupHeading'
+                    | transloco: { count: layout.count, size: layout.size }
+                }}
+              }
+              @case ('stock') {
+                {{
+                  'cutOptimizer.plan.sheet.layouts.stockHeading'
+                    | transloco
+                      : { position: layout.position, total: plan.stockTotal, size: layout.size }
+                }}
+              }
+            }
+          </h4>
+
+          <wt-sheet-diagram
+            [length]="layout.diagram.length"
+            [width]="layout.diagram.width"
+            [trim]="plan.trim"
+            [pieces]="layout.diagram.pieces"
+            [offcutTerm]="offcutTerm"
+            [grainCaption]="grainCaption"
+          />
+
+          <div class="columns">
+            <section [attr.aria-labelledby]="'layout-' + n + '-parts'">
+              <h5 [id]="'layout-' + n + '-parts'">
+                {{ 'cutOptimizer.plan.sheet.layouts.parts' | transloco }}
+              </h5>
+              <ul>
+                @for (part of layout.parts; track part.key) {
+                  <li>
+                    <!-- Text between the spans, so a screen reader reads "A side 720 × 560 mm". -->
+                    <span class="key">{{ part.key }}</span>
+                    {{ part.name ?? '' }}
+                    <span class="size">
+                      @switch (part.line) {
+                        @case ('one') {
+                          {{ part.size }}
+                        }
+                        @case ('oneTurned') {
+                          {{ 'cutOptimizer.plan.sheet.layouts.line.oneTurned' | transloco: part }}
+                        }
+                        @case ('many') {
+                          {{ 'cutOptimizer.plan.sheet.layouts.line.many' | transloco: part }}
+                        }
+                        @case ('manyAllTurned') {
+                          {{
+                            'cutOptimizer.plan.sheet.layouts.line.manyAllTurned' | transloco: part
+                          }}
+                        }
+                        @case ('manyOneTurned') {
+                          {{
+                            'cutOptimizer.plan.sheet.layouts.line.manyOneTurned' | transloco: part
+                          }}
+                        }
+                        @case ('manySomeTurned') {
+                          {{
+                            'cutOptimizer.plan.sheet.layouts.line.manySomeTurned' | transloco: part
+                          }}
+                        }
+                      }
+                    </span>
+                  </li>
+                }
+              </ul>
+            </section>
+          </div>
+
+          <dl>
+            <div>
+              <dt>{{ 'cutOptimizer.plan.layouts.cuts' | transloco }}</dt>
+              <dd>{{ layout.cuts }}</dd>
+            </div>
+            <div>
+              <dt>{{ 'cutOptimizer.plan.layouts.trim' | transloco }}</dt>
+              <dd>
+                @if (layout.trim === undefined) {
+                  {{ 'cutOptimizer.plan.layouts.none' | transloco }}
+                } @else {
+                  {{
+                    'cutOptimizer.plan.sheet.layouts.trimAtEachEdge'
+                      | transloco: { length: layout.trim }
+                  }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'cutOptimizer.plan.sheet.layouts.offcuts' | transloco }}</dt>
+              <dd>
+                @if (layout.offcuts.length === 0) {
+                  {{ 'cutOptimizer.plan.layouts.none' | transloco }}
+                } @else {
+                  {{ layout.offcuts.join(', ') }}
+                }
+              </dd>
+            </div>
+            <div>
+              <dt>{{ 'cutOptimizer.plan.sheet.layouts.waste' | transloco }}</dt>
+              <dd>{{ layout.waste }}</dd>
+            </div>
+          </dl>
+        </article>
+      }
+    </section>
+  }
+</section>

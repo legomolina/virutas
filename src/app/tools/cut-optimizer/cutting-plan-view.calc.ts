@@ -47,17 +47,20 @@ export function longestUsableLength(input: CutOptimizerInput): number {
 }
 
 /** One Stock of the plan, shown on its own. */
-export interface NumberedLayout {
-  readonly layout: StockLayout;
+export interface NumberedLayout<Layout = StockLayout> {
+  readonly layout: Layout;
   /** Counted from 1 over every Stock in the plan. */
   readonly position: number;
 }
 
 /**
  * Expands each group of identical layouts into its individual Stock, so they can be ticked off one by
- * one: the groups keep their order and each Stock is numbered across the whole plan.
+ * one: the groups keep their order and each Stock is numbered across the whole plan. Works for the
+ * layouts of either Cutting Type.
  */
-export function expandGroups(groups: readonly LayoutGroup[]): NumberedLayout[] {
+export function expandGroups<Layout = StockLayout>(
+  groups: readonly (Omit<LayoutGroup, 'layout'> & { readonly layout: Layout })[],
+): NumberedLayout<Layout>[] {
   return groups
     .flatMap(({ layout, count }) => Array.from({ length: count }, () => layout))
     .map((layout, index) => ({ layout, position: index + 1 }));

@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { WCAG_AA_TAGS } from '../src/testing/wcag-aa-tags';
-import { generateCuttingPlan } from './cutting-plan';
+import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
 import { appRoutes } from './routes';
 
 /**
@@ -35,6 +35,22 @@ const PAGE_STATES: readonly {
         await expect(page.locator(`wt-stock-bar [data-kind="${kind}"]`).first()).toBeVisible();
       }
       await expect(page.locator('wt-stock-bar [data-marker]').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'the Cut Optimizer with a Sheet Cutting Plan',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await generateSheetCuttingPlan(page);
+      // Every kind of piece, the Trim and the turned marker are on the page.
+      for (const kind of ['part', 'offcut', 'waste']) {
+        await expect(page.locator(`wt-sheet-diagram [data-kind="${kind}"]`).first()).toBeVisible();
+      }
+      await expect(page.locator('wt-sheet-diagram .sheet > wt-hatch').first()).toBeVisible();
+      await expect(
+        page.locator('wt-sheet-diagram wt-icon[name="rotate-cw"]').first(),
+      ).toBeVisible();
     },
   },
   {

@@ -47,6 +47,8 @@ export interface SheetRectangle {
 
 export interface PlacedSheetPart {
   readonly name?: string;
+  /** Position in `SheetCutOptimizerInput.cutList` of the entry this Part comes from. */
+  readonly cutListEntryIndex: number;
   /** The Part's own Length and Width, as in the Cut List. */
   readonly lengthMillimetres: number;
   readonly widthMillimetres: number;
@@ -90,6 +92,8 @@ export interface SheetLayout {
 
 export interface UnplacedSheetPart {
   readonly name?: string;
+  /** Position in `SheetCutOptimizerInput.cutList` of the entry this Part comes from. */
+  readonly cutListEntryIndex: number;
   readonly lengthMillimetres: number;
   readonly widthMillimetres: number;
   /**
@@ -162,6 +166,8 @@ interface Part {
   readonly length: number;
   readonly width: number;
   readonly followsGrain: boolean;
+  /** Position in the Cut List of the entry it comes from. */
+  readonly entryIndex: number;
   /** Position in the Cut List, one per unit of quantity; Unplaced Parts are reported in this order. */
   readonly order: number;
 }
@@ -478,6 +484,7 @@ function toLayout(bin: Bin, settings: SheetJobSettings): SheetLayout {
         : [
             withName(
               {
+                cutListEntryIndex: part.part.entryIndex,
                 lengthMillimetres: part.part.length,
                 widthMillimetres: part.part.width,
                 turned: part.footprint.turned,
@@ -604,8 +611,9 @@ function toEntries(stock: readonly SheetStockEntry[], trimMillimetres: number): 
 /** One Part per unit of quantity, largest area first, Cut List order between equals. */
 function toParts(cutList: readonly SheetCutListEntry[]): Part[] {
   return cutList
-    .flatMap((entry) =>
+    .flatMap((entry, entryIndex) =>
       Array.from({ length: entry.quantity }, () => ({
+        entryIndex,
         name: entry.name,
         length: entry.lengthMillimetres,
         width: entry.widthMillimetres,
@@ -652,6 +660,7 @@ const fewestStock: SheetStrategy = (input) => {
       .map((part) =>
         withName(
           {
+            cutListEntryIndex: part.entryIndex,
             lengthMillimetres: part.length,
             widthMillimetres: part.width,
             reason: unplaced.get(part.order)!,

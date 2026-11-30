@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { generateCuttingPlan } from './cutting-plan';
+import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
 
 test.use({ locale: 'en-US' });
 
@@ -499,7 +499,7 @@ test.describe('the Cutting Type', () => {
     await expect(sheet).toBeChecked();
     await expect(stock1.getByLabel('Length')).toHaveValue('');
     await expect(stock1.getByLabel('Width')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Generate Cutting Plan' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Generate Cutting Plan' })).toBeDisabled();
 
     // Space toggles the checkbox, the browser's own behaviour (see wt-checkbox).
     const followsGrain = part1.getByRole('checkbox', { name: 'Follows Grain' });
@@ -539,6 +539,115 @@ test.describe('the Cutting Type', () => {
 
     expect(length).not.toBeNull();
     expect(width?.y).toBeGreaterThan(length!.y + length!.height);
+  });
+});
+
+test.describe('a Sheet Cutting Plan', () => {
+  // Metric, so the measurements read in millimetres and the areas in square metres.
+  test.use({ locale: 'en-GB' });
+
+  test('is built in a Web Worker, takes focus and reads without its diagram', async ({ page }) => {
+    const workers: string[] = [];
+    page.on('worker', (worker) => workers.push(worker.url()));
+    await page.goto('/cut-optimizer');
+
+    await generateSheetCuttingPlan(page);
+
+    // The 1220 × 820 mm sheet less a 10 mm Trim, three 4 mm Kerfs and a 400 × 2 mm strip:
+    // 48 784 mm² of Waste, 4.9 % of the 1 000 400 mm² sheet.
+    const summary = page.getByRole('group', { name: 'Cutting Plan' });
+    await expect(summary).toBeFocused();
+    await expect(summary.locator('dt, dd')).toHaveText([
+      'Stock used',
+      '1 in total',
+      '1 × 1220 mm × 820 mm',
+      'Waste',
+      '≈ 0.05 m²',
+      '4.9 % of the Stock used',
+      'Leftover Waste, Trim and Kerf added up.',
+      'Offcuts to keep',
+      '1',
+      '796 mm × 296 mm',
+    ]);
+    expect(workers).toEqual([expect.stringMatching(/cut-optimizer.*worker|worker-/u)]);
+
+    const layout = page.getByRole('region', { name: 'Layouts' }).getByRole('article');
+    await expect(layout.getByRole('heading', { level: 4 })).toHaveText('1× Stock 1220 mm × 820 mm');
+    await expect(layout.getByRole('region', { name: 'Parts' }).getByRole('listitem')).toHaveText([
+      'A side 500 mm × 1200 mm, turned',
+      'B shelf 400 mm × 290 mm',
+    ]);
+    await expect(layout.locator('dt, dd')).toHaveText([
+      'Cuts',
+      '3',
+      'Trim',
+      '10 mm at each edge',
+      'Offcuts, keep them',
+      '796 mm × 296 mm',
+      'Waste',
+      '≈ 0.05 m²',
+    ]);
+    // The diagram is a picture of that text, so assistive technology skips it.
+    await expect(layout.locator('wt-sheet-diagram')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  test('draws the sheet to scale, its Length across a wide diagram and down a narrow one', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    await generateSheetCuttingPlan(page);
+    const sheet = page.locator('article wt-sheet-diagram .sheet');
+    await expect(sheet).toBeVisible();
+
+    const box = await sheet.evaluate((element) => element.getBoundingClientRect());
+    // The Length runs across from 37.5rem (600 px) and down below it.
+    const across = box.width >= 600;
+    expect(box.width > box.height).toBe(across);
+    // 1220 × 820 mm: the sheet keeps its proportions whichever way it is drawn.
+    expect(Math.max(box.width, box.height) / Math.min(box.width, box.height)).toBeCloseTo(
+      1220 / 820,
+      1,
+    );
+    // The turned side lies along the Length: wider than tall across, taller than wide down.
+    const side = await page
+      .locator('article wt-sheet-diagram [data-kind="part"]')
+      .first()
+      .evaluate((element) => element.getBoundingClientRect());
+    expect(side.width > side.height).toBe(across);
+  });
+
+  test('is marked out of date after an edit', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    await generateSheetCuttingPlan(page);
+    const plan = page.getByRole('region', { name: 'Cutting Plan' });
+    await expect(plan).toBeVisible();
+    await expect(plan.getByText('Out of date', { exact: true })).toHaveCount(0);
+
+    await page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' })
+      .getByRole('checkbox', { name: 'Follows Grain' })
+      .check();
+
+    await expect(plan.getByText('Out of date', { exact: true })).toBeVisible();
+  });
+
+  test.describe('printed', () => {
+    test.use({ colorScheme: 'dark' });
+
+    test('shows the diagram in ink on white paper', async ({ page }) => {
+      await page.goto('/cut-optimizer');
+      await generateSheetCuttingPlan(page);
+      const plan = page.getByRole('region', { name: 'Cutting Plan' });
+      await expect(plan).toBeVisible();
+
+      await page.emulateMedia({ media: 'print' });
+
+      await expect(plan.locator('wt-sheet-diagram')).toBeVisible();
+      await expect(plan.locator('wt-sheet-diagram-legend')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Cut List' })).toBeHidden();
+      await expect(plan.getByRole('heading', { level: 2 })).toHaveCSS('color', 'rgb(42, 32, 23)');
+    });
   });
 });
 

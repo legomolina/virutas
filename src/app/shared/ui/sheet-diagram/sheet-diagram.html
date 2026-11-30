@@ -1,0 +1,61 @@
+@let sheet = view();
+<div class="sheet" [style.--across-ratio]="sheet.across" [style.--down-ratio]="sheet.down">
+  @if (sheet.usable; as usable) {
+    <wt-hatch pattern="single" />
+    <div
+      class="usable"
+      [style.--x]="usable.across.x"
+      [style.--y]="usable.across.y"
+      [style.--l]="usable.across.l"
+      [style.--w]="usable.across.w"
+      [style.--down-x]="usable.down.x"
+      [style.--down-y]="usable.down.y"
+      [style.--down-l]="usable.down.l"
+      [style.--down-w]="usable.down.w"
+    ></div>
+  } @else {
+    <div class="usable"></div>
+  }
+  @for (drawn of sheet.pieces; track $index) {
+    @let piece = drawn.piece;
+    @let at = drawn.placement;
+    <div
+      [attr.data-kind]="piece.kind"
+      [style.--x]="at.across.x"
+      [style.--y]="at.across.y"
+      [style.--l]="at.across.l"
+      [style.--w]="at.across.w"
+      [style.--down-x]="at.down.x"
+      [style.--down-y]="at.down.y"
+      [style.--down-l]="at.down.l"
+      [style.--down-w]="at.down.w"
+    >
+      @switch (piece.kind) {
+        @case ('part') {
+          <span class="key"
+            >{{ piece.key }}
+            @if (piece.turned) {
+              <wt-icon name="rotate-cw" size="sm" />
+            }
+          </span>
+          @if (piece.name !== undefined) {
+            <span class="name">{{ piece.name }}</span>
+          }
+          <span class="label">{{ piece.label }}</span>
+        }
+        @case ('offcut') {
+          <span class="term">{{ offcutTerm() }}</span>
+          <span class="label">{{ piece.label }}</span>
+        }
+        @case ('waste') {
+          <wt-hatch pattern="cross" />
+        }
+      }
+    </div>
+  }
+</div>
+<p>
+  <wt-icon name="move-horizontal" size="sm" />
+  <wt-icon name="move-vertical" size="sm" />
+  {{ grainCaption() }}
+</p>

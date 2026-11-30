@@ -4,6 +4,8 @@ import { translocoTesting } from '../../../testing/transloco-testing';
 import type { CutOptimizerInput } from './cut-optimizer.calc';
 import { planCuts } from './cut-optimizer.calc';
 import { CutOptimizerStore } from './cut-optimizer.store';
+import type { SheetCutOptimizerInput } from './sheet-cutting.calc';
+import { planSheetCuts } from './sheet-cutting.calc';
 
 /** Two 720 mm legs from one 2400 mm Stock. */
 const legs: CutOptimizerInput = {
@@ -70,7 +72,7 @@ describe('CutOptimizerStore', () => {
 
     store.keepCuttingPlan(plan, legs, store.inputSnapshot());
 
-    expect(store.generated()).toMatchObject({ plan, input: legs });
+    expect(store.generated()).toMatchObject({ cuttingType: 'linear', plan, input: legs });
   });
 
   describe('out of date', () => {
@@ -156,6 +158,85 @@ describe('CutOptimizerStore', () => {
       store.dropCuttingPlan();
 
       expect([store.generated(), store.outOfDate()]).toEqual([undefined, false]);
+    });
+  });
+
+  describe('a Sheet Cutting Plan', () => {
+    /** A 720 × 560 mm side from one 2440 × 1220 mm sheet. */
+    const side: SheetCutOptimizerInput = {
+      stock: [{ lengthMillimetres: 2440, widthMillimetres: 1220 }],
+      cutList: [{ lengthMillimetres: 720, widthMillimetres: 560, quantity: 1, followsGrain: true }],
+      settings: {
+        kerfMillimetres: 3,
+        trimMillimetres: 10,
+        minimumOffcutLengthMillimetres: 300,
+        minimumOffcutWidthMillimetres: 200,
+        strategy: 'fewest-stock',
+      },
+    };
+
+    function withSheetPlan(): CutOptimizerStore {
+      TestBed.inject(SettingsStore).setUnitSystem('metric');
+      const store = TestBed.inject(CutOptimizerStore);
+      store.startJob('sheet');
+      store.keepSheetCuttingPlan(planSheetCuts(side), side, store.inputSnapshot());
+      return store;
+    }
+
+    it('is kept as a Sheet plan with the input it was generated from', () => {
+      const store = withSheetPlan();
+
+      expect(store.generated()).toMatchObject({
+        cuttingType: 'sheet',
+        plan: planSheetCuts(side),
+        input: side,
+      });
+      expect(store.outOfDate()).toBe(false);
+    });
+
+    it.each<[string, (store: CutOptimizerStore) => void]>([
+      [
+        'the Sheet Stock',
+        (store): void => {
+          store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '' }]);
+        },
+      ],
+      [
+        'the Sheet Cut List',
+        (store): void => {
+          store.setSheetCutList([
+            { id: 1, name: '', length: '720', width: '560', quantity: '1', followsGrain: false },
+          ]);
+        },
+      ],
+      [
+        'a Sheet default',
+        (): void => {
+          TestBed.inject(SettingsStore).setSheetCutOptimizerDefault('minimumOffcutWidth', 150);
+        },
+      ],
+    ])('is out of date once %s changes', (_, change): void => {
+      const store = withSheetPlan();
+
+      change(store);
+
+      expect(store.outOfDate()).toBe(true);
+    });
+
+    it('stays up to date when a Linear default changes, since a Sheet job does not use it', () => {
+      const store = withSheetPlan();
+
+      TestBed.inject(SettingsStore).setCutOptimizerKerf(2);
+
+      expect(store.outOfDate()).toBe(false);
+    });
+
+    it('is gone once a new job starts', () => {
+      const store = withSheetPlan();
+
+      store.startJob('linear');
+
+      expect(store.generated()).toBeUndefined();
     });
   });
 

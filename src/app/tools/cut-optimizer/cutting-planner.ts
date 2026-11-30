@@ -51,3 +51,9 @@ export const CUTTING_PLANNER = new InjectionToken<CuttingPlanner>('CUTTING_PLANN
   providedIn: 'root',
   factory: (): CuttingPlanner => planCutsInWorker,
 });
+
+/** How the Cut Optimizer page builds a Sheet Cutting Plan: in a Web Worker unless replaced. */
+export const SHEET_CUTTING_PLANNER = new InjectionToken<SheetCuttingPlanner>(
+  'SHEET_CUTTING_PLANNER',
+  { providedIn: 'root', factory: (): SheetCuttingPlanner => planSheetCutsInWorker },
+);
