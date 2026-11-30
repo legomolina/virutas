@@ -8,12 +8,22 @@ import type { UnitSystem } from '../../shared/measurement/unit-system';
 import { initialLang } from '../i18n/initial-lang';
 import type { Lang } from '../i18n/langs';
 import { isLang } from '../i18n/langs';
-import type { CutOptimizerDefaults } from './cut-optimizer-defaults.calc';
-import { cutOptimizerDefaults } from './cut-optimizer-defaults.calc';
+import type {
+  CutOptimizerDefaults,
+  CuttingType,
+  SheetCutOptimizerDefaults,
+} from './cut-optimizer-defaults.calc';
+import {
+  cutOptimizerDefaults,
+  DEFAULT_CUTTING_TYPE,
+  isCuttingType,
+  sheetCutOptimizerDefaults,
+} from './cut-optimizer-defaults.calc';
 import type { ChosenSettings, ChosenTheme } from './settings-document.calc';
 import {
   chosenSettings,
   isImperialPrecision,
+  isOutdatedDocument,
   isSettingLength,
   isTheme,
   isUnitSystem,
@@ -76,6 +86,11 @@ export class SettingsStore {
 
   private readonly themeState = signal<ChosenTheme | undefined>(undefined);
 
+  private readonly cuttingTypeState = signal<CuttingType | undefined>(undefined);
+
+  /** The Sheet defaults the woodworker chose; the Sheet setters come with the Cutting Type selector. */
+  private readonly sheetState = signal<Partial<SheetCutOptimizerDefaults>>({});
+
   /** The language the woodworker chose, or `undefined` while it follows the browser. */
   private chosenLanguage: Lang | undefined;
 
@@ -105,6 +120,17 @@ export class SettingsStore {
     };
   });
 
+  /** The Cutting Type last chosen in the Cut Optimizer: Linear until one is chosen. */
+  readonly cuttingType = computed<CuttingType>(
+    () => this.cuttingTypeState() ?? DEFAULT_CUTTING_TYPE,
+  );
+
+  /** The Kerf, Trim and minimum Offcut Length and Width new Sheet jobs start from, in millimetres. */
+  readonly sheetCutOptimizerDefaults = computed<SheetCutOptimizerDefaults>(() => ({
+    ...sheetCutOptimizerDefaults(this.unitSystem()),
+    ...this.sheetState(),
+  }));
+
   /** Which of those the user has set, so a settings field can tell a chosen value from a default. */
   readonly cutOptimizerSetByUser = computed<CutOptimizerSetByUser>(() => ({
     kerf: this.kerfState() !== undefined,
@@ -118,7 +144,12 @@ export class SettingsStore {
   });
 
   constructor() {
-    this.apply(this.loadSaved(), { languageFallback: undefined });
+    const loaded = this.loadSaved();
+    this.apply(chosenSettings(loaded), { languageFallback: undefined });
+    if (isOutdatedDocument(loaded)) {
+      // Saved by an older version: save what was migrated in the current one.
+      this.save();
+    }
     // The first value is the language now active, not a change.
     const languageChanges = this.transloco.langChanges$
       .pipe(skip(1), filter(isLang))
@@ -161,6 +192,15 @@ export class SettingsStore {
       throw new RangeError('The Theme must be system, light or dark');
     }
     this.themeState.set(theme === 'system' ? undefined : theme);
+    this.save();
+  }
+
+  /** @throws RangeError when `cuttingType` is not Linear or Sheet. */
+  setCuttingType(cuttingType: CuttingType): void {
+    if (!isCuttingType(cuttingType)) {
+      throw new RangeError('The Cutting Type must be linear or sheet');
+    }
+    this.cuttingTypeState.set(cuttingType);
     this.save();
   }
 
@@ -226,9 +266,11 @@ export class SettingsStore {
   ): void {
     this.unitSystemState.set(chosen.unitSystem);
     this.imperialPrecisionState.set(chosen.imperialPrecision);
-    this.kerfState.set(chosen.kerfMillimetres);
-    this.trimState.set(chosen.trimMillimetres);
-    this.minimumOffcutLengthState.set(chosen.minimumOffcutLengthMillimetres);
+    this.kerfState.set(chosen.linear?.kerfMillimetres);
+    this.trimState.set(chosen.linear?.trimMillimetres);
+    this.minimumOffcutLengthState.set(chosen.linear?.minimumOffcutLengthMillimetres);
+    this.sheetState.set(chosen.sheet ?? {});
+    this.cuttingTypeState.set(chosen.cuttingType);
     this.themeState.set(chosen.theme);
     this.chosenLanguage = chosen.language;
     const language = chosen.language ?? languageFallback;
@@ -243,11 +285,11 @@ export class SettingsStore {
   }
 
   /** What was saved, or nothing when storage cannot be read. */
-  private loadSaved(): ChosenSettings {
+  private loadSaved(): unknown {
     try {
-      return chosenSettings(this.storage.load());
+      return this.storage.load();
     } catch {
-      return {};
+      return undefined;
     }
   }
 
@@ -260,9 +302,13 @@ export class SettingsStore {
           imperialPrecision: this.imperialPrecisionState(),
           language: this.chosenLanguage,
           theme: this.themeState(),
-          kerfMillimetres: this.kerfState(),
-          trimMillimetres: this.trimState(),
-          minimumOffcutLengthMillimetres: this.minimumOffcutLengthState(),
+          cuttingType: this.cuttingTypeState(),
+          linear: {
+            kerfMillimetres: this.kerfState(),
+            trimMillimetres: this.trimState(),
+            minimumOffcutLengthMillimetres: this.minimumOffcutLengthState(),
+          },
+          sheet: this.sheetState(),
         }),
       );
     } catch {

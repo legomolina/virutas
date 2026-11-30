@@ -1,4 +1,9 @@
-import { cutOptimizerDefaults } from './cut-optimizer-defaults.calc';
+import {
+  cutOptimizerDefaults,
+  DEFAULT_CUTTING_TYPE,
+  isCuttingType,
+  sheetCutOptimizerDefaults,
+} from './cut-optimizer-defaults.calc';
 
 describe('cutOptimizerDefaults', () => {
   it('is a 3 mm Kerf, no Trim and a 300 mm minimum Offcut length under Metric', () => {
@@ -15,5 +20,44 @@ describe('cutOptimizerDefaults', () => {
       trimMillimetres: 0,
       minimumOffcutLengthMillimetres: 304.8,
     });
+  });
+
+  it('has no minimum Offcut Width for Linear', () => {
+    expect(cutOptimizerDefaults('metric')).not.toHaveProperty('minimumOffcutWidthMillimetres');
+    expect(cutOptimizerDefaults('imperial')).not.toHaveProperty('minimumOffcutWidthMillimetres');
+  });
+});
+
+describe('sheetCutOptimizerDefaults', () => {
+  it('adds a 300 mm minimum Offcut Width under Metric', () => {
+    expect(sheetCutOptimizerDefaults('metric')).toEqual({
+      kerfMillimetres: 3,
+      trimMillimetres: 0,
+      minimumOffcutLengthMillimetres: 300,
+      minimumOffcutWidthMillimetres: 300,
+    });
+  });
+
+  it('adds a 12" minimum Offcut Width under Imperial', () => {
+    expect(sheetCutOptimizerDefaults('imperial')).toEqual({
+      kerfMillimetres: 3.175,
+      trimMillimetres: 0,
+      minimumOffcutLengthMillimetres: 304.8,
+      minimumOffcutWidthMillimetres: 304.8,
+    });
+  });
+});
+
+describe('Cutting Type', () => {
+  it('starts on Linear', () => {
+    expect(DEFAULT_CUTTING_TYPE).toBe('linear');
+  });
+
+  it.each(['linear', 'sheet'])('accepts %s', (value) => {
+    expect(isCuttingType(value)).toBe(true);
+  });
+
+  it.each(['Linear', '', 'both', undefined, 1])('rejects %s', (value) => {
+    expect(isCuttingType(value)).toBe(false);
   });
 });

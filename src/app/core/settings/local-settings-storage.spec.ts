@@ -37,21 +37,25 @@ describe('LocalSettingsStorage', () => {
   });
 
   it('loads back what it saved', () => {
-    storage.save({ version: 1, language: 'es', cutOptimizer: { kerfMillimetres: 2.5 } });
+    storage.save({
+      version: 2,
+      language: 'es',
+      cutOptimizer: { linear: { kerfMillimetres: 2.5 } },
+    });
 
     expect(storage.load()).toEqual({
-      version: 1,
+      version: 2,
       language: 'es',
-      cutOptimizer: { kerfMillimetres: 2.5 },
+      cutOptimizer: { linear: { kerfMillimetres: 2.5 } },
     });
   });
 
   it('saves under a single key, as JSON', () => {
-    storage.save({ version: 1, unitSystem: 'imperial' });
+    storage.save({ version: 2, unitSystem: 'imperial' });
 
     expect(localStorage).toHaveLength(1);
     expect(JSON.parse(localStorage.getItem(KEY) ?? 'null')).toEqual({
-      version: 1,
+      version: 2,
       unitSystem: 'imperial',
     });
   });
@@ -73,7 +77,7 @@ describe('LocalSettingsStorage', () => {
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(blocked);
 
     expect(() => {
-      storage.save({ version: 1, unitSystem: 'metric' });
+      storage.save({ version: 2, unitSystem: 'metric' });
     }).not.toThrow();
     expect(localStorage).toHaveLength(0);
   });
