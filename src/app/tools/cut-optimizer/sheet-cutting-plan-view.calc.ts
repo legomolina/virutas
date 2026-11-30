@@ -88,12 +88,22 @@ export function largestUsableSize(input: SheetCutOptimizerInput): SheetSize {
 }
 
 /**
- * Why a Part was left out, as the woodworker is told: `too-big`, a Part free to turn fits no
- * Stock even turned; for a Part that Follows Grain, `too-long-grain` or `too-wide-grain` when that
- * side alone is beyond every Stock, else `too-big-grain`; `insufficient-stock` as the engine says.
+ * Why a Part was left out, as the woodworker is told, measured against the largest usable size
+ * (`largestUsableSize`):
+ * - a Part free to turn: `too-big` when it is beyond that size either way it lies, else `no-fit`
+ *   (each side fits some Stock, but no one Stock holds it, even turned);
+ * - a Part that Follows Grain: `too-long-grain` or `too-wide-grain` when that side alone is beyond
+ *   it, `too-big-grain` when both are, else `no-fit-grain`;
+ * - `insufficient-stock` as the engine says.
  */
 export type UnplacedSheetReason =
-  'too-big' | 'too-long-grain' | 'too-wide-grain' | 'too-big-grain' | 'insufficient-stock';
+  | 'too-big'
+  | 'no-fit'
+  | 'too-long-grain'
+  | 'too-wide-grain'
+  | 'too-big-grain'
+  | 'no-fit-grain'
+  | 'insufficient-stock';
 
 export interface UnplacedSheetPartCount {
   readonly name?: string;
@@ -114,18 +124,24 @@ function unplacedReason(
   followsGrain: boolean,
   largest: SheetSize,
 ): UnplacedSheetReason {
-  if (part.reason === 'insufficient-stock' || !followsGrain) {
+  if (part.reason === 'insufficient-stock') {
     return part.reason;
   }
-  const tooLong = part.lengthMillimetres > largest.lengthMillimetres;
-  const tooWide = part.widthMillimetres > largest.widthMillimetres;
-  if (tooLong && !tooWide) {
+  const beyond = (length: number, width: number): boolean =>
+    length > largest.lengthMillimetres || width > largest.widthMillimetres;
+  const { lengthMillimetres: length, widthMillimetres: width } = part;
+  if (!followsGrain) {
+    return beyond(length, width) && beyond(width, length) ? 'too-big' : 'no-fit';
+  }
+  const tooLong = length > largest.lengthMillimetres;
+  const tooWide = width > largest.widthMillimetres;
+  if (tooLong && tooWide) {
+    return 'too-big-grain';
+  }
+  if (tooLong) {
     return 'too-long-grain';
   }
-  if (tooWide && !tooLong) {
-    return 'too-wide-grain';
-  }
-  return 'too-big-grain';
+  return tooWide ? 'too-wide-grain' : 'no-fit-grain';
 }
 
 /**

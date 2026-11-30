@@ -219,9 +219,11 @@ article {
   background-color: var(--maple);
 }
 
+/* Long Imperial sizes wrap rather than push the page sideways at 320 px. */
 .size {
+  min-inline-size: 0;
   font: var(--text-value);
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 
 article dl {

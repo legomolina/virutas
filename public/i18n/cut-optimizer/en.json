@@ -185,6 +185,8 @@
         "namedFollowsGrain": "{{ count }}× {{ name }}, {{ size }}, Follows Grain",
         "unnamedFollowsGrain": "{{ count }}× {{ size }}, Follows Grain",
         "tooBig": "Larger than the usable size of every Stock, even turned ({{ size }} at most). Add larger Stock.",
+        "noFit": "Fits no one Stock, even turned: each Stock is too short or too narrow for it. Add larger Stock.",
+        "noFitGrain": "Fits no one Stock: each Stock is too short or too narrow for it, and it can't turn because it Follows Grain. Add larger Stock, or let it turn.",
         "tooLongGrain": "Longer than the usable Length of every Stock ({{ length }} at most), and it can't turn because it Follows Grain. Add longer Stock, or let it turn.",
         "tooWideGrain": "Wider than the usable Width of every Stock ({{ width }} at most), and it can't turn because it Follows Grain. Add wider Stock, or let it turn.",
         "tooBigGrain": "Larger than the usable size of every Stock ({{ size }} at most), and it can't turn because it Follows Grain. Add larger Stock, or let it turn."

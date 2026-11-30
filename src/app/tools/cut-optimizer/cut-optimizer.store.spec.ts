@@ -175,22 +175,21 @@ describe('CutOptimizerStore', () => {
       },
     };
 
-    function withSheetPlan(): CutOptimizerStore {
+    function withSheetPlan(plan = planSheetCuts(side)): CutOptimizerStore {
       TestBed.inject(SettingsStore).setUnitSystem('metric');
       const store = TestBed.inject(CutOptimizerStore);
       store.startJob('sheet');
-      store.keepSheetCuttingPlan(planSheetCuts(side), side, store.inputSnapshot());
+      store.keepSheetCuttingPlan(plan, side, store.inputSnapshot());
       return store;
     }
 
     it('is kept as a Sheet plan with the input it was generated from', () => {
-      const store = withSheetPlan();
+      const plan = planSheetCuts(side);
+      const store = withSheetPlan(plan);
 
-      expect(store.generated()).toMatchObject({
-        cuttingType: 'sheet',
-        plan: planSheetCuts(side),
-        input: side,
-      });
+      expect(store.generated()?.cuttingType).toBe('sheet');
+      expect(store.generated()?.plan).toBe(plan);
+      expect(store.generated()?.input).toBe(side);
       expect(store.outOfDate()).toBe(false);
     });
 
@@ -207,6 +206,12 @@ describe('CutOptimizerStore', () => {
           store.setSheetCutList([
             { id: 1, name: '', length: '720', width: '560', quantity: '1', followsGrain: false },
           ]);
+        },
+      ],
+      [
+        'a job setting',
+        (store): void => {
+          store.setJobSettingsEdits({ minimumOffcutWidth: '250' });
         },
       ],
       [

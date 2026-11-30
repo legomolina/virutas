@@ -403,19 +403,84 @@ describe('CutOptimizerPage, Sheet Cutting Plan', () => {
         { name: 'panel', length: '1300', width: '900', quantity: '1' },
         { name: 'door', length: '700', width: '1000', quantity: '1', followsGrain: true },
         { name: 'leg', length: '1201', width: '100', quantity: '2', followsGrain: true },
+        { name: 'top', length: '1300', width: '900', quantity: '1', followsGrain: true },
         { name: 'shelf', length: '400', width: '300', quantity: '1', followsGrain: true },
       ],
     );
 
     await generate(fixture);
 
-    expect(textOf(plan(fixture).querySelector('#unplaced-parts h3'))).toBe('Unplaced Parts (4)');
+    expect(textOf(plan(fixture).querySelector('#unplaced-parts h3'))).toBe('Unplaced Parts (5)');
     expect(unplacedParts(fixture)).toEqual([
       '1× panel, 1300 mm × 900 mm. Larger than the usable size of every Stock, even turned (1200 mm × 800 mm at most). Add larger Stock.',
       "1× door, 700 mm × 1000 mm, Follows Grain. Wider than the usable Width of every Stock (800 mm at most), and it can't turn because it Follows Grain. Add wider Stock, or let it turn.",
       "2× leg, 1201 mm × 100 mm, Follows Grain. Longer than the usable Length of every Stock (1200 mm at most), and it can't turn because it Follows Grain. Add longer Stock, or let it turn.",
+      "1× top, 1300 mm × 900 mm, Follows Grain. Larger than the usable size of every Stock (1200 mm × 800 mm at most), and it can't turn because it Follows Grain. Add larger Stock, or let it turn.",
     ]);
-    expect(layouts(fixture).map((layout) => layout[1])).toEqual(['D shelf 400 mm × 300 mm']);
+    expect(layouts(fixture).map((layout) => layout[1])).toEqual(['E shelf 400 mm × 300 mm']);
+  });
+
+  it('says when a Part fits no one Stock of mixed sizes, without a misleading largest size', async () => {
+    const fixture = await render();
+    // Usable at most 2440 long and 1220 wide, yet neither sheet holds 2000 × 1000, even turned.
+    await fill(
+      fixture,
+      [
+        ['2440', '600', ''],
+        ['1220', '1220', ''],
+      ],
+      [
+        { name: 'top', length: '2000', width: '1000', quantity: '1' },
+        { name: 'door', length: '2000', width: '1000', quantity: '1', followsGrain: true },
+      ],
+    );
+
+    await generate(fixture);
+
+    expect(unplacedParts(fixture)).toEqual([
+      '1× top, 2000 mm × 1000 mm. Fits no one Stock, even turned: each Stock is too short or too narrow for it. Add larger Stock.',
+      "1× door, 2000 mm × 1000 mm, Follows Grain. Fits no one Stock: each Stock is too short or too narrow for it, and it can't turn because it Follows Grain. Add larger Stock, or let it turn.",
+    ]);
+
+    TestBed.inject(TranslocoService).setActiveLang('es');
+    await fixture.whenStable();
+
+    expect(textOf(plan(fixture).querySelector('#unplaced-parts h3'))).toBe(
+      'Piezas sin colocar (2)',
+    );
+    expect(unplacedParts(fixture)).toEqual([
+      '1× top, 2000 mm × 1000 mm. No cabe en ningún material, ni siquiera girada: cada uno es demasiado corto o demasiado estrecho. Añade material más grande.',
+      '1× door, 2000 mm × 1000 mm, sigue la veta. No cabe en ningún material: cada uno es demasiado corto o demasiado estrecho, y no puede girar porque sigue la veta. Añade material más grande o deja que gire.',
+    ]);
+  });
+
+  it('totals Stock of several sizes and lists layouts that differ apart', async () => {
+    const fixture = await render();
+    // The door takes the one 1000 × 500 sheet on hand; the panel needs a 600 × 500 sheet to buy.
+    await fill(
+      fixture,
+      [
+        ['1000', '500', '1'],
+        ['600', '500', ''],
+      ],
+      [
+        { name: 'door', length: '1000', width: '500', quantity: '1', followsGrain: true },
+        { name: 'panel', length: '600', width: '500', quantity: '1', followsGrain: true },
+      ],
+    );
+
+    await generate(fixture);
+
+    expect(totals(fixture)[0]).toEqual([
+      'Stock used',
+      '2 in total',
+      '1 × 600 mm × 500 mm',
+      '1 × 1000 mm × 500 mm',
+    ]);
+    expect(layouts(fixture).map((layout) => layout.slice(0, 2))).toEqual([
+      ['1× Stock 1000 mm × 500 mm', 'A door 1000 mm × 500 mm'],
+      ['1× Stock 600 mm × 500 mm', 'B panel 600 mm × 500 mm'],
+    ]);
   });
 
   it('says when the limited Stock runs out', async () => {

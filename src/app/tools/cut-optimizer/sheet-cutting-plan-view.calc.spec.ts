@@ -259,7 +259,7 @@ describe('groupUnplacedSheetParts', () => {
     ).toEqual(['too-long-grain', 'too-wide-grain']);
   });
 
-  it('says a Part that Follows Grain and fits each side of some Stock is too big', () => {
+  it('says a Part that Follows Grain and fits each side of some Stock fits no one Stock', () => {
     // Usable at most 2440 long and 1220 wide, but no single Stock holds 2000 × 1000.
     const result = groupUnplacedSheetParts(
       [unplaced(0, 'too-big', [2000, 1000])],
@@ -272,7 +272,57 @@ describe('groupUnplacedSheetParts', () => {
       ),
     );
 
-    expect(result.map((group) => group.reason)).toEqual(['too-big-grain']);
+    expect(result.map((group) => group.reason)).toEqual(['no-fit-grain']);
+  });
+
+  it('says a Part free to turn that is within the largest size one way or the other fits no one Stock', () => {
+    // Usable at most 2440 long and 1220 wide: 2000 × 1000 is within it as it is, 1000 × 2000 once
+    // turned, but neither Stock holds either.
+    const mixed = [
+      [2440, 600],
+      [1220, 1220],
+    ] as const;
+
+    expect(
+      groupUnplacedSheetParts(
+        [unplaced(0, 'too-big', [2000, 1000]), unplaced(1, 'too-big', [1000, 2000])],
+        input(mixed, [entry(2000, 1000), entry(1000, 2000)]),
+      ),
+    ).toEqual([
+      {
+        reason: 'no-fit',
+        parts: [
+          { lengthMillimetres: 2000, widthMillimetres: 1000, followsGrain: false, count: 1 },
+          { lengthMillimetres: 1000, widthMillimetres: 2000, followsGrain: false, count: 1 },
+        ],
+      },
+    ]);
+  });
+
+  it('says a Part free to turn exactly the largest size fits no one Stock, not that it is too big', () => {
+    // 2440 × 1220 is exactly the longest Length and the widest Width, from different Stock.
+    expect(
+      groupUnplacedSheetParts(
+        [unplaced(0, 'too-big', [2440, 1220])],
+        input(
+          [
+            [2440, 600],
+            [1220, 1220],
+          ],
+          [entry(2440, 1220)],
+        ),
+      ).map((group) => group.reason),
+    ).toEqual(['no-fit']);
+  });
+
+  it('says a Part free to turn is too big when it is beyond the largest size one side each way', () => {
+    // 2500 is longer than 2440 as it is, and wider than 1220 turned.
+    expect(
+      groupUnplacedSheetParts(
+        [unplaced(0, 'too-big', [2500, 100])],
+        input(stock, [entry(2500, 100)]),
+      ).map((group) => group.reason),
+    ).toEqual(['too-big']);
   });
 
   it('counts the Parts of one Cut List entry once per reason, each in order of first appearance', () => {

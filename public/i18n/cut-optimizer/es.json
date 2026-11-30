@@ -185,6 +185,8 @@
         "namedFollowsGrain": "{{ count }}× {{ name }}, {{ size }}, sigue la veta",
         "unnamedFollowsGrain": "{{ count }}× {{ size }}, sigue la veta",
         "tooBig": "Más grande que el tamaño útil de todo el material, incluso girada ({{ size }} como máximo). Añade material más grande.",
+        "noFit": "No cabe en ningún material, ni siquiera girada: cada uno es demasiado corto o demasiado estrecho. Añade material más grande.",
+        "noFitGrain": "No cabe en ningún material: cada uno es demasiado corto o demasiado estrecho, y no puede girar porque sigue la veta. Añade material más grande o deja que gire.",
         "tooLongGrain": "Más larga que la longitud útil de todo el material ({{ length }} como máximo), y no puede girar porque sigue la veta. Añade material más largo o deja que gire.",
         "tooWideGrain": "Más ancha que la anchura útil de todo el material ({{ width }} como máximo), y no puede girar porque sigue la veta. Añade material más ancho o deja que gire.",
         "tooBigGrain": "Más grande que el tamaño útil de todo el material ({{ size }} como máximo), y no puede girar porque sigue la veta. Añade material más grande o deja que gire."

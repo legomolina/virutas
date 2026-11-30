@@ -107,6 +107,12 @@
               @case ('too-big') {
                 {{ 'cutOptimizer.plan.sheet.unplaced.tooBig' | transloco: plan.largest }}
               }
+              @case ('no-fit') {
+                {{ 'cutOptimizer.plan.sheet.unplaced.noFit' | transloco }}
+              }
+              @case ('no-fit-grain') {
+                {{ 'cutOptimizer.plan.sheet.unplaced.noFitGrain' | transloco }}
+              }
               @case ('too-long-grain') {
                 {{ 'cutOptimizer.plan.sheet.unplaced.tooLongGrain' | transloco: plan.largest }}
               }

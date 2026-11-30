@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
 
@@ -591,29 +591,52 @@ test.describe('a Sheet Cutting Plan', () => {
     await expect(layout.locator('wt-sheet-diagram')).toHaveAttribute('aria-hidden', 'true');
   });
 
-  test('draws the sheet to scale, its Length across a wide diagram and down a narrow one', async ({
-    page,
-  }) => {
+  /** The drawn sheet and its turned side (500 × 1200, lying along the Length), once generated. */
+  async function drawnSheet(page: Page): Promise<{
+    sheet: { width: number; height: number };
+    side: { width: number; height: number };
+  }> {
     await page.goto('/cut-optimizer');
     await generateSheetCuttingPlan(page);
     const sheet = page.locator('article wt-sheet-diagram .sheet');
     await expect(sheet).toBeVisible();
+    const box = (element: Element): { width: number; height: number } => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    };
+    return {
+      sheet: await sheet.evaluate(box),
+      side: await page.locator('article wt-sheet-diagram [data-kind="part"]').first().evaluate(box),
+    };
+  }
 
-    const box = await sheet.evaluate((element) => element.getBoundingClientRect());
-    // The Length runs across from 37.5rem (600 px) and down below it.
-    const across = box.width >= 600;
-    expect(box.width > box.height).toBe(across);
-    // 1220 × 820 mm: the sheet keeps its proportions whichever way it is drawn.
-    expect(Math.max(box.width, box.height) / Math.min(box.width, box.height)).toBeCloseTo(
-      1220 / 820,
-      1,
-    );
-    // The turned side lies along the Length: wider than tall across, taller than wide down.
-    const side = await page
-      .locator('article wt-sheet-diagram [data-kind="part"]')
-      .first()
-      .evaluate((element) => element.getBoundingClientRect());
-    expect(side.width > side.height).toBe(across);
+  test.describe('on a wide screen', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('draws the sheet to scale with its Length across the page', async ({ page }) => {
+      const { sheet, side } = await drawnSheet(page);
+
+      // 1220 × 820 mm, at least 37.5rem (600 px) wide.
+      expect(sheet.width).toBeGreaterThanOrEqual(600);
+      expect(sheet.width / sheet.height).toBeCloseTo(1220 / 820, 1);
+      expect(side.width).toBeGreaterThan(side.height);
+    });
+  });
+
+  test.describe('on a narrow screen', () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test('draws the sheet to scale with its Length down the page', async ({ page }) => {
+      const { sheet, side } = await drawnSheet(page);
+
+      expect(sheet.width).toBeLessThan(600);
+      expect(sheet.height / sheet.width).toBeCloseTo(1220 / 820, 1);
+      expect(side.height).toBeGreaterThan(side.width);
+      // Nothing pushes the page sideways (WCAG 1.4.10).
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        375,
+      );
+    });
   });
 
   test('is marked out of date after an edit', async ({ page }) => {
