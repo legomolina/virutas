@@ -60,7 +60,7 @@ interface ShownMagnitude extends Rounded {
   readonly text: string;
 }
 
-export function isClose(a: number, b: number): boolean {
+function isClose(a: number, b: number): boolean {
   return Math.abs(a - b) <= TOLERANCE * Math.max(1, Math.abs(a), Math.abs(b));
 }
 
