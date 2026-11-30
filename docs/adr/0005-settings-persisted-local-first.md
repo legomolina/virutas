@@ -4,7 +4,7 @@ The Foundations spec (#2) kept Settings in memory only, so they were lost on eve
 
 ## Decision
 
-- **What is saved: Settings only.** The global Settings (preferred Unit System, Imperial precision, language, Theme) and each Tool's defaults (`GLOSSARY.md`: Settings). The job in progress (Stock, Cut List, the current job's Kerf…) is not saved.
+- **What is saved: Settings only.** The global Settings (preferred Unit System, Imperial precision, language, Theme) and each Tool's defaults (`GLOSSARY.md`: Settings), which for the Cut Optimizer are kept per Cutting Type (ADR 0007). The job in progress (Stock, Cut List, the current job's Kerf…) is not saved.
 - **Only the values the woodworker chose.** A value that still follows its default (the browser's locale or language, or the Unit System for Cut Optimizer defaults) is not saved, so it keeps following that default on later visits. The Theme's System option is that default, not a choice: picking System removes the Theme from the saved document, and only Light or Dark is saved. When an account arrives, a new device that has changed nothing has nothing to overwrite.
 - **One storage seam.** `SettingsStore` reads and writes through a small synchronous interface (`load()` / `save()`) with a `localStorage` implementation. Tools never touch storage. When an account arrives, a sync layer reconciles this local copy with the server's; the app still starts instantly and works offline.
 - **The language is saved with the other Settings**, through `SettingsStore`, not with Transloco's persist-lang plugin, so a single saved document holds every Setting. On start-up a saved language takes priority over the browser's and is loaded before the app renders.
