@@ -1,6 +1,8 @@
 import type { CutOptimizerInput } from './cut-optimizer.calc';
 import { planCuts } from './cut-optimizer.calc';
-import { planCutsInWorker } from './cutting-planner';
+import { planCutsInWorker, planSheetCutsInWorker } from './cutting-planner';
+import type { SheetCutOptimizerInput } from './sheet-cutting.calc';
+import { planSheetCuts } from './sheet-cutting.calc';
 
 /** A stand-in for the browser's Worker that records what the page does with it. */
 class FakeWorker extends EventTarget {
@@ -41,6 +43,14 @@ const input: CutOptimizerInput = {
 /** What the worker answers with; the planner passes it on untouched. */
 const plan = planCuts(input);
 
+const sheetInput: SheetCutOptimizerInput = {
+  stock: [{ lengthMillimetres: 2440, widthMillimetres: 1220 }],
+  cutList: [{ lengthMillimetres: 720, widthMillimetres: 560, quantity: 1, followsGrain: false }],
+  settings: { ...input.settings, minimumOffcutWidthMillimetres: 100 },
+};
+
+const sheetPlan = planSheetCuts(sheetInput);
+
 function onlyWorker(): FakeWorker {
   expect(FakeWorker.created).toHaveLength(1);
   return FakeWorker.created[0];
@@ -62,12 +72,26 @@ describe('planCutsInWorker', () => {
 
     expect(worker.options).toEqual({ type: 'module' });
     expect(worker.url.pathname).toMatch(/worker/u);
-    expect(worker.posted).toEqual([input]);
+    expect(worker.posted).toEqual([{ cuttingType: 'linear', input }]);
     expect(worker.terminated).toBe(false);
 
     worker.dispatchEvent(new MessageEvent('message', { data: plan }));
 
     await expect(result).resolves.toBe(plan);
+    expect(worker.terminated).toBe(true);
+  });
+
+  it('sends a Sheet input to the same worker as a Sheet job and answers with its plan', async () => {
+    const result = planSheetCutsInWorker(sheetInput);
+    const worker = onlyWorker();
+
+    expect(worker.options).toEqual({ type: 'module' });
+    expect(worker.url.pathname).toMatch(/worker/u);
+    expect(worker.posted).toEqual([{ cuttingType: 'sheet', input: sheetInput }]);
+
+    worker.dispatchEvent(new MessageEvent('message', { data: sheetPlan }));
+
+    await expect(result).resolves.toBe(sheetPlan);
     expect(worker.terminated).toBe(true);
   });
 

@@ -1,0 +1,670 @@
+/**
+ * The Sheet engine of the Cut Optimizer: turns Stock with a Length and a Width, a Cut List and job
+ * settings into a Cutting Plan made only of guillotine Cuts, each running from edge to edge of the
+ * piece it divides (ADR 0007). Pure (no Angular, no DOM); every measurement is in millimetres and
+ * every area in square millimetres.
+ *
+ * Positions on a Stock are measured from the corner where its Length and Width start: `x` along its
+ * Length (its grain), `y` across it.
+ */
+import type { JobSettings, StrategyId } from './cut-optimizer.calc';
+
+export interface SheetStockEntry {
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+  /** A positive integer: how many of this Stock there are. Absent means unlimited. */
+  readonly quantity?: number;
+}
+
+export interface SheetCutListEntry {
+  readonly name?: string;
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+  /** A positive integer: how many Parts of this size are needed. */
+  readonly quantity: number;
+  /** Whether the Part must keep its Length along the Length of the Stock: it is never turned. */
+  readonly followsGrain: boolean;
+}
+
+export interface SheetJobSettings extends JobSettings {
+  /** The shorter side of a leftover must reach it, as its longer side the Minimum Offcut Length. */
+  readonly minimumOffcutWidthMillimetres: number;
+}
+
+export interface SheetCutOptimizerInput {
+  readonly stock: readonly SheetStockEntry[];
+  readonly cutList: readonly SheetCutListEntry[];
+  readonly settings: SheetJobSettings;
+}
+
+/** A rectangle on a Stock: `lengthMillimetres` runs along the Stock's Length, `widthMillimetres` across it. */
+export interface SheetRectangle {
+  readonly xMillimetres: number;
+  readonly yMillimetres: number;
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+}
+
+export interface PlacedSheetPart {
+  readonly name?: string;
+  /** The Part's own Length and Width, as in the Cut List. */
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+  /** Turned a quarter turn: the Part's Length runs across the Stock. */
+  readonly turned: boolean;
+  /** Where the Part is on the Stock. */
+  readonly rectangle: SheetRectangle;
+}
+
+/**
+ * One Cut, through the whole of `piece`. `along` runs along the Stock's Length (at `y` equal to the
+ * position), `across` runs across it (at `x` equal to the position). The Kerf starts at the
+ * position, so the piece before it ends there and the piece after it starts one Kerf later.
+ */
+export interface SheetCut {
+  readonly piece: SheetRectangle;
+  readonly direction: 'along' | 'across';
+  readonly positionMillimetres: number;
+}
+
+/** What is left of a Stock beside its Parts, the Trim and the Kerf. */
+export interface SheetLeftover {
+  /** `offcut`: its sides reach the Minimum Offcut Length and Width; else `waste`. */
+  readonly kind: 'offcut' | 'waste';
+  readonly rectangle: SheetRectangle;
+}
+
+export interface SheetLayout {
+  /** Position in `SheetCutOptimizerInput.stock` of the Stock entry this Stock comes from. */
+  readonly stockEntryIndex: number;
+  readonly stockLengthMillimetres: number;
+  readonly stockWidthMillimetres: number;
+  readonly parts: readonly PlacedSheetPart[];
+  /**
+   * The Cuts in the order they are made, starting from the Stock less its Trim (the Trim Cuts are
+   * not listed). Each divides a whole piece that the Cuts before it left.
+   */
+  readonly cutSequence: readonly SheetCut[];
+  readonly leftovers: readonly SheetLeftover[];
+}
+
+export interface UnplacedSheetPart {
+  readonly name?: string;
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+  /**
+   * `too-big`: fits no Stock entry less its Trim, even turned when it may be turned;
+   * `insufficient-stock`: would fit, but the limited Stock it fits ran out and no unlimited entry
+   * fits it.
+   */
+  readonly reason: 'too-big' | 'insufficient-stock';
+}
+
+/** Identical layouts: same Stock size, Parts, Cut Sequence and leftovers. */
+export interface SheetLayoutGroup {
+  /** The first of the identical layouts, in plan order. */
+  readonly layout: SheetLayout;
+  readonly count: number;
+}
+
+export interface SheetStockUsed {
+  readonly stockLengthMillimetres: number;
+  readonly stockWidthMillimetres: number;
+  /** How many Stock of this size the plan uses (how many to buy from unlimited entries). */
+  readonly count: number;
+}
+
+export interface SheetOffcut {
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+}
+
+export interface SheetPlanTotals {
+  /** Ordered from the shortest Stock Length to the longest, then the narrowest Width first. */
+  readonly stockUsed: readonly SheetStockUsed[];
+  /** The area of every Stock used. */
+  readonly stockAreaSquareMillimetres: number;
+  /** Leftover Waste plus Trim plus Kerf, over every Stock. */
+  readonly wasteAreaSquareMillimetres: number;
+  /** Waste as a percentage of the area of the Stock used; 0 when no Stock is used. */
+  readonly wastePercentage: number;
+  /** Every Offcut, in layout order. */
+  readonly offcuts: readonly SheetOffcut[];
+}
+
+export interface SheetCuttingPlan {
+  readonly layouts: readonly SheetLayout[];
+  readonly groups: readonly SheetLayoutGroup[];
+  readonly totals: SheetPlanTotals;
+  readonly unplacedParts: readonly UnplacedSheetPart[];
+}
+
+/** Turns the input into a Sheet Cutting Plan following one optimization criterion. */
+export type SheetStrategy = (input: SheetCutOptimizerInput) => SheetCuttingPlan;
+
+/** Absorbs floating-point noise (`0.1 + 0.2`) when comparing measurements in millimetres. */
+const EPSILON_MILLIMETRES = 1e-9;
+
+/** Trim is taken from both ends of the Length and from both edges of the Width. */
+const TRIMMED_EDGES_EACH_WAY = 2;
+
+const PERCENT = 100;
+
+interface Rectangle {
+  readonly x: number;
+  readonly y: number;
+  readonly length: number;
+  readonly width: number;
+}
+
+interface Part {
+  readonly name?: string;
+  readonly length: number;
+  readonly width: number;
+  readonly followsGrain: boolean;
+  /** Position in the Cut List, one per unit of quantity; Unplaced Parts are reported in this order. */
+  readonly order: number;
+}
+
+/** How a Part lies on a Stock: its measurements along and across the Stock's Length. */
+interface Footprint {
+  readonly length: number;
+  readonly width: number;
+  readonly turned: boolean;
+}
+
+interface Entry {
+  readonly index: number;
+  readonly length: number;
+  readonly width: number;
+  readonly usable: Rectangle;
+  /** `Infinity` for unlimited Stock. */
+  readonly quantity: number;
+}
+
+/** A piece of a Stock: divided by a Cut (`split`), a Part (`part`), or else a leftover. */
+interface Piece {
+  readonly rectangle: Rectangle;
+  split?: { readonly cut: SheetCut; readonly pieces: readonly Piece[] };
+  part?: { readonly part: Part; readonly footprint: Footprint };
+}
+
+/** One Stock being cut, before it becomes a layout. */
+interface Bin {
+  readonly entry: Entry;
+  readonly root: Piece;
+  /** The pieces still uncut and without a Part, where the next Parts can go. */
+  readonly free: Piece[];
+  /** In the order they were placed. */
+  readonly parts: Part[];
+}
+
+type Direction = SheetCut['direction'];
+
+/** How Parts are cut free once placed. */
+interface Method {
+  /** Whether a Part placed in a corner of a piece is cut free across first, else along first. */
+  readonly acrossFirst: boolean;
+  readonly kerfMillimetres: number;
+}
+
+interface Candidate {
+  readonly bins: readonly Bin[];
+  /** By Part `order`. */
+  readonly unplaced: ReadonlyMap<number, UnplacedSheetPart['reason']>;
+}
+
+function isUnlimited(entry: Entry): boolean {
+  return entry.quantity === Infinity;
+}
+
+function area(rectangle: { readonly length: number; readonly width: number }): number {
+  return rectangle.length * rectangle.width;
+}
+
+function sum(total: number, value: number): number {
+  return total + value;
+}
+
+/** Compares costs position by position, a missing Offcut counting as 0. Negative when `a` is better. */
+function compare(costA: readonly number[], costB: readonly number[]): number {
+  for (let position = 0; position < Math.max(costA.length, costB.length); position++) {
+    const difference = (costA[position] ?? 0) - (costB[position] ?? 0);
+    if (Math.abs(difference) > EPSILON_MILLIMETRES) {
+      return difference;
+    }
+  }
+  return 0;
+}
+
+function toRectangle({ x, y, length, width }: Rectangle): SheetRectangle {
+  return { xMillimetres: x, yMillimetres: y, lengthMillimetres: length, widthMillimetres: width };
+}
+
+/** Adds `name` only when there is one, so unnamed Parts have no `name` key. */
+function withName<T extends object>(
+  value: T,
+  name: string | undefined,
+): T & { readonly name?: string } {
+  return name === undefined ? value : { name, ...value };
+}
+
+/** The ways a Part may lie on a Stock: as it is, then turned unless it Follows Grain. */
+function footprints(part: Part): Footprint[] {
+  const straight = { length: part.length, width: part.width, turned: false };
+  return part.followsGrain
+    ? [straight]
+    : [straight, { length: part.width, width: part.length, turned: true }];
+}
+
+function fits(footprint: Footprint, rectangle: Rectangle): boolean {
+  return (
+    footprint.length <= rectangle.length + EPSILON_MILLIMETRES &&
+    footprint.width <= rectangle.width + EPSILON_MILLIMETRES
+  );
+}
+
+function fitsEntry(part: Part, entry: Entry): boolean {
+  return footprints(part).some((footprint) => fits(footprint, entry.usable));
+}
+
+function newBin(entry: Entry): Bin {
+  const root: Piece = { rectangle: entry.usable };
+  return { entry, root, free: [root], parts: [] };
+}
+
+interface Placement {
+  readonly bin: Bin;
+  readonly piece: Piece;
+  readonly footprint: Footprint;
+  readonly score: readonly number[];
+}
+
+/**
+ * The free piece the Part fits best: the smallest, then the way that leaves the shortest side
+ * over; the first one found between equals.
+ */
+function bestPlacement(bins: readonly Bin[], part: Part): Placement | undefined {
+  let best: Placement | undefined;
+  for (const bin of bins) {
+    for (const piece of bin.free) {
+      for (const footprint of footprints(part)) {
+        if (!fits(footprint, piece.rectangle)) {
+          continue;
+        }
+        const { rectangle } = piece;
+        const score = [
+          area(rectangle),
+          Math.min(rectangle.length - footprint.length, rectangle.width - footprint.width),
+        ];
+        if (best === undefined || compare(score, best.score) < 0) {
+          best = { bin, piece, footprint, score };
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Cuts `piece` in two at `size` from its start, `across` or `along` the Stock. Returns the piece
+ * before the Cut, then the one after it when the Kerf leaves anything.
+ */
+function divide(
+  piece: Piece,
+  { direction, size }: { readonly direction: Direction; readonly size: number },
+  kerfMillimetres: number,
+): Piece[] {
+  const { rectangle } = piece;
+  const across = direction === 'across';
+  const start = across ? rectangle.x : rectangle.y;
+  const rest = (across ? rectangle.length : rectangle.width) - size - kerfMillimetres;
+  const next = start + size + kerfMillimetres;
+  const pieces: Piece[] = [
+    { rectangle: across ? { ...rectangle, length: size } : { ...rectangle, width: size } },
+  ];
+  if (rest > EPSILON_MILLIMETRES) {
+    pieces.push({
+      rectangle: across
+        ? { ...rectangle, x: next, length: rest }
+        : { ...rectangle, y: next, width: rest },
+    });
+  }
+  piece.split = {
+    cut: { piece: toRectangle(rectangle), direction, positionMillimetres: start + size },
+    pieces,
+  };
+  return pieces;
+}
+
+/**
+ * Puts the Part in the corner of the piece, cutting it free with at most one Cut each way. A side
+ * the Part fills exactly needs no Cut, so it loses no Kerf.
+ */
+function place(
+  { bin, piece, footprint }: Placement,
+  part: Part,
+  { acrossFirst, kerfMillimetres }: Method,
+): void {
+  const directions: Direction[] = acrossFirst ? ['across', 'along'] : ['along', 'across'];
+  const freed: Piece[] = [];
+  let target = piece;
+  for (const direction of directions) {
+    const across = direction === 'across';
+    const size = across ? footprint.length : footprint.width;
+    const extent = across ? target.rectangle.length : target.rectangle.width;
+    if (size < extent - EPSILON_MILLIMETRES) {
+      const [first, ...rest] = divide(target, { direction, size }, kerfMillimetres);
+      freed.push(...rest);
+      target = first;
+    }
+  }
+  target.part = { part, footprint };
+  bin.free.splice(bin.free.indexOf(piece), 1, ...freed);
+  bin.parts.push(part);
+}
+
+/**
+ * The Stock entry a new Stock is taken from for the Part: the largest on hand that holds it, else
+ * the largest to buy; `undefined` when none is left that holds it.
+ */
+function chooseEntry(
+  part: Part,
+  entries: readonly Entry[],
+  remaining: readonly number[],
+): number | undefined {
+  const fitting = entries.flatMap((entry, index) =>
+    remaining[index] > 0 && fitsEntry(part, entry) ? [index] : [],
+  );
+  const onHand = fitting.filter((index) => !isUnlimited(entries[index]));
+  // Entries are sorted smallest first within each group, so the last is the largest.
+  return (onHand.length > 0 ? onHand : fitting).at(-1);
+}
+
+/**
+ * Places each Part, in the given order, where it fits best on the Stock already used, else on a new
+ * Stock (see `chooseEntry`), else it is an Unplaced Part.
+ */
+function pack(parts: readonly Part[], entries: readonly Entry[], method: Method): Candidate {
+  const remaining = entries.map((entry) => entry.quantity);
+  const bins: Bin[] = [];
+  const unplaced = new Map<number, UnplacedSheetPart['reason']>();
+  for (const part of parts) {
+    let placement = bestPlacement(bins, part);
+    if (placement === undefined) {
+      const choice = chooseEntry(part, entries, remaining);
+      if (choice === undefined) {
+        const fitsAny = entries.some((entry) => fitsEntry(part, entry));
+        unplaced.set(part.order, fitsAny ? 'insufficient-stock' : 'too-big');
+        continue;
+      }
+      remaining[choice] -= 1;
+      const bin = newBin(entries[choice]);
+      bins.push(bin);
+      // The entry was chosen because the Part fits it.
+      placement = bestPlacement([bin], part)!;
+    }
+    place(placement, part, method);
+  }
+  return { bins, unplaced };
+}
+
+/**
+ * Packs the Parts of one Stock again onto `entry` alone, the same way. `undefined` when they do not
+ * all fit.
+ */
+function repack(parts: readonly Part[], entry: Entry, method: Method): Bin | undefined {
+  const { bins, unplaced } = pack(parts, [{ ...entry, quantity: 1 }], method);
+  return unplaced.size === 0 ? bins[0] : undefined;
+}
+
+/**
+ * Moves each Stock, in plan order, onto the smallest Stock on hand that holds its Parts, else the
+ * smallest to buy. `undefined` when the Stock runs out before every Stock has moved.
+ */
+function shrink(
+  candidate: Candidate,
+  entries: readonly Entry[],
+  method: Method,
+): Candidate | undefined {
+  const remaining = entries.map((entry) => entry.quantity);
+  const bins: Bin[] = [];
+  for (const bin of candidate.bins) {
+    let moved: Bin | undefined;
+    for (const [index, entry] of entries.entries()) {
+      moved = remaining[index] > 0 ? repack(bin.parts, entry, method) : undefined;
+      if (moved !== undefined) {
+        remaining[index] -= 1;
+        break;
+      }
+    }
+    if (moved === undefined) {
+      return undefined;
+    }
+    bins.push(moved);
+  }
+  return { bins, unplaced: candidate.unplaced };
+}
+
+/** Every piece of a Stock that is not divided, in the order of its Cut Sequence. */
+function uncutPieces(piece: Piece): Piece[] {
+  return piece.split === undefined ? [piece] : piece.split.pieces.flatMap(uncutPieces);
+}
+
+function cutSequence(piece: Piece): SheetCut[] {
+  return piece.split === undefined
+    ? []
+    : [piece.split.cut, ...piece.split.pieces.flatMap(cutSequence)];
+}
+
+function leftoverKind(rectangle: Rectangle, settings: SheetJobSettings): SheetLeftover['kind'] {
+  const longer = Math.max(rectangle.length, rectangle.width);
+  const shorter = Math.min(rectangle.length, rectangle.width);
+  return longer >= settings.minimumOffcutLengthMillimetres - EPSILON_MILLIMETRES &&
+    shorter >= settings.minimumOffcutWidthMillimetres - EPSILON_MILLIMETRES
+    ? 'offcut'
+    : 'waste';
+}
+
+function toLayout(bin: Bin, settings: SheetJobSettings): SheetLayout {
+  const pieces = uncutPieces(bin.root);
+  return {
+    stockEntryIndex: bin.entry.index,
+    stockLengthMillimetres: bin.entry.length,
+    stockWidthMillimetres: bin.entry.width,
+    parts: pieces.flatMap(({ part, rectangle }) =>
+      part === undefined
+        ? []
+        : [
+            withName(
+              {
+                lengthMillimetres: part.part.length,
+                widthMillimetres: part.part.width,
+                turned: part.footprint.turned,
+                rectangle: toRectangle(rectangle),
+              },
+              part.part.name,
+            ),
+          ],
+    ),
+    cutSequence: cutSequence(bin.root),
+    leftovers: pieces
+      .filter((piece) => piece.part === undefined)
+      .map(({ rectangle }) => ({
+        kind: leftoverKind(rectangle, settings),
+        rectangle: toRectangle(rectangle),
+      })),
+  };
+}
+
+function stockArea(layout: SheetLayout): number {
+  return layout.stockLengthMillimetres * layout.stockWidthMillimetres;
+}
+
+function rectangleArea(rectangle: SheetRectangle): number {
+  return rectangle.lengthMillimetres * rectangle.widthMillimetres;
+}
+
+function offcutsOf(layout: SheetLayout): SheetRectangle[] {
+  return layout.leftovers
+    .filter((leftover) => leftover.kind === 'offcut')
+    .map((leftover) => leftover.rectangle);
+}
+
+/** Groups identical layouts with a count, in order of first appearance. */
+function groupLayouts(layouts: readonly SheetLayout[]): SheetLayoutGroup[] {
+  const groups = new Map<string, { layout: SheetLayout; count: number }>();
+  for (const layout of layouts) {
+    const { stockEntryIndex: _entry, ...shape } = layout;
+    const key = JSON.stringify(shape);
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { layout, count: 1 });
+    } else {
+      group.count += 1;
+    }
+  }
+  return [...groups.values()];
+}
+
+/** Totals the plan. Waste is whatever is neither a Part nor an Offcut: leftover Waste, Trim and Kerf. */
+function totalLayouts(layouts: readonly SheetLayout[]): SheetPlanTotals {
+  const counts = new Map<string, SheetStockUsed>();
+  let stockAreaSquareMillimetres = 0;
+  let wasteAreaSquareMillimetres = 0;
+  for (const layout of layouts) {
+    const key = `${layout.stockLengthMillimetres}x${layout.stockWidthMillimetres}`;
+    counts.set(key, {
+      stockLengthMillimetres: layout.stockLengthMillimetres,
+      stockWidthMillimetres: layout.stockWidthMillimetres,
+      count: (counts.get(key)?.count ?? 0) + 1,
+    });
+    const kept = [...layout.parts.map((placed) => placed.rectangle), ...offcutsOf(layout)];
+    stockAreaSquareMillimetres += stockArea(layout);
+    wasteAreaSquareMillimetres += stockArea(layout) - kept.map(rectangleArea).reduce(sum, 0);
+  }
+  return {
+    stockUsed: [...counts.values()].sort(
+      (a, b) =>
+        a.stockLengthMillimetres - b.stockLengthMillimetres ||
+        a.stockWidthMillimetres - b.stockWidthMillimetres,
+    ),
+    stockAreaSquareMillimetres,
+    wasteAreaSquareMillimetres,
+    wastePercentage:
+      stockAreaSquareMillimetres > 0
+        ? (wasteAreaSquareMillimetres / stockAreaSquareMillimetres) * PERCENT
+        : 0,
+    offcuts: layouts.flatMap(offcutsOf).map(({ lengthMillimetres, widthMillimetres }) => ({
+      lengthMillimetres,
+      widthMillimetres,
+    })),
+  };
+}
+
+/**
+ * What the fewest Stock Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
+ * Stock used, area used, then the Offcuts from largest to smallest, negated so that larger is
+ * smaller.
+ */
+function cost(candidate: Candidate, layouts: readonly SheetLayout[]): number[] {
+  const offcuts = layouts
+    .flatMap(offcutsOf)
+    .map(rectangleArea)
+    .sort((a, b) => b - a);
+  return [
+    candidate.unplaced.size,
+    candidate.bins.filter((bin) => isUnlimited(bin.entry)).length,
+    layouts.length,
+    layouts.map(stockArea).reduce(sum, 0),
+    ...offcuts.map((offcut) => -offcut),
+  ];
+}
+
+/** The Stock entries: on hand (limited) before to buy (unlimited), each smallest usable area first. */
+function toEntries(stock: readonly SheetStockEntry[], trimMillimetres: number): Entry[] {
+  return stock
+    .map((entry, index) => ({
+      index,
+      length: entry.lengthMillimetres,
+      width: entry.widthMillimetres,
+      usable: {
+        x: trimMillimetres,
+        y: trimMillimetres,
+        length: entry.lengthMillimetres - TRIMMED_EDGES_EACH_WAY * trimMillimetres,
+        width: entry.widthMillimetres - TRIMMED_EDGES_EACH_WAY * trimMillimetres,
+      },
+      quantity: entry.quantity ?? Infinity,
+    }))
+    .sort(
+      (a, b) => Number(isUnlimited(a)) - Number(isUnlimited(b)) || area(a.usable) - area(b.usable),
+    );
+}
+
+/** One Part per unit of quantity, largest area first, Cut List order between equals. */
+function toParts(cutList: readonly SheetCutListEntry[]): Part[] {
+  return cutList
+    .flatMap((entry) =>
+      Array.from({ length: entry.quantity }, () => ({
+        name: entry.name,
+        length: entry.lengthMillimetres,
+        width: entry.widthMillimetres,
+        followsGrain: entry.followsGrain,
+      })),
+    )
+    .map((part, order) => ({ ...part, order }))
+    .sort((a, b) => area(b) - area(a));
+}
+
+/**
+ * The fewest Stock Strategy: no Unplaced Part that can be placed, Stock on hand before Stock to buy,
+ * then as few Stock and as little area as possible, then the largest Offcuts (see `cost`). Places
+ * each Part, largest first, where it fits best, once cutting Parts free across first and once along
+ * first; tries each plan also moved onto the smallest Stock that holds each layout, and keeps the
+ * cheapest, the first found between equals. Deterministic; not guaranteed optimal.
+ */
+const fewestStock: SheetStrategy = (input) => {
+  const { settings } = input;
+  const entries = toEntries(input.stock, settings.trimMillimetres);
+  const parts = toParts(input.cutList);
+  let best: { layouts: SheetLayout[]; unplaced: Candidate['unplaced']; cost: number[] } | undefined;
+  for (const acrossFirst of [true, false]) {
+    const method = { acrossFirst, kerfMillimetres: settings.kerfMillimetres };
+    const packed = pack(parts, entries, method);
+    const shrunk = shrink(packed, entries, method);
+    for (const candidate of shrunk === undefined ? [packed] : [packed, shrunk]) {
+      const layouts = candidate.bins.map((bin) => toLayout(bin, settings));
+      const candidateCost = cost(candidate, layouts);
+      if (best === undefined || compare(candidateCost, best.cost) < 0) {
+        best = { layouts, unplaced: candidate.unplaced, cost: candidateCost };
+      }
+    }
+  }
+  // Both ways of cutting Parts free are always tried.
+  const { layouts, unplaced } = best!;
+  return {
+    layouts,
+    groups: groupLayouts(layouts),
+    totals: totalLayouts(layouts),
+    unplacedParts: [...parts]
+      .sort((a, b) => a.order - b.order)
+      .filter((part) => unplaced.has(part.order))
+      .map((part) =>
+        withName(
+          {
+            lengthMillimetres: part.length,
+            widthMillimetres: part.width,
+            reason: unplaced.get(part.order)!,
+          },
+          part.name,
+        ),
+      ),
+  };
+};
+
+const STRATEGIES: Readonly<Record<StrategyId, SheetStrategy>> = { 'fewest-stock': fewestStock };
+
+/** Builds a Sheet Cutting Plan with the Strategy named in the job settings. */
+export function planSheetCuts(input: SheetCutOptimizerInput): SheetCuttingPlan {
+  return STRATEGIES[input.settings.strategy](input);
+}
