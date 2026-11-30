@@ -189,7 +189,8 @@ interface Piece {
   part?: { readonly part: Part; readonly footprint: Footprint };
 }
 
-interface Sheet {
+/** One Stock being cut, before it becomes a layout. */
+interface Bin {
   readonly entry: Entry;
   readonly root: Piece;
   /** The pieces still uncut and without a Part, where the next Parts can go. */
@@ -208,7 +209,7 @@ interface Method {
 }
 
 interface Candidate {
-  readonly sheets: readonly Sheet[];
+  readonly bins: readonly Bin[];
   /** By Part `order`. */
   readonly unplaced: ReadonlyMap<number, UnplacedSheetPart['reason']>;
 }
@@ -267,13 +268,13 @@ function fitsEntry(part: Part, entry: Entry): boolean {
   return footprints(part).some((footprint) => fits(footprint, entry.usable));
 }
 
-function newSheet(entry: Entry): Sheet {
+function newBin(entry: Entry): Bin {
   const root: Piece = { rectangle: entry.usable };
   return { entry, root, free: [root], parts: [] };
 }
 
 interface Placement {
-  readonly sheet: Sheet;
+  readonly bin: Bin;
   readonly piece: Piece;
   readonly footprint: Footprint;
   readonly score: readonly number[];
@@ -283,10 +284,10 @@ interface Placement {
  * The free piece the Part fits best: the smallest, then the way that leaves the shortest side
  * over; the first one found between equals.
  */
-function bestPlacement(sheets: readonly Sheet[], part: Part): Placement | undefined {
+function bestPlacement(bins: readonly Bin[], part: Part): Placement | undefined {
   let best: Placement | undefined;
-  for (const sheet of sheets) {
-    for (const piece of sheet.free) {
+  for (const bin of bins) {
+    for (const piece of bin.free) {
       for (const footprint of footprints(part)) {
         if (!fits(footprint, piece.rectangle)) {
           continue;
@@ -297,7 +298,7 @@ function bestPlacement(sheets: readonly Sheet[], part: Part): Placement | undefi
           Math.min(rectangle.length - footprint.length, rectangle.width - footprint.width),
         ];
         if (best === undefined || compare(score, best.score) < 0) {
-          best = { sheet, piece, footprint, score };
+          best = { bin, piece, footprint, score };
         }
       }
     }
@@ -341,7 +342,7 @@ function divide(
  * the Part fills exactly needs no Cut, so it loses no Kerf.
  */
 function place(
-  { sheet, piece, footprint }: Placement,
+  { bin, piece, footprint }: Placement,
   part: Part,
   { acrossFirst, kerfMillimetres }: Method,
 ): void {
@@ -359,8 +360,8 @@ function place(
     }
   }
   target.part = { part, footprint };
-  sheet.free.splice(sheet.free.indexOf(piece), 1, ...freed);
-  sheet.parts.push(part);
+  bin.free.splice(bin.free.indexOf(piece), 1, ...freed);
+  bin.parts.push(part);
 }
 
 /**
@@ -386,10 +387,10 @@ function chooseEntry(
  */
 function pack(parts: readonly Part[], entries: readonly Entry[], method: Method): Candidate {
   const remaining = entries.map((entry) => entry.quantity);
-  const sheets: Sheet[] = [];
+  const bins: Bin[] = [];
   const unplaced = new Map<number, UnplacedSheetPart['reason']>();
   for (const part of parts) {
-    let placement = bestPlacement(sheets, part);
+    let placement = bestPlacement(bins, part);
     if (placement === undefined) {
       const choice = chooseEntry(part, entries, remaining);
       if (choice === undefined) {
@@ -398,23 +399,23 @@ function pack(parts: readonly Part[], entries: readonly Entry[], method: Method)
         continue;
       }
       remaining[choice] -= 1;
-      const sheet = newSheet(entries[choice]);
-      sheets.push(sheet);
+      const bin = newBin(entries[choice]);
+      bins.push(bin);
       // The entry was chosen because the Part fits it.
-      placement = bestPlacement([sheet], part)!;
+      placement = bestPlacement([bin], part)!;
     }
     place(placement, part, method);
   }
-  return { sheets, unplaced };
+  return { bins, unplaced };
 }
 
 /**
  * Packs the Parts of one Stock again onto `entry` alone, the same way. `undefined` when they do not
  * all fit.
  */
-function repack(parts: readonly Part[], entry: Entry, method: Method): Sheet | undefined {
-  const { sheets, unplaced } = pack(parts, [{ ...entry, quantity: 1 }], method);
-  return unplaced.size === 0 ? sheets[0] : undefined;
+function repack(parts: readonly Part[], entry: Entry, method: Method): Bin | undefined {
+  const { bins, unplaced } = pack(parts, [{ ...entry, quantity: 1 }], method);
+  return unplaced.size === 0 ? bins[0] : undefined;
 }
 
 /**
@@ -427,11 +428,11 @@ function shrink(
   method: Method,
 ): Candidate | undefined {
   const remaining = entries.map((entry) => entry.quantity);
-  const sheets: Sheet[] = [];
-  for (const sheet of candidate.sheets) {
-    let moved: Sheet | undefined;
+  const bins: Bin[] = [];
+  for (const bin of candidate.bins) {
+    let moved: Bin | undefined;
     for (const [index, entry] of entries.entries()) {
-      moved = remaining[index] > 0 ? repack(sheet.parts, entry, method) : undefined;
+      moved = remaining[index] > 0 ? repack(bin.parts, entry, method) : undefined;
       if (moved !== undefined) {
         remaining[index] -= 1;
         break;
@@ -440,14 +441,14 @@ function shrink(
     if (moved === undefined) {
       return undefined;
     }
-    sheets.push(moved);
+    bins.push(moved);
   }
-  return { sheets, unplaced: candidate.unplaced };
+  return { bins, unplaced: candidate.unplaced };
 }
 
 /** Every piece of a Stock that is not divided, in the order of its Cut Sequence. */
-function leaves(piece: Piece): Piece[] {
-  return piece.split === undefined ? [piece] : piece.split.pieces.flatMap(leaves);
+function uncutPieces(piece: Piece): Piece[] {
+  return piece.split === undefined ? [piece] : piece.split.pieces.flatMap(uncutPieces);
 }
 
 function cutSequence(piece: Piece): SheetCut[] {
@@ -465,12 +466,12 @@ function leftoverKind(rectangle: Rectangle, settings: SheetJobSettings): SheetLe
     : 'waste';
 }
 
-function toLayout(sheet: Sheet, settings: SheetJobSettings): SheetLayout {
-  const pieces = leaves(sheet.root);
+function toLayout(bin: Bin, settings: SheetJobSettings): SheetLayout {
+  const pieces = uncutPieces(bin.root);
   return {
-    stockEntryIndex: sheet.entry.index,
-    stockLengthMillimetres: sheet.entry.length,
-    stockWidthMillimetres: sheet.entry.width,
+    stockEntryIndex: bin.entry.index,
+    stockLengthMillimetres: bin.entry.length,
+    stockWidthMillimetres: bin.entry.width,
     parts: pieces.flatMap(({ part, rectangle }) =>
       part === undefined
         ? []
@@ -486,7 +487,7 @@ function toLayout(sheet: Sheet, settings: SheetJobSettings): SheetLayout {
             ),
           ],
     ),
-    cutSequence: cutSequence(sheet.root),
+    cutSequence: cutSequence(bin.root),
     leftovers: pieces
       .filter((piece) => piece.part === undefined)
       .map(({ rectangle }) => ({
@@ -573,7 +574,7 @@ function cost(candidate: Candidate, layouts: readonly SheetLayout[]): number[] {
     .sort((a, b) => b - a);
   return [
     candidate.unplaced.size,
-    candidate.sheets.filter((sheet) => isUnlimited(sheet.entry)).length,
+    candidate.bins.filter((bin) => isUnlimited(bin.entry)).length,
     layouts.length,
     layouts.map(stockArea).reduce(sum, 0),
     ...offcuts.map((offcut) => -offcut),
@@ -632,14 +633,14 @@ const fewestStock: SheetStrategy = (input) => {
     const packed = pack(parts, entries, method);
     const shrunk = shrink(packed, entries, method);
     for (const candidate of shrunk === undefined ? [packed] : [packed, shrunk]) {
-      const layouts = candidate.sheets.map((sheet) => toLayout(sheet, settings));
+      const layouts = candidate.bins.map((bin) => toLayout(bin, settings));
       const candidateCost = cost(candidate, layouts);
       if (best === undefined || compare(candidateCost, best.cost) < 0) {
         best = { layouts, unplaced: candidate.unplaced, cost: candidateCost };
       }
     }
   }
-  // Both Cut orders are always tried.
+  // Both ways of cutting Parts free are always tried.
   const { layouts, unplaced } = best!;
   return {
     layouts,

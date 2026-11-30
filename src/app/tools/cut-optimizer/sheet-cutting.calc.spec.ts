@@ -268,6 +268,12 @@ describe('planSheetCuts', () => {
 
       expect(layout.parts).toHaveLength(2);
     });
+
+    it('does not let that tolerance fit a Part a thousandth of a millimetre too long', () => {
+      const result = plan([sheet(1000, 500)], [part(1000.001, 500)]);
+
+      expect(result.unplacedParts.map((unplaced) => unplaced.reason)).toEqual(['too-big']);
+    });
   });
 
   describe('replaying the Cut Sequence', () => {
@@ -292,7 +298,16 @@ describe('planSheetCuts', () => {
 
         expect(result.unplacedParts).toEqual([]);
         expect(result.layouts.length).toBeGreaterThan(1);
+        expect(result.layouts.flatMap((layout) => layout.parts)).toHaveLength(18);
         for (const layout of result.layouts) {
+          for (const placed of layout.parts) {
+            const { lengthMillimetres: along, widthMillimetres: across } = placed.rectangle;
+
+            expect(placed.turned ? [across, along] : [along, across]).toEqual([
+              placed.lengthMillimetres,
+              placed.widthMillimetres,
+            ]);
+          }
           const pieces = replay(
             layout,
             settings.kerfMillimetres ?? 3,
@@ -396,6 +411,19 @@ describe('planSheetCuts', () => {
       expect(result.layouts.map(describeParts)).toEqual([
         ['0,0 800x600 turned', '0,600 800x600 turned'],
         ['0,0 800x600 turned', '0,600 800x600 turned'],
+      ]);
+    });
+
+    it('never turns Parts that Follow Grain, even when turning them would need less Stock', () => {
+      const result = plan([sheet(1200, 800)], [part(800, 600, { quantity: 4 })], {
+        kerfMillimetres: 0,
+      });
+
+      expect(result.layouts.map(describeParts)).toEqual([
+        ['0,0 800x600'],
+        ['0,0 800x600'],
+        ['0,0 800x600'],
+        ['0,0 800x600'],
       ]);
     });
 
@@ -532,7 +560,18 @@ describe('planSheetCuts', () => {
       expect(stockEntries(result)).toEqual([1]);
     });
 
-    it('fits a second Part on the Stock already bought rather than using limited Stock', () => {
+    it('buys Stock once the limited Stock has run out', () => {
+      // Two 900 × 500 Parts do not fit together on either Stock.
+      const result = plan(
+        [sheet(1000, 600, 1), sheet(1200, 700)],
+        [part(900, 500, { quantity: 2 })],
+      );
+
+      expect(stockEntries(result)).toEqual([0, 1]);
+      expect(result.unplacedParts).toEqual([]);
+    });
+
+    it('puts a small Part on the Stock bought for a large one, rather than using a second Stock', () => {
       const result = plan(
         [sheet(2440, 1220), sheet(1000, 600, 1)],
         [part(2000, 1000), part(400, 200)],
@@ -603,7 +642,7 @@ describe('planSheetCuts', () => {
   });
 
   describe('groups and totals', () => {
-    it('groups identical layouts with a count and totals the plan', () => {
+    it('keeps different layouts in groups of their own and totals the plan', () => {
       const result = plan([sheet(1000, 500)], [part(1000, 248.5, { name: 'shelf', quantity: 3 })]);
 
       expect(result.layouts.map(describeParts)).toEqual([
@@ -690,12 +729,17 @@ describe('planSheetCuts', () => {
   });
 
   it('returns the same Cutting Plan for the same input', () => {
-    const stock = [sheet(2440, 1220), sheet(1200, 600, 2)];
-    const cutList = [
-      part(720, 560, { quantity: 4, followsGrain: false }),
-      part(1200, 300, { quantity: 3, name: 'rail' }),
-      part(400, 380, { quantity: 6, followsGrain: false }),
-    ];
+    // Frozen, so a plan that changed its input would throw.
+    const stock = Object.freeze(
+      [sheet(2440, 1220), sheet(1200, 600, 2)].map((entry) => Object.freeze(entry)),
+    );
+    const cutList = Object.freeze(
+      [
+        part(720, 560, { quantity: 4, followsGrain: false }),
+        part(1200, 300, { quantity: 3, name: 'rail' }),
+        part(400, 380, { quantity: 6, followsGrain: false }),
+      ].map((entry) => Object.freeze(entry)),
+    );
 
     expect(plan(stock, cutList)).toEqual(plan(stock, cutList));
   });
