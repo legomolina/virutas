@@ -83,7 +83,11 @@
   <wt-select-field
     name="job-strategy"
     [label]="'cutOptimizer.jobSettings.strategy.label' | transloco"
-    [hint]="'cutOptimizer.jobSettings.strategy.hint' | transloco"
+    [hint]="
+      sheet
+        ? ('cutOptimizer.jobSettings.strategy.sheetHint' | transloco)
+        : ('cutOptimizer.jobSettings.strategy.hint' | transloco)
+    "
     [options]="[
       {
         value: 'fewest-stock',

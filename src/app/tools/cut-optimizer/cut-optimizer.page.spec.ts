@@ -2328,6 +2328,10 @@ describe('CutOptimizerPage', () => {
       expect(description(fixture, field(jobSettings(fixture), 'Minimum Offcut Width'))).toEqual([
         'Leftovers narrower than this count as Waste.',
       ]);
+      expect(textOf(jobSettings(fixture))).toContain(
+        'Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts.',
+      );
+      expect(textOf(jobSettings(fixture))).not.toContain('least total Stock length');
     });
 
     it('says the Linear job settings come from the Linear defaults', async () => {

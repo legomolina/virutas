@@ -110,6 +110,7 @@
     "strategy": {
       "label": "Estrategia",
       "hint": "Usa el menor número de materiales posible, después la menor longitud total de material y después conserva los retales más largos.",
+      "sheetHint": "Usa el menor número de materiales posible, después la menor superficie total de material y después conserva los retales más grandes.",
       "fewestStock": "Menos material"
     }
   },
