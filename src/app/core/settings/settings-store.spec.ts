@@ -7,6 +7,7 @@ import {
 import { translocoTesting } from '../../../testing/transloco-testing';
 import type { ImperialPrecision } from '../../shared/measurement/show-length.calc';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
+import type { CuttingType } from './cut-optimizer-defaults.calc';
 import { SettingsStorage } from './settings-storage';
 import type { Theme } from './settings-store';
 import { SettingsStore } from './settings-store';
@@ -28,6 +29,12 @@ function setUp(
 ): SettingsStore {
   configure(browserLanguages, storage);
   return TestBed.inject(SettingsStore);
+}
+
+/** A second store reading what `storage` holds, as a later visit would. */
+function setUpAgain(storage: SettingsStorage): SettingsStore {
+  TestBed.resetTestingModule();
+  return setUp(['en-GB'], storage);
 }
 
 /** A storage the browser blocks: reading and writing both throw. */
@@ -159,21 +166,21 @@ describe('SettingsStore', () => {
       store.setTheme(theme);
 
       expect(store.theme()).toBe(theme);
-      expect(storage.lastSaved).toStrictEqual({ version: 1, theme });
+      expect(storage.lastSaved).toStrictEqual({ version: 2, theme });
     });
 
     it('does not save System: it removes the Theme from the document', () => {
-      const storage = new FakeSettingsStorage({ version: 1, theme: 'dark', unitSystem: 'metric' });
+      const storage = new FakeSettingsStorage({ version: 2, theme: 'dark', unitSystem: 'metric' });
       const store = setUp(['en-GB'], storage);
 
       store.setTheme('system');
 
       expect(store.theme()).toBe('system');
-      expect(storage.lastSaved).toStrictEqual({ version: 1, unitSystem: 'metric' });
+      expect(storage.lastSaved).toStrictEqual({ version: 2, unitSystem: 'metric' });
     });
 
     it('starts from the saved Theme', () => {
-      const store = setUp(['en-GB'], new FakeSettingsStorage({ version: 1, theme: 'dark' }));
+      const store = setUp(['en-GB'], new FakeSettingsStorage({ version: 2, theme: 'dark' }));
 
       expect(store.theme()).toBe('dark');
     });
@@ -181,7 +188,7 @@ describe('SettingsStore', () => {
     it('falls back to System for an invalid saved Theme, keeping the other Settings', () => {
       const store = setUp(
         ['en-GB'],
-        new FakeSettingsStorage({ version: 1, theme: 'sepia', unitSystem: 'imperial' }),
+        new FakeSettingsStorage({ version: 2, theme: 'sepia', unitSystem: 'imperial' }),
       );
 
       expect(store.theme()).toBe('system');
@@ -189,23 +196,23 @@ describe('SettingsStore', () => {
     });
 
     it('goes back to System on resetAll, and saves nothing chosen', () => {
-      const storage = new FakeSettingsStorage({ version: 1, theme: 'dark' });
+      const storage = new FakeSettingsStorage({ version: 2, theme: 'dark' });
       const store = setUp(['en-GB'], storage);
 
       store.resetAll();
 
       expect(store.theme()).toBe('system');
-      expect(storage.lastSaved).toStrictEqual({ version: 1 });
+      expect(storage.lastSaved).toStrictEqual({ version: 2 });
     });
 
     it('follows a change made in another tab, without saving it again', () => {
       const storage = new FakeSettingsStorage();
       const store = setUp(['en-GB'], storage);
 
-      storage.changeInAnotherTab({ version: 1, theme: 'light' });
+      storage.changeInAnotherTab({ version: 2, theme: 'light' });
       expect(store.theme()).toBe('light');
 
-      storage.changeInAnotherTab({ version: 1 });
+      storage.changeInAnotherTab({ version: 2 });
       expect(store.theme()).toBe('system');
       expect(storage.saves).toEqual([]);
     });
@@ -339,14 +346,16 @@ describe('SettingsStore', () => {
   describe('saved Settings', () => {
     it('starts from the Settings saved on a previous visit', () => {
       const storage = new FakeSettingsStorage({
-        version: 1,
+        version: 2,
         unitSystem: 'imperial',
         imperialPrecision: 32,
         language: 'es',
         cutOptimizer: {
-          kerfMillimetres: 2.5,
-          trimMillimetres: 10,
-          minimumOffcutLengthMillimetres: 500,
+          linear: {
+            kerfMillimetres: 2.5,
+            trimMillimetres: 10,
+            minimumOffcutLengthMillimetres: 500,
+          },
         },
       });
 
@@ -381,7 +390,7 @@ describe('SettingsStore', () => {
       const store = setUp(['en-GB'], storage);
 
       store.setImperialPrecision(32);
-      expect(storage.lastSaved).toEqual({ version: 1, imperialPrecision: 32 });
+      expect(storage.lastSaved).toEqual({ version: 2, imperialPrecision: 32 });
 
       store.setUnitSystem('imperial');
       store.setCutOptimizerKerf(2.5);
@@ -390,14 +399,16 @@ describe('SettingsStore', () => {
       store.setLanguage('es');
 
       expect(storage.lastSaved).toEqual({
-        version: 1,
+        version: 2,
         unitSystem: 'imperial',
         imperialPrecision: 32,
         language: 'es',
         cutOptimizer: {
-          kerfMillimetres: 2.5,
-          trimMillimetres: 0,
-          minimumOffcutLengthMillimetres: 500,
+          linear: {
+            kerfMillimetres: 2.5,
+            trimMillimetres: 0,
+            minimumOffcutLengthMillimetres: 500,
+          },
         },
       });
     });
@@ -410,7 +421,7 @@ describe('SettingsStore', () => {
       store.setImperialPrecision(16);
 
       expect(storage.lastSaved).toEqual({
-        version: 1,
+        version: 2,
         unitSystem: 'metric',
         imperialPrecision: 16,
       });
@@ -424,7 +435,7 @@ describe('SettingsStore', () => {
       (browserLang, unitSystem) => {
         const store = setUp(
           [browserLang],
-          new FakeSettingsStorage({ version: 1, imperialPrecision: 8 }),
+          new FakeSettingsStorage({ version: 2, imperialPrecision: 8 }),
         );
 
         expect(store.unitSystem()).toBe(unitSystem);
@@ -432,7 +443,7 @@ describe('SettingsStore', () => {
     );
 
     it('leaves the active language alone when no language was chosen', () => {
-      configure(['en-US'], new FakeSettingsStorage({ version: 1, unitSystem: 'metric' }));
+      configure(['en-US'], new FakeSettingsStorage({ version: 2, unitSystem: 'metric' }));
       TestBed.inject(TranslocoService).setActiveLang('es');
 
       const store = TestBed.inject(SettingsStore);
@@ -442,8 +453,8 @@ describe('SettingsStore', () => {
 
     it('lets a Cut Optimizer default never chosen follow the Unit System', () => {
       const storage = new FakeSettingsStorage({
-        version: 1,
-        cutOptimizer: { trimMillimetres: 10 },
+        version: 2,
+        cutOptimizer: { linear: { trimMillimetres: 10 } },
       });
       const store = setUp(['en-GB'], storage);
 
@@ -455,49 +466,47 @@ describe('SettingsStore', () => {
         minimumOffcutLengthMillimetres: 304.8,
       });
       expect(storage.lastSaved).toEqual({
-        version: 1,
+        version: 2,
         unitSystem: 'imperial',
-        cutOptimizer: { trimMillimetres: 10 },
+        cutOptimizer: { linear: { trimMillimetres: 10 } },
       });
     });
 
     it('removes a Cut Optimizer default from what is saved when it is reset', () => {
       const storage = new FakeSettingsStorage({
-        version: 1,
+        version: 2,
         cutOptimizer: {
-          kerfMillimetres: 2,
-          trimMillimetres: 10,
-          minimumOffcutLengthMillimetres: 500,
+          linear: { kerfMillimetres: 2, trimMillimetres: 10, minimumOffcutLengthMillimetres: 500 },
         },
       });
       const store = setUp(['en-GB'], storage);
 
       store.resetCutOptimizerDefault('kerf');
       expect(storage.lastSaved).toStrictEqual({
-        version: 1,
-        cutOptimizer: { trimMillimetres: 10, minimumOffcutLengthMillimetres: 500 },
+        version: 2,
+        cutOptimizer: { linear: { trimMillimetres: 10, minimumOffcutLengthMillimetres: 500 } },
       });
 
       store.resetCutOptimizerDefault('minimumOffcutLength');
       expect(storage.lastSaved).toStrictEqual({
-        version: 1,
-        cutOptimizer: { trimMillimetres: 10 },
+        version: 2,
+        cutOptimizer: { linear: { trimMillimetres: 10 } },
       });
 
       store.resetCutOptimizerDefault('trim');
-      expect(storage.lastSaved).toStrictEqual({ version: 1 });
+      expect(storage.lastSaved).toStrictEqual({ version: 2 });
     });
 
     it('goes back to every default and saves nothing chosen on resetAll', () => {
       const storage = new FakeSettingsStorage({
-        version: 1,
+        version: 2,
         unitSystem: 'imperial',
         imperialPrecision: 8,
         language: 'es',
         cutOptimizer: {
-          kerfMillimetres: 2,
-          trimMillimetres: 10,
-          minimumOffcutLengthMillimetres: 500,
+          cuttingType: 'sheet',
+          linear: { kerfMillimetres: 2, trimMillimetres: 10, minimumOffcutLengthMillimetres: 500 },
+          sheet: { kerfMillimetres: 4 },
         },
       });
       const store = setUp(['en-GB'], storage);
@@ -512,9 +521,11 @@ describe('SettingsStore', () => {
         trim: false,
         minimumOffcutLength: false,
       });
+      expect(store.cuttingType()).toBe('linear');
+      expect(store.sheetCutOptimizerDefaults().kerfMillimetres).toBe(3);
       expect(store.language()).toBe('en');
       expect(activeLang()).toBe('en');
-      expect(storage.lastSaved).toStrictEqual({ version: 1 });
+      expect(storage.lastSaved).toStrictEqual({ version: 2 });
     });
 
     it('goes back to the browser Unit System on resetAll', () => {
@@ -527,7 +538,7 @@ describe('SettingsStore', () => {
     });
 
     it('goes back to the browser language on resetAll', () => {
-      const store = setUp(['es-ES'], new FakeSettingsStorage({ version: 1, language: 'en' }));
+      const store = setUp(['es-ES'], new FakeSettingsStorage({ version: 2, language: 'en' }));
       expect(store.language()).toBe('en');
 
       store.resetAll();
@@ -543,7 +554,7 @@ describe('SettingsStore', () => {
       store.resetAll();
       store.setUnitSystem('imperial');
 
-      expect(storage.lastSaved).toStrictEqual({ version: 1, unitSystem: 'imperial' });
+      expect(storage.lastSaved).toStrictEqual({ version: 2, unitSystem: 'imperial' });
     });
 
     it('saves nothing for a value it rejects', () => {
@@ -569,11 +580,11 @@ describe('SettingsStore', () => {
 
     it('lets an invalid saved field fall back to its default and keeps the others', () => {
       const storage = new FakeSettingsStorage({
-        version: 1,
+        version: 2,
         unitSystem: 'cubits',
         imperialPrecision: 64,
         language: 'fr',
-        cutOptimizer: { kerfMillimetres: -3, minimumOffcutLengthMillimetres: 500 },
+        cutOptimizer: { linear: { kerfMillimetres: -3, minimumOffcutLengthMillimetres: 500 } },
       });
 
       const store = setUp(['en-US'], storage);
@@ -590,7 +601,7 @@ describe('SettingsStore', () => {
 
     it('ignores Settings saved in an unknown version', () => {
       const storage = new FakeSettingsStorage({
-        version: 2,
+        version: 3,
         unitSystem: 'imperial',
         language: 'es',
       });
@@ -601,9 +612,184 @@ describe('SettingsStore', () => {
       expect(store.language()).toBe('en');
     });
 
+    describe('saved by the first version', () => {
+      const firstVersion = {
+        version: 1,
+        language: 'es',
+        cutOptimizer: { kerfMillimetres: 2.5, trimMillimetres: 10 },
+      };
+
+      it('keeps the Cut Optimizer defaults the woodworker chose, as the Linear ones', () => {
+        const store = setUp(['en-GB'], new FakeSettingsStorage(firstVersion));
+
+        expect(store.cutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 2.5,
+          trimMillimetres: 10,
+          minimumOffcutLengthMillimetres: 300,
+        });
+        expect(store.cutOptimizerSetByUser()).toEqual({
+          kerf: true,
+          trim: true,
+          minimumOffcutLength: false,
+        });
+        expect(store.language()).toBe('es');
+      });
+
+      it('leaves Sheet on its defaults and the Cutting Type on Linear', () => {
+        const store = setUp(['en-GB'], new FakeSettingsStorage(firstVersion));
+
+        expect(store.sheetCutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 3,
+          trimMillimetres: 0,
+          minimumOffcutLengthMillimetres: 300,
+          minimumOffcutWidthMillimetres: 300,
+        });
+        expect(store.cuttingType()).toBe('linear');
+      });
+
+      it('is saved back in the current version as soon as the app starts', () => {
+        const storage = new FakeSettingsStorage(firstVersion);
+
+        setUp(['en-GB'], storage);
+
+        expect(storage.lastSaved).toStrictEqual({
+          version: 2,
+          language: 'es',
+          cutOptimizer: { linear: { kerfMillimetres: 2.5, trimMillimetres: 10 } },
+        });
+      });
+
+      it('is not saved again when it was already saved by the current version', () => {
+        const storage = new FakeSettingsStorage({ version: 2, language: 'es' });
+
+        setUp(['en-GB'], storage);
+
+        expect(storage.saves).toEqual([]);
+      });
+    });
+
+    describe('Cutting Type', () => {
+      it('is Linear until one is chosen', () => {
+        const store = setUp(['en-GB']);
+
+        expect(store.cuttingType()).toBe('linear');
+      });
+
+      it('saves the last one chosen and starts from it', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+
+        store.setCuttingType('sheet');
+
+        expect(store.cuttingType()).toBe('sheet');
+        expect(storage.lastSaved).toStrictEqual({
+          version: 2,
+          cutOptimizer: { cuttingType: 'sheet' },
+        });
+        expect(setUpAgain(storage).cuttingType()).toBe('sheet');
+      });
+
+      it('rejects one that is not Linear or Sheet', () => {
+        const store = setUp(['en-GB']);
+
+        expect(() => {
+          store.setCuttingType('round' as CuttingType);
+        }).toThrow(RangeError);
+        expect(store.cuttingType()).toBe('linear');
+      });
+
+      it('falls back to Linear when the saved one is invalid, keeping the other defaults', () => {
+        const store = setUp(
+          ['en-GB'],
+          new FakeSettingsStorage({
+            version: 2,
+            cutOptimizer: { cuttingType: 'round', linear: { kerfMillimetres: 2 } },
+          }),
+        );
+
+        expect(store.cuttingType()).toBe('linear');
+        expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(2);
+      });
+    });
+
+    describe('Sheet Cut Optimizer defaults', () => {
+      it('follow the Unit System until chosen, with a minimum Offcut Width for each', () => {
+        const store = setUp(['en-GB']);
+
+        expect(store.sheetCutOptimizerDefaults().minimumOffcutWidthMillimetres).toBe(300);
+
+        store.setUnitSystem('imperial');
+
+        expect(store.sheetCutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 3.175,
+          trimMillimetres: 0,
+          minimumOffcutLengthMillimetres: 304.8,
+          minimumOffcutWidthMillimetres: 304.8,
+        });
+      });
+
+      it('start from the saved ones, apart from an invalid one, and leave Linear alone', () => {
+        const store = setUp(
+          ['en-GB'],
+          new FakeSettingsStorage({
+            version: 2,
+            cutOptimizer: {
+              sheet: {
+                kerfMillimetres: 4,
+                trimMillimetres: -1,
+                minimumOffcutWidthMillimetres: 250,
+              },
+            },
+          }),
+        );
+
+        expect(store.sheetCutOptimizerDefaults()).toEqual({
+          kerfMillimetres: 4,
+          trimMillimetres: 0,
+          minimumOffcutLengthMillimetres: 300,
+          minimumOffcutWidthMillimetres: 250,
+        });
+        expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(3);
+      });
+
+      it('and the Cutting Type are applied from another tab, a first-version document too', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+
+        storage.changeInAnotherTab({
+          version: 2,
+          cutOptimizer: { cuttingType: 'sheet', sheet: { minimumOffcutWidthMillimetres: 250 } },
+        });
+        expect(store.cuttingType()).toBe('sheet');
+        expect(store.sheetCutOptimizerDefaults().minimumOffcutWidthMillimetres).toBe(250);
+
+        storage.changeInAnotherTab({ version: 1, cutOptimizer: { kerfMillimetres: 2 } });
+        expect(store.cuttingType()).toBe('linear');
+        expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(2);
+      });
+
+      it('stay in the saved document when a Linear default changes', () => {
+        const storage = new FakeSettingsStorage({
+          version: 2,
+          cutOptimizer: { sheet: { minimumOffcutWidthMillimetres: 250 } },
+        });
+        const store = setUp(['en-GB'], storage);
+
+        store.setCutOptimizerKerf(2);
+
+        expect(storage.lastSaved).toStrictEqual({
+          version: 2,
+          cutOptimizer: {
+            linear: { kerfMillimetres: 2 },
+            sheet: { minimumOffcutWidthMillimetres: 250 },
+          },
+        });
+      });
+    });
+
     describe('language', () => {
       it("takes priority over the browser's language", () => {
-        const store = setUp(['en-US'], new FakeSettingsStorage({ version: 1, language: 'es' }));
+        const store = setUp(['en-US'], new FakeSettingsStorage({ version: 2, language: 'es' }));
 
         expect(store.language()).toBe('es');
         expect(activeLang()).toBe('es');
@@ -615,11 +801,11 @@ describe('SettingsStore', () => {
 
         TestBed.inject(TranslocoService).setActiveLang('es');
 
-        expect(storage.lastSaved).toEqual({ version: 1, language: 'es' });
+        expect(storage.lastSaved).toEqual({ version: 2, language: 'es' });
       });
 
       it('applying the saved language does not count as a change to save', () => {
-        const storage = new FakeSettingsStorage({ version: 1, language: 'es' });
+        const storage = new FakeSettingsStorage({ version: 2, language: 'es' });
 
         setUp(['en-GB'], storage);
 
@@ -659,11 +845,11 @@ describe('SettingsStore', () => {
         const store = setUp(['en-GB'], storage);
 
         storage.changeInAnotherTab({
-          version: 1,
+          version: 2,
           unitSystem: 'imperial',
           imperialPrecision: 64,
           language: 'es',
-          cutOptimizer: { kerfMillimetres: 2 },
+          cutOptimizer: { linear: { kerfMillimetres: 2 } },
         });
 
         expect(store.unitSystem()).toBe('imperial');
@@ -677,11 +863,11 @@ describe('SettingsStore', () => {
 
       it('go back to their defaults when the other tab no longer has them, language included', () => {
         const storage = new FakeSettingsStorage({
-          version: 1,
+          version: 2,
           unitSystem: 'imperial',
           imperialPrecision: 64,
           language: 'en',
-          cutOptimizer: { kerfMillimetres: 2 },
+          cutOptimizer: { linear: { kerfMillimetres: 2 } },
         });
         const store = setUp(['es-ES'], storage);
 
@@ -697,11 +883,11 @@ describe('SettingsStore', () => {
       it('stay with this tab: a later change here saves them along with it', () => {
         const storage = new FakeSettingsStorage();
         const store = setUp(['en-GB'], storage);
-        storage.changeInAnotherTab({ version: 1, language: 'es' });
+        storage.changeInAnotherTab({ version: 2, language: 'es' });
 
         store.setImperialPrecision(8);
 
-        expect(storage.lastSaved).toEqual({ version: 1, imperialPrecision: 8, language: 'es' });
+        expect(storage.lastSaved).toEqual({ version: 2, imperialPrecision: 8, language: 'es' });
       });
     });
   });
