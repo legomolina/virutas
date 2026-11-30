@@ -481,6 +481,10 @@ test.describe('the Cutting Type', () => {
     await page.keyboard.press('Escape');
 
     await expect(confirmation).toHaveCount(0);
+    // Focus moves to the Cutting Type kept once the confirmation has settled; the dialog
+    // hides on Escape a moment before that.
+    await expect(linear).toBeFocused();
+    await expect(page.locator('wt-confirm-dialog')).toHaveCount(0);
     await expect(linear).toBeChecked();
     await expect(stock1.getByLabel('Length')).toHaveValue('96');
 
