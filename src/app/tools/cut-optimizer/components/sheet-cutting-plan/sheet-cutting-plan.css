@@ -156,6 +156,14 @@ ul {
   font: var(--text-body);
 }
 
+/* A step of the Cut Sequence: its number beside what to cut. */
+.steps li {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
 #unplaced-parts li {
   padding-block: var(--space-3);
   padding-inline: var(--space-4);
@@ -202,6 +210,70 @@ article {
 
 .columns section {
   gap: var(--space-2);
+}
+
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+/* The Cut's number, as the badge on the diagram: the visually hidden "Cut 3:" says it aloud. */
+.number {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-sm);
+
+  font: var(--text-value);
+  color: var(--surface-raised);
+
+  background-color: var(--ink);
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.fence {
+  font: var(--text-body);
+}
+
+.result {
+  font: var(--text-caption);
+  color: var(--ink-muted);
+  overflow-wrap: anywhere;
+}
+
+.trim-step {
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+
+.visually-hidden {
+  overflow: hidden;
+
+  inline-size: 1px;
+  block-size: 1px;
+  margin: -1px;
+  padding: 0;
+
+  white-space: nowrap;
+
+  clip-path: inset(50%);
 }
 
 .key {
@@ -272,8 +344,21 @@ article dt {
     border-block-start-color: var(--ink);
   }
 
+  /* A step never splits across pages. */
+  .steps li {
+    break-inside: avoid;
+  }
+
+  .number {
+    border: 1px solid var(--ink);
+    color: var(--ink);
+    background-color: transparent;
+  }
+
   #plan-settings,
   .hint,
+  .result,
+  .trim-step,
   hgroup p,
   h5,
   article dt {

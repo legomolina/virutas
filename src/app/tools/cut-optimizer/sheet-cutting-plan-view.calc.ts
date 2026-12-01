@@ -71,6 +71,112 @@ export function numberedCuts(layout: SheetLayout, kerfMillimetres: number): Numb
   });
 }
 
+/** What a Cut leaves: a piece still to cut, a Part, or an Offcut or Waste kept as it is. */
+export interface CutResult {
+  readonly kind: 'piece' | 'part' | 'offcut' | 'waste';
+  /** The key of the Part, as on the diagram. */
+  readonly key?: string;
+  readonly name?: string;
+  readonly lengthMillimetres: number;
+  readonly widthMillimetres: number;
+}
+
+/** One step of the Cut Sequence, read for someone at the saw, in millimetres. */
+export interface CutStep {
+  /** The number of the Cut on the diagram, counted from 1. */
+  readonly number: number;
+  readonly direction: 'along' | 'across';
+  /** Where to set the fence: the size of the first piece the Cut leaves. */
+  readonly fenceMillimetres: number;
+  /** The piece the Cut divides. */
+  readonly piece: SheetSize;
+  /** The piece before the Cut, then the one after it when the Kerf leaves anything. */
+  readonly results: readonly CutResult[];
+}
+
+/** Absorbs floating-point noise when comparing measurements in millimetres. */
+const EPSILON_MILLIMETRES = 1e-9;
+
+interface Placed {
+  readonly x: number;
+  readonly y: number;
+  readonly length: number;
+  readonly width: number;
+}
+
+function sameRectangle(
+  rectangle: {
+    readonly xMillimetres: number;
+    readonly yMillimetres: number;
+    readonly lengthMillimetres: number;
+    readonly widthMillimetres: number;
+  },
+  piece: Placed,
+): boolean {
+  return (
+    Math.abs(rectangle.xMillimetres - piece.x) < EPSILON_MILLIMETRES &&
+    Math.abs(rectangle.yMillimetres - piece.y) < EPSILON_MILLIMETRES &&
+    Math.abs(rectangle.lengthMillimetres - piece.length) < EPSILON_MILLIMETRES &&
+    Math.abs(rectangle.widthMillimetres - piece.width) < EPSILON_MILLIMETRES
+  );
+}
+
+function describeResult(layout: SheetLayout, piece: Placed): CutResult {
+  const size = { lengthMillimetres: piece.length, widthMillimetres: piece.width };
+  const part = layout.parts.find(({ rectangle }) => sameRectangle(rectangle, piece));
+  if (part !== undefined) {
+    return {
+      kind: 'part',
+      key: partKey(part.cutListEntryIndex),
+      ...(part.name === undefined ? {} : { name: part.name }),
+      ...size,
+    };
+  }
+  const leftover = layout.leftovers.find(({ rectangle }) => sameRectangle(rectangle, piece));
+  return { kind: leftover?.kind ?? 'piece', ...size };
+}
+
+/**
+ * The Cut Sequence of a Stock as steps for the saw: for each Cut, where to set the fence, the piece
+ * it divides and what it leaves. The numbers are those of `numberedCuts`.
+ */
+export function cutSteps(layout: SheetLayout, kerfMillimetres: number): CutStep[] {
+  return layout.cutSequence.map(({ piece, direction, positionMillimetres }, index) => {
+    const along = direction === 'along';
+    const start = along ? piece.yMillimetres : piece.xMillimetres;
+    const extent = along ? piece.widthMillimetres : piece.lengthMillimetres;
+    const first = positionMillimetres - start;
+    const rest = extent - first - kerfMillimetres;
+    const pieces: Placed[] = [
+      {
+        x: piece.xMillimetres,
+        y: piece.yMillimetres,
+        length: along ? piece.lengthMillimetres : first,
+        width: along ? first : piece.widthMillimetres,
+      },
+    ];
+    if (rest > EPSILON_MILLIMETRES) {
+      const next = positionMillimetres + kerfMillimetres;
+      pieces.push({
+        x: along ? piece.xMillimetres : next,
+        y: along ? next : piece.yMillimetres,
+        length: along ? piece.lengthMillimetres : rest,
+        width: along ? rest : piece.widthMillimetres,
+      });
+    }
+    return {
+      number: index + 1,
+      direction,
+      fenceMillimetres: first,
+      piece: {
+        lengthMillimetres: piece.lengthMillimetres,
+        widthMillimetres: piece.widthMillimetres,
+      },
+      results: pieces.map((result) => describeResult(layout, result)),
+    };
+  });
+}
+
 function area(rectangle: {
   readonly lengthMillimetres: number;
   readonly widthMillimetres: number;
@@ -93,7 +199,7 @@ export function layoutWasteArea(layout: SheetLayout): number {
 }
 
 /** Trim is taken from both ends of the Length and from both edges of the Width. */
-const TRIMMED_EDGES_EACH_WAY = 2;
+export const TRIMMED_EDGES_EACH_WAY = 2;
 
 export interface SheetSize {
   readonly lengthMillimetres: number;

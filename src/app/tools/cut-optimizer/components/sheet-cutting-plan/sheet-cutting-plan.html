@@ -227,6 +227,84 @@
                 }
               </ul>
             </section>
+
+            <section [attr.aria-labelledby]="'layout-' + n + '-sequence'">
+              <h5 [id]="'layout-' + n + '-sequence'">
+                {{ 'cutOptimizer.plan.sheet.layouts.sequence.title' | transloco }}
+              </h5>
+              @if (layout.trimStep) {
+                <p class="trim-step">
+                  {{ 'cutOptimizer.plan.sheet.layouts.sequence.trim' | transloco: layout.trimStep }}
+                </p>
+              }
+              @if (layout.steps.length === 0) {
+                <p>{{ 'cutOptimizer.plan.sheet.layouts.sequence.none' | transloco }}</p>
+              } @else {
+                <ol class="steps" role="list">
+                  @for (step of layout.steps; track step.number) {
+                    <li>
+                      <span class="number" aria-hidden="true">{{ step.number }}</span>
+                      <span class="step">
+                        <span class="visually-hidden">
+                          {{
+                            'cutOptimizer.plan.sheet.layouts.sequence.cut'
+                              | transloco: { number: step.number }
+                          }}
+                        </span>
+                        <span class="fence">
+                          @if (step.direction === 'along') {
+                            {{
+                              'cutOptimizer.plan.sheet.layouts.sequence.along'
+                                | transloco: { fence: step.fence }
+                            }}
+                          } @else {
+                            {{
+                              'cutOptimizer.plan.sheet.layouts.sequence.across'
+                                | transloco: { fence: step.fence }
+                            }}
+                          }
+                        </span>
+                        <!-- Keeps a screen reader from running the fence into the piece. -->
+                        <span class="visually-hidden">.</span>
+                        <span class="result">
+                          {{
+                            'cutOptimizer.plan.sheet.layouts.sequence.into'
+                              | transloco: { piece: step.piece }
+                          }}
+                          @for (result of step.results; track $index) {
+                            @if (!$first) {
+                              {{ 'cutOptimizer.plan.sheet.layouts.sequence.and' | transloco }}
+                            }
+                            @switch (result.kind) {
+                              @case ('part') {
+                                <span class="key">{{ result.key }}</span>
+                                {{ result.name ?? '' }}
+                                {{ result.size }}
+                              }
+                              @case ('offcut') {
+                                {{
+                                  'cutOptimizer.plan.sheet.layouts.sequence.offcut'
+                                    | transloco: result
+                                }}
+                              }
+                              @case ('waste') {
+                                {{
+                                  'cutOptimizer.plan.sheet.layouts.sequence.waste'
+                                    | transloco: result
+                                }}
+                              }
+                              @default {
+                                {{ result.size }}
+                              }
+                            }
+                          }
+                        </span>
+                      </span>
+                    </li>
+                  }
+                </ol>
+              }
+            </section>
           </div>
 
           <dl>

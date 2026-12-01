@@ -22,6 +22,7 @@ import type {
   SheetLayout,
 } from '../../sheet-cutting.calc';
 import {
+  cutSteps,
   groupUnplacedSheetParts,
   largestUsableSize,
   layoutParts,
@@ -29,6 +30,7 @@ import {
   numberedCuts,
   partKey,
   showPercentage,
+  TRIMMED_EDGES_EACH_WAY,
 } from '../../sheet-cutting-plan-view.calc';
 
 /** A Stock's layout read as text, every measurement already shown in the preferred Unit System. */
@@ -45,6 +47,21 @@ interface LayoutText {
     readonly line: PartLine;
   }[];
   readonly cuts: number;
+  /** The Trim taken first, with the Stock and the usable size it leaves; absent when no Trim. */
+  readonly trimStep?: { readonly trim: string; readonly from: string; readonly to: string };
+  /** The Cut Sequence as steps for the saw, numbered like the diagram. */
+  readonly steps: readonly {
+    readonly number: number;
+    readonly direction: 'along' | 'across';
+    readonly fence: string;
+    readonly piece: string;
+    readonly results: readonly {
+      readonly kind: 'piece' | 'part' | 'offcut' | 'waste';
+      readonly key?: string;
+      readonly name?: string;
+      readonly size: string;
+    }[];
+  }[];
   /** Absent when there is no Trim. */
   readonly trim?: string;
   readonly offcuts: readonly string[];
@@ -146,6 +163,27 @@ export class SheetCuttingPlanView {
           line: partLine(part.count, part.turnedCount),
         })),
         cuts: layout.cutSequence.length,
+        trimStep:
+          settings.trimMillimetres > 0
+            ? {
+                trim: show(settings.trimMillimetres),
+                from: size(layout.stockLengthMillimetres, layout.stockWidthMillimetres),
+                to: size(
+                  layout.stockLengthMillimetres - TRIMMED_EDGES_EACH_WAY * settings.trimMillimetres,
+                  layout.stockWidthMillimetres - TRIMMED_EDGES_EACH_WAY * settings.trimMillimetres,
+                ),
+              }
+            : undefined,
+        steps: cutSteps(layout, settings.kerfMillimetres).map((step) => ({
+          number: step.number,
+          direction: step.direction,
+          fence: show(step.fenceMillimetres),
+          piece: size(step.piece.lengthMillimetres, step.piece.widthMillimetres),
+          results: step.results.map(({ lengthMillimetres, widthMillimetres, ...result }) => ({
+            ...result,
+            size: size(lengthMillimetres, widthMillimetres),
+          })),
+        })),
         trim: settings.trimMillimetres > 0 ? show(settings.trimMillimetres) : undefined,
         offcuts: offcuts.map(({ rectangle }) =>
           size(rectangle.lengthMillimetres, rectangle.widthMillimetres),

@@ -202,6 +202,18 @@
           "manyOneTurned": "{{ size }} × {{ count }}, 1 girada",
           "manySomeTurned": "{{ size }} × {{ count }}, {{ turned }} giradas"
         },
+        "sequence": {
+          "title": "Secuencia de corte",
+          "trim": "Primero quita {{ trim }} de cada borde: {{ from }} pasa a {{ to }}.",
+          "none": "No hay más cortes: la pieza ocupa todo el tablero útil.",
+          "cut": "Corte {{ number }}:",
+          "along": "A lo largo de la longitud a {{ fence }}",
+          "across": "A lo ancho a {{ fence }}",
+          "into": "{{ piece }} en",
+          "and": "y",
+          "offcut": "Retal {{ size }}",
+          "waste": "Desperdicio {{ size }}"
+        },
         "trimAtEachEdge": "{{ length }} en cada borde",
         "offcuts": "Retales, guárdalos",
         "waste": "Desperdicio",
