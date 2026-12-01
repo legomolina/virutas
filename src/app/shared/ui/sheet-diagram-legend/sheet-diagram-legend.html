@@ -1,0 +1,14 @@
+@let text = labels();
+<ul>
+  <li><span data-kind="part">A</span> {{ text.part }}</li>
+  <li>
+    <span data-kind="part">A <wt-icon name="rotate-cw" size="sm" /></span> {{ text.turned }}
+  </li>
+  <li>
+    <span data-kind="trim"><wt-hatch pattern="single" /></span> {{ text.trim }}
+  </li>
+  <li><span data-kind="offcut"></span> {{ text.offcut }}</li>
+  <li>
+    <span data-kind="waste"><wt-hatch pattern="cross" /></span> {{ text.waste }}
+  </li>
+</ul>

@@ -23,8 +23,10 @@ import { SheetCutListSection } from './components/sheet-cut-list-section/sheet-c
 import { SheetStockSection } from './components/sheet-stock-section/sheet-stock-section';
 import { StockSection } from './components/stock-section/stock-section';
 import { CutOptimizerStore } from './cut-optimizer.store';
-import { readCuttingPlanRequest } from './cutting-plan-request.calc';
-import { CUTTING_PLANNER } from './cutting-planner';
+import { SheetCuttingPlanView } from './components/sheet-cutting-plan/sheet-cutting-plan';
+import type { CuttingPlanRequest, SheetCuttingPlanRequest } from './cutting-plan-request.calc';
+import { readCuttingPlanRequest, readSheetCuttingPlanRequest } from './cutting-plan-request.calc';
+import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
 import { editableLength } from './editable-length';
 import type { SheetJobSettingsTexts } from './job-settings.calc';
 
@@ -41,6 +43,7 @@ import type { SheetJobSettingsTexts } from './job-settings.calc';
     SheetCutListSection,
     JobSettingsSection,
     CuttingPlanView,
+    SheetCuttingPlanView,
   ],
   templateUrl: './cut-optimizer.page.html',
   styleUrl: './cut-optimizer.page.css',
@@ -52,10 +55,12 @@ export default class CutOptimizerPage {
   private readonly injector = inject(Injector);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly planner = inject(CUTTING_PLANNER);
+  private readonly sheetPlanner = inject(SHEET_CUTTING_PLANNER);
   private readonly confirm = inject(ConfirmService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   private readonly cuttingPlan = viewChild(CuttingPlanView);
+  private readonly sheetCuttingPlan = viewChild(SheetCuttingPlanView);
 
   private readonly cuttingTypeControl = viewChild.required<SegmentedControl<CuttingType>>(
     SegmentedControl<CuttingType>,
@@ -90,17 +95,41 @@ export default class CutOptimizerPage {
     language: this.settings.language(),
   }));
 
-  /** The engine's input read from what is typed, or why the Cutting Plan cannot be generated. */
-  protected readonly request = computed(() =>
-    readCuttingPlanRequest(
-      {
-        stock: this.job.stock(),
-        cutList: this.job.cutList(),
-        jobSettings: { ...this.jobSettingsDefaults(), ...this.job.jobSettingsEdits() },
-        strategy: this.job.strategy(),
-      },
-      this.settings.unitSystem(),
-    ),
+  /**
+   * The input of the job's engine read from what is typed, or why the Cutting Plan cannot be
+   * generated.
+   */
+  protected readonly request = computed(
+    ():
+      | { cuttingType: 'linear'; request: CuttingPlanRequest }
+      | {
+          cuttingType: 'sheet';
+          request: SheetCuttingPlanRequest;
+        } => {
+      const jobSettings = { ...this.jobSettingsDefaults(), ...this.job.jobSettingsEdits() };
+      const strategy = this.job.strategy();
+      const unitSystem = this.settings.unitSystem();
+      return this.job.cuttingType() === 'sheet'
+        ? {
+            cuttingType: 'sheet',
+            request: readSheetCuttingPlanRequest(
+              {
+                stock: this.job.sheetStock(),
+                cutList: this.job.sheetCutList(),
+                jobSettings,
+                strategy,
+              },
+              unitSystem,
+            ),
+          }
+        : {
+            cuttingType: 'linear',
+            request: readCuttingPlanRequest(
+              { stock: this.job.stock(), cutList: this.job.cutList(), jobSettings, strategy },
+              unitSystem,
+            ),
+          };
+    },
   );
 
   /**
@@ -112,7 +141,7 @@ export default class CutOptimizerPage {
   /** The messages that explain the Generate action: why it is blocked, or that it failed. */
   protected readonly generateDescription = computed(() => {
     const ids = [
-      ...(this.request().ok ? [] : ['generate-blocked']),
+      ...(this.request().request.ok ? [] : ['generate-blocked']),
       ...(this.generation() === 'failed' ? ['generate-failed'] : []),
     ];
     return ids.length > 0 ? ids.join(' ') : null;
@@ -154,17 +183,28 @@ export default class CutOptimizerPage {
    * before building, so a change made meanwhile marks the new plan out of date.
    */
   protected async generate(): Promise<void> {
-    const request = this.request();
-    if (!request.ok || this.generation() === 'building') {
+    const job = this.request();
+    if (!job.request.ok || this.generation() === 'building') {
       return;
     }
     const inputSnapshot = this.job.inputSnapshot();
     this.generation.set('building');
     const done = this.pendingTasks.add();
     try {
-      this.job.keepCuttingPlan(await this.planner(request.input), request.input, inputSnapshot);
+      if (job.cuttingType === 'sheet') {
+        const { input } = job.request;
+        this.job.keepSheetCuttingPlan(await this.sheetPlanner(input), input, inputSnapshot);
+      } else {
+        const { input } = job.request;
+        this.job.keepCuttingPlan(await this.planner(input), input, inputSnapshot);
+      }
       this.generation.set('idle');
-      afterNextRender(() => this.cuttingPlan()?.focusSummary(), { injector: this.injector });
+      afterNextRender(
+        () => {
+          (this.cuttingPlan() ?? this.sheetCuttingPlan())?.focusSummary();
+        },
+        { injector: this.injector },
+      );
     } catch {
       this.job.dropCuttingPlan();
       this.generation.set('failed');

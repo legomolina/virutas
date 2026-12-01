@@ -2,6 +2,7 @@ import { computed, inject, Service, signal } from '@angular/core';
 import type {
   CutOptimizerDefaults,
   CuttingType,
+  SheetCutOptimizerDefaults,
 } from '../../core/settings/cut-optimizer-defaults.calc';
 import { SettingsStore } from '../../core/settings/settings-store';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
@@ -11,6 +12,7 @@ import type { CutOptimizerInput, CuttingPlan, StrategyId } from './cut-optimizer
 import type { SheetJobSettingsTexts } from './job-settings.calc';
 import type { TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
 import { emptySheetCutListEntry } from './sheet-cut-list-entry.calc';
+import type { SheetCutOptimizerInput, SheetCuttingPlan } from './sheet-cutting.calc';
 import type { TypedSheetStockEntry } from './sheet-stock-entry.calc';
 import { emptySheetStockEntry } from './sheet-stock-entry.calc';
 import type { TypedStockEntry } from './stock-entry.calc';
@@ -27,19 +29,31 @@ export type JobSettingsEdits = Partial<SheetJobSettingsTexts>;
 export interface InputSnapshot {
   readonly stock: readonly TypedStockEntry[];
   readonly cutList: readonly TypedCutListEntry[];
+  readonly sheetStock: readonly TypedSheetStockEntry[];
+  readonly sheetCutList: readonly TypedSheetCutListEntry[];
   readonly jobSettingsEdits: JobSettingsEdits;
   readonly strategy: StrategyId;
-  readonly defaults: CutOptimizerDefaults;
+  /** The defaults of the job's Cutting Type. */
+  readonly defaults: CutOptimizerDefaults | SheetCutOptimizerDefaults;
   readonly unitSystem: UnitSystem;
 }
 
-/** A generated Cutting Plan with the input it was generated from. */
-export interface GeneratedPlan {
-  readonly plan: CuttingPlan;
-  readonly input: CutOptimizerInput;
+/** A generated Cutting Plan of either Cutting Type, with the input it was generated from. */
+export type GeneratedPlan = (
+  | {
+      readonly cuttingType: 'linear';
+      readonly plan: CuttingPlan;
+      readonly input: CutOptimizerInput;
+    }
+  | {
+      readonly cuttingType: 'sheet';
+      readonly plan: SheetCuttingPlan;
+      readonly input: SheetCutOptimizerInput;
+    }
+) & {
   /** What was typed and set when the plan was generated. */
   readonly inputSnapshot: InputSnapshot;
-}
+};
 
 /**
  * The Cut Optimizer job: its Cutting Type, the Stock, Cut List and job settings as typed, and the
@@ -108,9 +122,14 @@ export class CutOptimizerStore {
   readonly inputSnapshot = computed<InputSnapshot>(() => ({
     stock: this.stockState(),
     cutList: this.cutListState(),
+    sheetStock: this.sheetStockState(),
+    sheetCutList: this.sheetCutListState(),
     jobSettingsEdits: this.jobSettingsEditsState(),
     strategy: this.strategyState(),
-    defaults: this.settings.cutOptimizerDefaults(),
+    defaults:
+      this.cuttingTypeState() === 'sheet'
+        ? this.settings.sheetCutOptimizerDefaults()
+        : this.settings.cutOptimizerDefaults(),
     unitSystem: this.settings.unitSystem(),
   }));
 
@@ -166,7 +185,16 @@ export class CutOptimizerStore {
    * `inputSnapshot` taken when building started, so a change made meanwhile marks it out of date.
    */
   keepCuttingPlan(plan: CuttingPlan, input: CutOptimizerInput, inputSnapshot: InputSnapshot): void {
-    this.generatedState.set({ plan, input, inputSnapshot });
+    this.generatedState.set({ cuttingType: 'linear', plan, input, inputSnapshot });
+  }
+
+  /** Keeps a Sheet Cutting Plan as the last Cutting Plan, as `keepCuttingPlan` does a Linear one. */
+  keepSheetCuttingPlan(
+    plan: SheetCuttingPlan,
+    input: SheetCutOptimizerInput,
+    inputSnapshot: InputSnapshot,
+  ): void {
+    this.generatedState.set({ cuttingType: 'sheet', plan, input, inputSnapshot });
   }
 
   /** Drops the last Cutting Plan, when it no longer matches what was asked for. */

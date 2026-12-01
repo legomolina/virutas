@@ -5,8 +5,11 @@ import {
   LucideCircleCheck,
   LucideInfo,
   LucideMenu,
+  LucideMoveHorizontal,
+  LucideMoveVertical,
   LucideOctagonX,
   LucidePrinter,
+  LucideRotateCw,
   LucideSlidersHorizontal,
   LucideTriangleExclamationPoint,
   LucideX,
@@ -20,8 +23,11 @@ export type IconName =
   | 'github'
   | 'info'
   | 'menu'
+  | 'move-horizontal'
+  | 'move-vertical'
   | 'octagon-x'
   | 'printer'
+  | 'rotate-cw'
   | 'sliders-horizontal'
   | 'triangle-exclamation-point'
   | 'x';
@@ -41,8 +47,11 @@ export type IconName =
     LucideCircleCheck,
     LucideInfo,
     LucideMenu,
+    LucideMoveHorizontal,
+    LucideMoveVertical,
     LucideOctagonX,
     LucidePrinter,
+    LucideRotateCw,
     LucideSlidersHorizontal,
     LucideTriangleExclamationPoint,
     LucideX,

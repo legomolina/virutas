@@ -119,10 +119,10 @@
     "building": "Building the Cutting Plan…",
     "failed": "The Cutting Plan could not be built. Try again.",
     "placeholder": "Your Cutting Plan appears here once you generate it.",
-    "sheetComingSoon": "Generating a Sheet Cutting Plan is coming soon. For now you can type the Stock, the Cut List and the job settings.",
     "blocked": {
       "invalidFields": "Fix the fields marked above to generate the Cutting Plan.",
       "incompleteEntries": "Fill in the length of every Stock and the length and quantity of every Part, or remove the ones you don't need.",
+      "sheetIncompleteEntries": "Fill in the Length and Width of every Stock and the Length, Width and quantity of every Part, or remove the ones you don't need.",
       "missingEntries": "Add at least one Stock and one Part to generate the Cutting Plan."
     }
   },
@@ -170,6 +170,45 @@
         "legend": {
           "part": "Part, numbered in Cut order",
           "kerf": "Kerf",
+          "trim": "Trim",
+          "offcut": "Offcut, keep it",
+          "waste": "Waste"
+        }
+      }
+    },
+    "sheet": {
+      "wastePercentage": "{{ percentage }} of the Stock used",
+      "settingsUsed": "Kerf {{ kerf }} · Trim {{ trim }} at each edge · Minimum Offcut {{ minimumOffcut }} · Strategy: {{ strategy }}",
+      "unplaced": {
+        "named": "{{ count }}× {{ name }}, {{ size }}",
+        "unnamed": "{{ count }}× {{ size }}",
+        "namedFollowsGrain": "{{ count }}× {{ name }}, {{ size }}, Follows Grain",
+        "unnamedFollowsGrain": "{{ count }}× {{ size }}, Follows Grain",
+        "tooBig": "Larger than the usable size of every Stock, even turned ({{ size }} at most). Add larger Stock.",
+        "noFit": "Fits no one Stock, even turned: each Stock is too short or too narrow for it. Add larger Stock.",
+        "noFitGrain": "Fits no one Stock: each Stock is too short or too narrow for it, and it can't turn because it Follows Grain. Add larger Stock, or let it turn.",
+        "tooLongGrain": "Longer than the usable Length of every Stock ({{ length }} at most), and it can't turn because it Follows Grain. Add longer Stock, or let it turn.",
+        "tooWideGrain": "Wider than the usable Width of every Stock ({{ width }} at most), and it can't turn because it Follows Grain. Add wider Stock, or let it turn.",
+        "tooBigGrain": "Larger than the usable size of every Stock ({{ size }} at most), and it can't turn because it Follows Grain. Add larger Stock, or let it turn."
+      },
+      "layouts": {
+        "groupHeading": "{{ count }}× Stock {{ size }}",
+        "stockHeading": "Stock {{ position }} of {{ total }} · {{ size }}",
+        "parts": "Parts",
+        "line": {
+          "oneTurned": "{{ size }}, turned",
+          "many": "{{ size }} × {{ count }}",
+          "manyAllTurned": "{{ size }} × {{ count }}, turned",
+          "manyOneTurned": "{{ size }} × {{ count }}, 1 turned",
+          "manySomeTurned": "{{ size }} × {{ count }}, {{ turned }} turned"
+        },
+        "trimAtEachEdge": "{{ length }} at each edge",
+        "offcuts": "Offcuts, keep them",
+        "waste": "Waste",
+        "grain": "Grain runs along the Length",
+        "legend": {
+          "part": "Part, lettered as in the Cut List",
+          "turned": "Part turned a quarter turn",
           "trim": "Trim",
           "offcut": "Offcut, keep it",
           "waste": "Waste"

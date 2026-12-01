@@ -2,8 +2,13 @@ import type { UnitSystem } from '../../shared/measurement/unit-system';
 import type { CutListEntryTexts } from './cut-list-entry.calc';
 import { readCutListEntry } from './cut-list-entry.calc';
 import type { CutOptimizerInput, StrategyId } from './cut-optimizer.calc';
-import type { JobSettingsTexts } from './job-settings.calc';
-import { readJobSettings } from './job-settings.calc';
+import type { JobSettingsTexts, SheetJobSettingsTexts } from './job-settings.calc';
+import { readJobSettings, readSheetJobSettings } from './job-settings.calc';
+import type { SheetCutListEntryTexts } from './sheet-cut-list-entry.calc';
+import { readSheetCutListEntry } from './sheet-cut-list-entry.calc';
+import type { SheetCutOptimizerInput } from './sheet-cutting.calc';
+import type { SheetStockEntryTexts } from './sheet-stock-entry.calc';
+import { readSheetStockEntry } from './sheet-stock-entry.calc';
 import type { StockEntryTexts } from './stock-entry.calc';
 import { readStockEntry } from './stock-entry.calc';
 import { isBlank } from './typed-entry.calc';
@@ -16,6 +21,14 @@ export interface CuttingPlanRequestTexts {
   readonly strategy: StrategyId;
 }
 
+/** Everything the woodworker typed or chose to generate a Sheet Cutting Plan. */
+export interface SheetCuttingPlanRequestTexts {
+  readonly stock: readonly SheetStockEntryTexts[];
+  readonly cutList: readonly SheetCutListEntryTexts[];
+  readonly jobSettings: SheetJobSettingsTexts;
+  readonly strategy: StrategyId;
+}
+
 /**
  * Why a Cutting Plan cannot be generated yet, most pressing first: `invalid-fields`, a value that
  * cannot be used; `incomplete-entries`, an entry filled in only in part; `missing-entries`, no
@@ -23,9 +36,13 @@ export interface CuttingPlanRequestTexts {
  */
 export type CuttingPlanBlocker = 'invalid-fields' | 'incomplete-entries' | 'missing-entries';
 
-export type CuttingPlanRequest =
-  | { readonly ok: true; readonly input: CutOptimizerInput }
+type Request<Input> =
+  | { readonly ok: true; readonly input: Input }
   | { readonly ok: false; readonly reason: CuttingPlanBlocker };
+
+export type CuttingPlanRequest = Request<CutOptimizerInput>;
+
+export type SheetCuttingPlanRequest = Request<SheetCutOptimizerInput>;
 
 interface Reading<T> {
   readonly errors: object;
@@ -37,22 +54,46 @@ function hasErrors(readings: readonly Reading<unknown>[]): boolean {
   return readings.some((reading) => Object.keys(reading.errors).length > 0);
 }
 
+/** How one Cutting Type reads what was typed. */
+interface Readers<StockTexts, PartTexts, SettingsTexts, Stock, Part, Settings> {
+  readonly stock: (texts: StockTexts, unitSystem: UnitSystem) => Reading<Stock>;
+  readonly part: (texts: PartTexts, unitSystem: UnitSystem) => Reading<Part>;
+  readonly settings: (texts: SettingsTexts, unitSystem: UnitSystem) => { settings?: Settings };
+}
+
 /**
- * Reads what the woodworker typed into the engine's input, or says why it cannot be generated
+ * Reads what the woodworker typed into an engine's input, or says why it cannot be generated
  * yet. Entries left completely blank are left out, so an unused row does not block generating.
  */
-export function readCuttingPlanRequest(
-  texts: CuttingPlanRequestTexts,
+function readRequest<
+  StockTexts extends object,
+  PartTexts extends object,
+  SettingsTexts,
+  Stock,
+  Part,
+  Settings,
+>(
+  texts: {
+    readonly stock: readonly StockTexts[];
+    readonly cutList: readonly PartTexts[];
+    readonly jobSettings: SettingsTexts;
+    readonly strategy: StrategyId;
+  },
   unitSystem: UnitSystem,
-): CuttingPlanRequest {
+  read: Readers<StockTexts, PartTexts, SettingsTexts, Stock, Part, Settings>,
+): Request<{
+  stock: Stock[];
+  cutList: Part[];
+  settings: Settings & { strategy: StrategyId };
+}> {
   const stock = texts.stock
     .filter((entry) => !isBlank(entry))
-    .map((entry) => readStockEntry(entry, unitSystem));
+    .map((entry) => read.stock(entry, unitSystem));
   const cutList = texts.cutList
     .filter((entry) => !isBlank(entry))
-    .map((entry) => readCutListEntry(entry, unitSystem));
+    .map((entry) => read.part(entry, unitSystem));
   // Job settings come back only when every one of them can be used.
-  const { settings } = readJobSettings(texts.jobSettings, unitSystem);
+  const { settings } = read.settings(texts.jobSettings, unitSystem);
 
   if (hasErrors([...stock, ...cutList]) || settings === undefined) {
     return { ok: false, reason: 'invalid-fields' };
@@ -73,4 +114,28 @@ export function readCuttingPlanRequest(
       settings: { ...settings, strategy: texts.strategy },
     },
   };
+}
+
+/** Reads what was typed in a Linear job into the Linear engine's input (see `readRequest`). */
+export function readCuttingPlanRequest(
+  texts: CuttingPlanRequestTexts,
+  unitSystem: UnitSystem,
+): CuttingPlanRequest {
+  return readRequest(texts, unitSystem, {
+    stock: readStockEntry,
+    part: readCutListEntry,
+    settings: readJobSettings,
+  });
+}
+
+/** Reads what was typed in a Sheet job into the Sheet engine's input (see `readRequest`). */
+export function readSheetCuttingPlanRequest(
+  texts: SheetCuttingPlanRequestTexts,
+  unitSystem: UnitSystem,
+): SheetCuttingPlanRequest {
+  return readRequest(texts, unitSystem, {
+    stock: readSheetStockEntry,
+    part: readSheetCutListEntry,
+    settings: readSheetJobSettings,
+  });
 }

@@ -1,0 +1,271 @@
+/* The diagram's own width decides its orientation, wherever it is laid out. */
+:host {
+  container-type: inline-size;
+  display: block;
+  color: var(--ink);
+}
+
+/* As in <wt-stock-bar>: forced colours would drop the fills that tell the kinds apart. */
+@media (forced-colors: active) {
+  :host {
+    --ink: CanvasText;
+    --maple: Canvas;
+    --surface-raised: Canvas;
+    --surface-sunken: Canvas;
+
+    forced-color-adjust: none;
+  }
+}
+
+/* The whole sheet, to scale: the Length runs down the page until there is room for it across. */
+.sheet {
+  position: relative;
+
+  overflow: hidden;
+
+  aspect-ratio: var(--down-ratio);
+  border: 1px solid var(--ink);
+
+  background-color: var(--surface-raised);
+}
+
+/* The Trim: a hatched frame, the usable area drawn over it. */
+.sheet > wt-hatch {
+  position: absolute;
+  inset: 0;
+  print-color-adjust: exact;
+}
+
+/* Every placed rectangle, positioned in percentages of the sheet. No border: it would add to the size. */
+.usable,
+[data-kind] {
+  position: absolute;
+  inset-block-start: var(--down-y, 0%);
+  inset-inline-start: var(--down-x, 0%);
+
+  box-sizing: border-box;
+  inline-size: var(--down-l, 100%);
+  block-size: var(--down-w, 100%);
+
+  print-color-adjust: exact;
+}
+
+@container (width >= 37.5rem) {
+  .sheet {
+    aspect-ratio: var(--across-ratio);
+  }
+
+  .usable,
+  [data-kind] {
+    inset-block-start: var(--y, 0%);
+    inset-inline-start: var(--x, 0%);
+    inline-size: var(--l, 100%);
+    block-size: var(--w, 100%);
+  }
+}
+
+/* Whatever the pieces leave of the usable area is Kerf: dark, like a saw line. */
+.usable {
+  background-color: var(--ink);
+}
+
+/*
+ * A Part or an Offcut is a container of its own, so its text fits the piece as drawn: it shrinks,
+ * and on a long, thin piece runs along the longer side as drawn (design system: SheetDiagram). It
+ * never spills out of the piece; the text next to the diagram names every Part anyway.
+ */
+[data-kind='part'],
+[data-kind='offcut'] {
+  container-type: size;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  text-align: center;
+}
+
+[data-kind='part'] {
+  background-color: var(--maple);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+[data-kind='offcut'] {
+  background-color: var(--surface-raised);
+  outline: 2px dashed var(--ink);
+  outline-offset: -2px;
+}
+
+[data-kind='waste'] {
+  overflow: hidden;
+  background-color: var(--surface-sunken);
+  box-shadow: inset 0 0 0 1px var(--ink);
+}
+
+/* The key, name and measurements of a piece, stacked: 24 + 20 + 24px, with their gaps and padding. */
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  padding: 2px;
+}
+
+/* The key is a square with the letter; under 14 × 14px a piece shows nothing. */
+.key {
+  display: none;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding-inline: var(--space-1);
+  border: 1px solid var(--ink);
+
+  font: var(--text-value);
+  line-height: 1;
+
+  background-color: var(--surface-raised);
+}
+
+.name,
+.size {
+  display: none;
+}
+
+.name {
+  overflow: hidden;
+
+  min-inline-size: 0;
+
+  font: var(--text-label);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.size {
+  flex: none;
+  font: var(--text-value);
+  white-space: nowrap;
+}
+
+@container (width >= 14px) and (height >= 14px) {
+  .key {
+    display: inline-flex;
+  }
+}
+
+/* Under 28 × 28px, the bare letter. */
+@container (width < 28px) or (height < 28px) {
+  .key {
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: none;
+
+    background-color: transparent;
+  }
+}
+
+/* A turned Part's icon needs 48px along its text, and the square around it. */
+.key wt-icon {
+  display: none;
+}
+
+@container ((width >= 48px) and (height >= 28px)) or ((28px <= width < 6.5rem) and (height >= 48px) and (aspect-ratio <= 2 / 3)) {
+  .key wt-icon {
+    display: inline-block;
+  }
+}
+
+/* Stacked: the name from 5rem × 3.25rem, the measurements from 9rem × 4.75rem. */
+@container (width >= 5rem) and (height >= 3.25rem) {
+  .name {
+    display: block;
+  }
+}
+
+@container (width >= 9rem) and (height >= 4.75rem) {
+  .size {
+    display: block;
+  }
+}
+
+/*
+ * A long, thin piece (one side at least 1.5 times the other, too narrow for the stacked text)
+ * puts its text on one line along its longer side as drawn: standing (under 6.5rem wide) or
+ * lying (under 4rem high).
+ */
+@container ((width < 6.5rem) and (aspect-ratio <= 2 / 3)) or ((height < 4rem) and (aspect-ratio >= 3 / 2)) {
+  .text {
+    flex-direction: row;
+    gap: var(--space-2);
+  }
+
+  .name,
+  .size {
+    display: none;
+    line-height: 1;
+  }
+}
+
+/* Standing, the text turns a quarter turn and reads from bottom to top. */
+@container (width < 6.5rem) and (aspect-ratio <= 2 / 3) {
+  .text {
+    transform: rotate(180deg);
+    writing-mode: vertical-rl;
+  }
+}
+
+/* Along it, the name from 20px across and 200px along; the measurements from 320px along. */
+@container ((20px <= width < 6.5rem) and (height >= 200px) and (aspect-ratio <= 2 / 3)) or ((20px <= height < 4rem) and (width >= 200px) and (aspect-ratio >= 3 / 2)) {
+  .name {
+    display: block;
+  }
+}
+
+@container ((20px <= width < 6.5rem) and (height >= 320px) and (aspect-ratio <= 2 / 3)) or ((20px <= height < 4rem) and (width >= 320px) and (aspect-ratio >= 3 / 2)) {
+  .size {
+    display: block;
+  }
+}
+
+/* The grain caption, with the arrow of the orientation shown. */
+p {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+
+  margin-block-start: var(--space-2);
+
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+
+p wt-icon[name='move-horizontal'] {
+  display: none;
+}
+
+@container (width >= 37.5rem) {
+  p wt-icon[name='move-horizontal'] {
+    display: inline-block;
+  }
+
+  p wt-icon[name='move-vertical'] {
+    display: none;
+  }
+}
+
+@media print {
+  p {
+    color: var(--ink);
+  }
+}

@@ -138,6 +138,7 @@ describe('planSheetCuts', () => {
         stockWidthMillimetres: 1220,
         parts: [
           {
+            cutListEntryIndex: 0,
             lengthMillimetres: 2440,
             widthMillimetres: 1220,
             turned: false,
@@ -155,6 +156,7 @@ describe('planSheetCuts', () => {
       expect(layout.parts).toStrictEqual([
         {
           name: 'side',
+          cutListEntryIndex: 0,
           lengthMillimetres: 800,
           widthMillimetres: 600,
           turned: false,
@@ -353,8 +355,36 @@ describe('planSheetCuts', () => {
 
       expect(result.layouts).toEqual([]);
       expect(result.unplacedParts).toEqual([
-        { lengthMillimetres: 1000.5, widthMillimetres: 500, reason: 'too-big' },
-        { lengthMillimetres: 1000, widthMillimetres: 500.5, reason: 'too-big' },
+        {
+          cutListEntryIndex: 0,
+          lengthMillimetres: 1000.5,
+          widthMillimetres: 500,
+          reason: 'too-big',
+        },
+        {
+          cutListEntryIndex: 1,
+          lengthMillimetres: 1000,
+          widthMillimetres: 500.5,
+          reason: 'too-big',
+        },
+      ]);
+    });
+  });
+
+  describe('Cut List entries', () => {
+    it('says which Cut List entry each placed Part comes from', () => {
+      const layout = only(
+        plan(
+          [sheet(1200, 1000)],
+          [part(100, 100, { name: 'small' }), part(600, 600, { quantity: 2 })],
+          { kerfMillimetres: 0 },
+        ),
+      );
+
+      expect(layout.parts.map((placed) => [placed.name, placed.cutListEntryIndex])).toEqual([
+        [undefined, 1],
+        [undefined, 1],
+        ['small', 0],
       ]);
     });
   });
@@ -368,6 +398,7 @@ describe('planSheetCuts', () => {
       expect(layout.parts).toStrictEqual([
         {
           name: 'shelf',
+          cutListEntryIndex: 0,
           lengthMillimetres: 500,
           widthMillimetres: 1100,
           turned: true,
@@ -381,7 +412,13 @@ describe('planSheetCuts', () => {
 
       expect(result.layouts).toEqual([]);
       expect(result.unplacedParts).toStrictEqual([
-        { name: 'door', lengthMillimetres: 500, widthMillimetres: 1100, reason: 'too-big' },
+        {
+          name: 'door',
+          cutListEntryIndex: 0,
+          lengthMillimetres: 500,
+          widthMillimetres: 1100,
+          reason: 'too-big',
+        },
       ]);
     });
 
@@ -591,11 +628,12 @@ describe('planSheetCuts', () => {
       expect(result.unplacedParts).toStrictEqual([
         {
           name: 'side',
+          cutListEntryIndex: 0,
           lengthMillimetres: 900,
           widthMillimetres: 500,
           reason: 'insufficient-stock',
         },
-        { lengthMillimetres: 1100, widthMillimetres: 700, reason: 'too-big' },
+        { cutListEntryIndex: 1, lengthMillimetres: 1100, widthMillimetres: 700, reason: 'too-big' },
       ]);
     });
 

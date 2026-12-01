@@ -2303,13 +2303,13 @@ describe('CutOptimizerPage', () => {
       expect(shownJobSettings(fixture)).toEqual(['4 mm', '5 mm', '500 mm']);
     });
 
-    it('does not offer to generate a Sheet Cutting Plan yet', async () => {
+    it('offers to generate a Sheet Cutting Plan once there is Sheet Stock and a Part', async () => {
       const fixture = await renderOn('sheet');
 
-      expect(
-        [...root(fixture).querySelectorAll('button')].map((b) => b.textContent.trim()),
-      ).not.toContain('Generate Cutting Plan');
-      expect(text(fixture)).toContain('Generating a Sheet Cutting Plan is coming soon.');
+      expect(generateButton(fixture).disabled).toBe(true);
+      expect(description(fixture, generateButton(fixture))).toEqual([
+        'Add at least one Stock and one Part to generate the Cutting Plan.',
+      ]);
     });
 
     it('describes the Sheet Stock and the Sheet job settings', async () => {

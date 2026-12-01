@@ -119,10 +119,10 @@
     "building": "Generando el plan de corte…",
     "failed": "No se ha podido generar el plan de corte. Vuelve a intentarlo.",
     "placeholder": "Tu plan de corte aparecerá aquí cuando lo generes.",
-    "sheetComingSoon": "Pronto podrás generar el plan de corte de Tableros. Por ahora puedes escribir el material, la lista de piezas y los ajustes del trabajo.",
     "blocked": {
       "invalidFields": "Corrige los campos marcados arriba para generar el plan de corte.",
       "incompleteEntries": "Rellena la longitud de cada material y la longitud y la cantidad de cada pieza, o quita los que no necesites.",
+      "sheetIncompleteEntries": "Rellena la longitud y la anchura de cada material y la longitud, la anchura y la cantidad de cada pieza, o quita los que no necesites.",
       "missingEntries": "Añade al menos un material y una pieza para generar el plan de corte."
     }
   },
@@ -170,6 +170,45 @@
         "legend": {
           "part": "Pieza, numerada en orden de corte",
           "kerf": "Grosor de corte",
+          "trim": "Saneado",
+          "offcut": "Retal, guárdalo",
+          "waste": "Desperdicio"
+        }
+      }
+    },
+    "sheet": {
+      "wastePercentage": "{{ percentage }} del material usado",
+      "settingsUsed": "Grosor de corte {{ kerf }} · Saneado {{ trim }} en cada borde · Retal mínimo {{ minimumOffcut }} · Estrategia: {{ strategy }}",
+      "unplaced": {
+        "named": "{{ count }}× {{ name }}, {{ size }}",
+        "unnamed": "{{ count }}× {{ size }}",
+        "namedFollowsGrain": "{{ count }}× {{ name }}, {{ size }}, sigue la veta",
+        "unnamedFollowsGrain": "{{ count }}× {{ size }}, sigue la veta",
+        "tooBig": "Más grande que el tamaño útil de todo el material, incluso girada ({{ size }} como máximo). Añade material más grande.",
+        "noFit": "No cabe en ningún material, ni siquiera girada: cada uno es demasiado corto o demasiado estrecho. Añade material más grande.",
+        "noFitGrain": "No cabe en ningún material: cada uno es demasiado corto o demasiado estrecho, y no puede girar porque sigue la veta. Añade material más grande o deja que gire.",
+        "tooLongGrain": "Más larga que la longitud útil de todo el material ({{ length }} como máximo), y no puede girar porque sigue la veta. Añade material más largo o deja que gire.",
+        "tooWideGrain": "Más ancha que la anchura útil de todo el material ({{ width }} como máximo), y no puede girar porque sigue la veta. Añade material más ancho o deja que gire.",
+        "tooBigGrain": "Más grande que el tamaño útil de todo el material ({{ size }} como máximo), y no puede girar porque sigue la veta. Añade material más grande o deja que gire."
+      },
+      "layouts": {
+        "groupHeading": "{{ count }}× material de {{ size }}",
+        "stockHeading": "Material {{ position }} de {{ total }} · {{ size }}",
+        "parts": "Piezas",
+        "line": {
+          "oneTurned": "{{ size }}, girada",
+          "many": "{{ size }} × {{ count }}",
+          "manyAllTurned": "{{ size }} × {{ count }}, giradas",
+          "manyOneTurned": "{{ size }} × {{ count }}, 1 girada",
+          "manySomeTurned": "{{ size }} × {{ count }}, {{ turned }} giradas"
+        },
+        "trimAtEachEdge": "{{ length }} en cada borde",
+        "offcuts": "Retales, guárdalos",
+        "waste": "Desperdicio",
+        "grain": "La veta va a lo largo de la longitud",
+        "legend": {
+          "part": "Pieza, con la letra de la lista de piezas",
+          "turned": "Pieza girada un cuarto de vuelta",
           "trim": "Saneado",
           "offcut": "Retal, guárdalo",
           "waste": "Desperdicio"

@@ -1,6 +1,10 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { generateCuttingPlan } from './cutting-plan';
+import {
+  generateCuttingPlan,
+  generateSheetCuttingPlan,
+  generateStripsCuttingPlan,
+} from './cutting-plan';
 
 test.use({ locale: 'en-US' });
 
@@ -499,7 +503,7 @@ test.describe('the Cutting Type', () => {
     await expect(sheet).toBeChecked();
     await expect(stock1.getByLabel('Length')).toHaveValue('');
     await expect(stock1.getByLabel('Width')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Generate Cutting Plan' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Generate Cutting Plan' })).toBeDisabled();
 
     // Space toggles the checkbox, the browser's own behaviour (see wt-checkbox).
     const followsGrain = part1.getByRole('checkbox', { name: 'Follows Grain' });
@@ -539,6 +543,230 @@ test.describe('the Cutting Type', () => {
 
     expect(length).not.toBeNull();
     expect(width?.y).toBeGreaterThan(length!.y + length!.height);
+  });
+});
+
+test.describe('a Sheet Cutting Plan', () => {
+  // Metric, so the measurements read in millimetres and the areas in square metres.
+  test.use({ locale: 'en-GB' });
+
+  test('is built in a Web Worker, takes focus and reads without its diagram', async ({ page }) => {
+    const workers: string[] = [];
+    page.on('worker', (worker) => workers.push(worker.url()));
+    await page.goto('/cut-optimizer');
+
+    await generateSheetCuttingPlan(page);
+
+    // The 1220 × 820 mm sheet less a 10 mm Trim, three 4 mm Kerfs and a 400 × 2 mm strip:
+    // 48 784 mm² of Waste, 4.9 % of the 1 000 400 mm² sheet.
+    const summary = page.getByRole('group', { name: 'Cutting Plan' });
+    await expect(summary).toBeFocused();
+    await expect(summary.locator('dt, dd')).toHaveText([
+      'Stock used',
+      '1 in total',
+      '1 × 1220 mm × 820 mm',
+      'Waste',
+      '≈ 0.05 m²',
+      '4.9 % of the Stock used',
+      'Leftover Waste, Trim and Kerf added up.',
+      'Offcuts to keep',
+      '1',
+      '796 mm × 296 mm',
+    ]);
+    expect(workers).toEqual([expect.stringMatching(/cut-optimizer.*worker|worker-/u)]);
+
+    const layout = page.getByRole('region', { name: 'Layouts' }).getByRole('article');
+    await expect(layout.getByRole('heading', { level: 4 })).toHaveText('1× Stock 1220 mm × 820 mm');
+    await expect(layout.getByRole('region', { name: 'Parts' }).getByRole('listitem')).toHaveText([
+      'A side 500 mm × 1200 mm, turned',
+      'B shelf 400 mm × 290 mm',
+    ]);
+    await expect(layout.locator('dt, dd')).toHaveText([
+      'Cuts',
+      '3',
+      'Trim',
+      '10 mm at each edge',
+      'Offcuts, keep them',
+      '796 mm × 296 mm',
+      'Waste',
+      '≈ 0.05 m²',
+    ]);
+    // The diagram is a picture of that text, so assistive technology skips it.
+    await expect(layout.locator('wt-sheet-diagram')).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  /** The drawn sheet and its turned side (500 × 1200, lying along the Length), once generated. */
+  async function drawnSheet(page: Page): Promise<{
+    sheet: { width: number; height: number };
+    side: { width: number; height: number };
+  }> {
+    await page.goto('/cut-optimizer');
+    await generateSheetCuttingPlan(page);
+    const sheet = page.locator('article wt-sheet-diagram .sheet');
+    await expect(sheet).toBeVisible();
+    const box = (element: Element): { width: number; height: number } => {
+      const { width, height } = element.getBoundingClientRect();
+      return { width, height };
+    };
+    return {
+      sheet: await sheet.evaluate(box),
+      side: await page.locator('article wt-sheet-diagram [data-kind="part"]').first().evaluate(box),
+    };
+  }
+
+  test.describe('on a wide screen', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('draws the sheet to scale with its Length across the page', async ({ page }) => {
+      const { sheet, side } = await drawnSheet(page);
+
+      // 1220 × 820 mm, at least 37.5rem (600 px) wide.
+      expect(sheet.width).toBeGreaterThanOrEqual(600);
+      expect(sheet.width / sheet.height).toBeCloseTo(1220 / 820, 1);
+      expect(side.width).toBeGreaterThan(side.height);
+    });
+  });
+
+  test.describe('on a narrow screen', () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test('draws the sheet to scale with its Length down the page', async ({ page }) => {
+      const { sheet, side } = await drawnSheet(page);
+
+      expect(sheet.width).toBeLessThan(600);
+      expect(sheet.height / sheet.width).toBeCloseTo(1220 / 820, 1);
+      expect(side.height).toBeGreaterThan(side.width);
+      // Nothing pushes the page sideways (WCAG 1.4.10).
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+        375,
+      );
+    });
+  });
+
+  /**
+   * Each Part drawn: its letter (read even when hidden), its box, and the label elements shown on
+   * it with their text and boxes.
+   */
+  async function drawnParts(page: Page): Promise<
+    {
+      key: string;
+      piece: DOMRectReadOnly;
+      shown: { part: string; text: string; box: DOMRectReadOnly }[];
+    }[]
+  > {
+    await page.goto('/cut-optimizer');
+    await generateStripsCuttingPlan(page);
+    const parts = page.locator('article wt-sheet-diagram [data-kind="part"]');
+    await expect(parts).toHaveCount(5);
+    return parts.evaluateAll((elements) =>
+      elements.map((piece) => ({
+        key: piece.querySelector('.key')?.textContent.trim() ?? '',
+        piece: piece.getBoundingClientRect().toJSON() as DOMRectReadOnly,
+        shown: [...piece.querySelectorAll<HTMLElement>('.key, .name, .size')]
+          .filter((element) => getComputedStyle(element).display !== 'none')
+          .map((element) => ({
+            part: element.className,
+            text: element.textContent.trim(),
+            box: element.getBoundingClientRect().toJSON() as DOMRectReadOnly,
+          })),
+      })),
+    );
+  }
+
+  /** Whether `inner` lies within `outer`, give or take half a pixel of rounding. */
+  function inside(inner: DOMRectReadOnly, outer: DOMRectReadOnly): boolean {
+    const rounding = 0.5;
+    return (
+      inner.left >= outer.left - rounding &&
+      inner.top >= outer.top - rounding &&
+      inner.right <= outer.right + rounding &&
+      inner.bottom <= outer.bottom + rounding
+    );
+  }
+
+  function runsDown(box: DOMRectReadOnly): boolean {
+    return box.height > box.width;
+  }
+
+  // On a wide screen the sheet's Length runs across, so the strips (turned to run along its
+  // Width) stand; on a narrow one the Length runs down, so they lie.
+  for (const [screen, viewport, standing] of [
+    ['wide', { width: 1280, height: 800 }, true],
+    ['narrow', { width: 375, height: 667 }, false],
+  ] as const) {
+    test.describe(`on a ${screen} screen`, () => {
+      test.use({ viewport });
+
+      test('labels long, thin Parts along the longer side as drawn, never spilling out', async ({
+        page,
+      }) => {
+        const drawn = await drawnParts(page);
+
+        for (const { piece, shown } of drawn) {
+          expect(runsDown(piece)).toBe(standing);
+          // Every strip still shows its letter, and nothing drawn on it reaches past its edges.
+          expect(shown.map(({ part }) => part)).toContain('key');
+          for (const { box } of shown) {
+            expect(box.width).toBeGreaterThan(0);
+            expect(box.height).toBeGreaterThan(0);
+            expect(inside(box, piece)).toBe(true);
+          }
+        }
+        // The 60 mm slats are too narrow for more than the letter: A, bare.
+        const slats = drawn.filter(({ key }) => key === 'A');
+        expect(slats).toHaveLength(4);
+        for (const { shown } of slats) {
+          expect(shown.map(({ part, text }) => [part, text])).toEqual([['key', 'A']]);
+        }
+        // The 100 mm rail has room for its name, written along it, and on a wide screen, where it is
+        // drawn longer, for its measurements too.
+        const rail = drawn.filter(({ key }) => key === 'B');
+        expect(rail).toHaveLength(1);
+        const label = rail[0]?.shown ?? [];
+        expect(label.map(({ part, text }) => [part, text])).toEqual([
+          ['key', 'B'],
+          ['name', 'rail'],
+          ...(standing ? [['size', '1200 mm × 100 mm']] : []),
+        ]);
+        for (const { part, box } of label.filter(({ part }) => part !== 'key')) {
+          expect(runsDown(box), part).toBe(standing);
+        }
+      });
+    });
+  }
+
+  test('is marked out of date after an edit', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    await generateSheetCuttingPlan(page);
+    const plan = page.getByRole('region', { name: 'Cutting Plan' });
+    await expect(plan).toBeVisible();
+    await expect(plan.getByText('Out of date', { exact: true })).toHaveCount(0);
+
+    await page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' })
+      .getByRole('checkbox', { name: 'Follows Grain' })
+      .check();
+
+    await expect(plan.getByText('Out of date', { exact: true })).toBeVisible();
+  });
+
+  test.describe('printed', () => {
+    test.use({ colorScheme: 'dark' });
+
+    test('shows the diagram in ink on white paper', async ({ page }) => {
+      await page.goto('/cut-optimizer');
+      await generateSheetCuttingPlan(page);
+      const plan = page.getByRole('region', { name: 'Cutting Plan' });
+      await expect(plan).toBeVisible();
+
+      await page.emulateMedia({ media: 'print' });
+
+      await expect(plan.locator('wt-sheet-diagram')).toBeVisible();
+      await expect(plan.locator('wt-sheet-diagram-legend')).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Cut List' })).toBeHidden();
+      await expect(plan.getByRole('heading', { level: 2 })).toHaveCSS('color', 'rgb(42, 32, 23)');
+    });
   });
 });
 
