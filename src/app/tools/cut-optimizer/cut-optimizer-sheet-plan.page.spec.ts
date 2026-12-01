@@ -302,6 +302,17 @@ describe('CutOptimizerPage, Sheet Cutting Plan', () => {
     );
   });
 
+  it('numbers the Cuts of each diagram from 1, as many as the layout says it has', async () => {
+    const fixture = await render();
+    await fill(fixture, [['1200', '800', '']], SIDE_AND_SHELF);
+
+    await generate(fixture);
+
+    const badges = [...plan(fixture).querySelectorAll('article wt-sheet-diagram wt-cut-badge')];
+    expect(badges.map((badge) => textOf(badge))).toEqual(['1', '2', '3']);
+    expect(layouts(fixture)[0]).toContain('Cuts 3');
+  });
+
   it('explains the diagrams once, above the layouts', async () => {
     const fixture = await render();
     await fill(fixture, [['1200', '800', '']], SIDE_AND_SHELF);
