@@ -70,9 +70,9 @@
 }
 
 /*
- * A Part or an Offcut is a container of its own, so its label fits the piece as drawn: it shrinks,
- * and on a long, thin piece runs along the long side (design system: SheetDiagram). It never
- * spills out of the piece; the text next to the diagram names every Part anyway.
+ * A Part or an Offcut is a container of its own, so its text fits the piece as drawn: it shrinks,
+ * and on a long, thin piece runs along the longer side as drawn (design system: SheetDiagram). It
+ * never spills out of the piece; the text next to the diagram names every Part anyway.
  */
 [data-kind='part'],
 [data-kind='offcut'] {
@@ -102,8 +102,8 @@
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 
-/* The key, name and measurements of a piece, stacked. */
-.label {
+/* The key, name and measurements of a piece, stacked: 24 + 20 + 24px, with their gaps and padding. */
+.text {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -117,8 +117,25 @@
   padding: 2px;
 }
 
-/* Under 14 × 14px a piece shows nothing. */
-.key,
+/* The key is a square with the letter; under 14 × 14px a piece shows nothing. */
+.key {
+  display: none;
+  gap: 2px;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  min-inline-size: 24px;
+  block-size: 24px;
+  padding-inline: var(--space-1);
+  border: 1px solid var(--ink);
+
+  font: var(--text-value);
+  line-height: 1;
+
+  background-color: var(--surface-raised);
+}
+
 .name,
 .size {
   display: none;
@@ -140,109 +157,82 @@
   white-space: nowrap;
 }
 
-/* The bare letter, from 14 × 14px: no square, no turn icon. */
 @container (width >= 14px) and (height >= 14px) {
   .key {
     display: inline-flex;
-    gap: 2px;
-    align-items: center;
-    justify-content: center;
-
-    box-sizing: border-box;
-
-    font: var(--text-value);
-    line-height: 1;
-  }
-
-  .key wt-icon {
-    display: none;
   }
 }
 
-/* The square key, from 28 × 28px; a turned key, with its icon, needs 48px along the label. */
-@container (width >= 28px) and (height >= 28px) {
-  .key[data-turned='false'] {
-    min-inline-size: 24px;
-    block-size: 24px;
-    padding-inline: var(--space-1);
-    border: 1px solid var(--ink);
+/* Under 28 × 28px, the bare letter. */
+@container (width < 28px) or (height < 28px) {
+  .key {
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: none;
 
-    background-color: var(--surface-raised);
+    background-color: transparent;
   }
+}
+
+/* A turned Part's icon needs 48px along its text, and the square around it. */
+.key wt-icon {
+  display: none;
 }
 
 @container ((width >= 48px) and (height >= 28px)) or ((28px <= width < 6.5rem) and (height >= 48px) and (aspect-ratio <= 2 / 3)) {
-  .key[data-turned='true'] {
-    min-inline-size: 24px;
-    block-size: 24px;
-    padding-inline: var(--space-1);
-    border: 1px solid var(--ink);
-
-    background-color: var(--surface-raised);
-  }
-
   .key wt-icon {
     display: inline-block;
   }
 }
 
-/* Stacked: the name from 5rem × 3rem, the measurements from 9rem × 4.5rem. */
-@container (width >= 5rem) and (height >= 3rem) {
+/* Stacked: the name from 5rem × 3.25rem, the measurements from 9rem × 4.75rem. */
+@container (width >= 5rem) and (height >= 3.25rem) {
   .name {
     display: block;
   }
 }
 
-@container (width >= 9rem) and (height >= 4.5rem) {
+@container (width >= 9rem) and (height >= 4.75rem) {
   .size {
     display: block;
   }
 }
 
 /*
- * A long, thin piece (one side at least 1.5 times the other, too narrow for the stacked label)
- * puts its label on one line along its long side. Standing, the label turns a quarter turn and
- * reads from bottom to top.
+ * A long, thin piece (one side at least 1.5 times the other, too narrow for the stacked text)
+ * puts its text on one line along its longer side as drawn: standing (under 6.5rem wide) or
+ * lying (under 4rem high).
  */
-@container (width < 6.5rem) and (aspect-ratio <= 2 / 3) {
-  .label {
-    transform: rotate(180deg);
-
+@container ((width < 6.5rem) and (aspect-ratio <= 2 / 3)) or ((height < 4rem) and (aspect-ratio >= 3 / 2)) {
+  .text {
     flex-direction: row;
     gap: var(--space-2);
+  }
 
-    inline-size: max-content;
+  .name,
+  .size {
+    display: none;
+    line-height: 1;
+  }
+}
 
+/* Standing, the text turns a quarter turn and reads from bottom to top. */
+@container (width < 6.5rem) and (aspect-ratio <= 2 / 3) {
+  .text {
+    transform: rotate(180deg);
     writing-mode: vertical-rl;
   }
 }
 
-@container (height < 4rem) and (aspect-ratio >= 3 / 2) {
-  .label {
-    flex-direction: row;
-    gap: var(--space-2);
-  }
-}
-
-/* Along a long, thin piece: name and measurements from 20px across and 200px along. */
-@container (width < 6.5rem) and (aspect-ratio <= 2 / 3) {
-  .name,
-  .size {
-    display: none;
-    line-height: 1;
-  }
-}
-
-@container (height < 4rem) and (aspect-ratio >= 3 / 2) {
-  .name,
-  .size {
-    display: none;
-    line-height: 1;
-  }
-}
-
+/* Along it, the name from 20px across and 200px along; the measurements from 320px along. */
 @container ((20px <= width < 6.5rem) and (height >= 200px) and (aspect-ratio <= 2 / 3)) or ((20px <= height < 4rem) and (width >= 200px) and (aspect-ratio >= 3 / 2)) {
-  .name,
+  .name {
+    display: block;
+  }
+}
+
+@container ((20px <= width < 6.5rem) and (height >= 320px) and (aspect-ratio <= 2 / 3)) or ((20px <= height < 4rem) and (width >= 320px) and (aspect-ratio >= 3 / 2)) {
   .size {
     display: block;
   }

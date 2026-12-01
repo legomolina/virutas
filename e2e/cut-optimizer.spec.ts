@@ -643,9 +643,13 @@ test.describe('a Sheet Cutting Plan', () => {
     });
   });
 
-  /** Each Part drawn: its box, the box of each label element shown on it, and their text. */
+  /**
+   * Each Part drawn: its letter (read even when hidden), its box, and the label elements shown on
+   * it with their text and boxes.
+   */
   async function drawnParts(page: Page): Promise<
     {
+      key: string;
       piece: DOMRectReadOnly;
       shown: { part: string; text: string; box: DOMRectReadOnly }[];
     }[]
@@ -656,6 +660,7 @@ test.describe('a Sheet Cutting Plan', () => {
     await expect(parts).toHaveCount(5);
     return parts.evaluateAll((elements) =>
       elements.map((piece) => ({
+        key: piece.querySelector('.key')?.textContent.trim() ?? '',
         piece: piece.getBoundingClientRect().toJSON() as DOMRectReadOnly,
         shown: [...piece.querySelectorAll<HTMLElement>('.key, .name, .size')]
           .filter((element) => getComputedStyle(element).display !== 'none')
@@ -668,48 +673,64 @@ test.describe('a Sheet Cutting Plan', () => {
     );
   }
 
+  /** Whether `inner` lies within `outer`, give or take half a pixel of rounding. */
   function inside(inner: DOMRectReadOnly, outer: DOMRectReadOnly): boolean {
-    const slack = 0.5;
+    const rounding = 0.5;
     return (
-      inner.left >= outer.left - slack &&
-      inner.top >= outer.top - slack &&
-      inner.right <= outer.right + slack &&
-      inner.bottom <= outer.bottom + slack
+      inner.left >= outer.left - rounding &&
+      inner.top >= outer.top - rounding &&
+      inner.right <= outer.right + rounding &&
+      inner.bottom <= outer.bottom + rounding
     );
   }
 
-  for (const [screen, viewport] of [
-    ['wide', { width: 1280, height: 800 }],
-    ['narrow', { width: 375, height: 667 }],
+  function runsDown(box: DOMRectReadOnly): boolean {
+    return box.height > box.width;
+  }
+
+  // On a wide screen the sheet's Length runs across, so the strips (turned to run along its
+  // Width) stand; on a narrow one the Length runs down, so they lie.
+  for (const [screen, viewport, standing] of [
+    ['wide', { width: 1280, height: 800 }, true],
+    ['narrow', { width: 375, height: 667 }, false],
   ] as const) {
     test.describe(`on a ${screen} screen`, () => {
       test.use({ viewport });
 
-      test('labels long, thin Parts along their long side, never spilling out', async ({
+      test('labels long, thin Parts along the longer side as drawn, never spilling out', async ({
         page,
       }) => {
         const drawn = await drawnParts(page);
 
         for (const { piece, shown } of drawn) {
+          expect(runsDown(piece)).toBe(standing);
           // Every strip still shows its letter, and nothing drawn on it reaches past its edges.
           expect(shown.map(({ part }) => part)).toContain('key');
           for (const { box } of shown) {
+            expect(box.width).toBeGreaterThan(0);
+            expect(box.height).toBeGreaterThan(0);
             expect(inside(box, piece)).toBe(true);
           }
         }
         // The 60 mm slats are too narrow for more than the letter: A, bare.
-        const slats = drawn.filter(({ shown }) => shown[0]?.text === 'A');
+        const slats = drawn.filter(({ key }) => key === 'A');
         expect(slats).toHaveLength(4);
         for (const { shown } of slats) {
-          expect(shown.map(({ part }) => part)).toEqual(['key']);
+          expect(shown.map(({ part, text }) => [part, text])).toEqual([['key', 'A']]);
         }
-        // The 100 mm rail has room for its name, written along its long side.
-        const rail = drawn.find(({ shown }) => shown[0]?.text === 'B');
-        const name = rail?.shown.find(({ part }) => part === 'name');
-        expect(name?.text).toBe('rail');
-        const pieceRunsDown = rail!.piece.height > rail!.piece.width;
-        const nameRunsDown = name!.box.height > name!.box.width;
-        expect(nameRunsDown).toBe(pieceRunsDown);
+        // The 100 mm rail has room for its name, written along it, and on a wide screen, where it is
+        // drawn longer, for its measurements too.
+        const rail = drawn.filter(({ key }) => key === 'B');
+        expect(rail).toHaveLength(1);
+        const label = rail[0]?.shown ?? [];
+        expect(label.map(({ part, text }) => [part, text])).toEqual([
+          ['key', 'B'],
+          ['name', 'rail'],
+          ...(standing ? [['size', '1200 mm × 100 mm']] : []),
+        ]);
+        for (const { part, box } of label.filter(({ part }) => part !== 'key')) {
+          expect(runsDown(box), part).toBe(standing);
+        }
       });
     });
   }

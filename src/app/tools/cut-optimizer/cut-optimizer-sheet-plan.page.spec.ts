@@ -204,7 +204,7 @@ function diagrams(fixture: ComponentFixture<CutOptimizerPage>): [string | null, 
   return [...plan(fixture).querySelectorAll('article wt-sheet-diagram')].map((diagram) =>
     [...diagram.querySelectorAll('[data-kind]')].map((piece) => [
       piece.getAttribute('data-kind'),
-      [...(piece.querySelector('.label')?.children ?? [])]
+      [...(piece.querySelector('.text')?.children ?? [])]
         .map((child) => textOf(child))
         .filter((text) => text !== '')
         .join(' | '),

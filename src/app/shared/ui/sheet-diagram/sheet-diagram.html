@@ -32,8 +32,8 @@
     >
       @switch (piece.kind) {
         @case ('part') {
-          <span class="label">
-            <span class="key" [attr.data-turned]="piece.turned"
+          <span class="text">
+            <span class="key"
               >{{ piece.key }}
               @if (piece.turned) {
                 <wt-icon name="rotate-cw" size="sm" />
@@ -46,7 +46,7 @@
           </span>
         }
         @case ('offcut') {
-          <span class="label">
+          <span class="text">
             <span class="name">{{ offcutTerm() }}</span>
             <span class="size">{{ piece.label }}</span>
           </span>
