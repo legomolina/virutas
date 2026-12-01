@@ -45,6 +45,32 @@ export function layoutParts(layout: SheetLayout): LayoutPart[] {
   return [...parts.values()].sort((a, b) => a.cutListEntryIndex - b.cutListEntryIndex);
 }
 
+const HALF = 0.5;
+
+/** A Cut as the diagram numbers it, in millimetres: see `SheetDiagramCut`. */
+export interface NumberedCut {
+  /** Its place in the Cut Sequence, counted from 1. */
+  readonly number: number;
+  readonly direction: 'along' | 'across';
+  /** The middle of its Kerf: its distance from the top (`along`) or from the start of the Length. */
+  readonly line: number;
+  /** Where the saw enters: the start of the piece it divides, along the Cut's line. */
+  readonly start: number;
+}
+
+/** The Cuts of the Cut Sequence of a Stock, numbered from 1, each on the middle of its Kerf. */
+export function numberedCuts(layout: SheetLayout, kerfMillimetres: number): NumberedCut[] {
+  return layout.cutSequence.map((cut, index) => {
+    const along = cut.direction === 'along';
+    return {
+      number: index + 1,
+      direction: cut.direction,
+      line: cut.positionMillimetres + kerfMillimetres * HALF,
+      start: along ? cut.piece.xMillimetres : cut.piece.yMillimetres,
+    };
+  });
+}
+
 function area(rectangle: {
   readonly lengthMillimetres: number;
   readonly widthMillimetres: number;

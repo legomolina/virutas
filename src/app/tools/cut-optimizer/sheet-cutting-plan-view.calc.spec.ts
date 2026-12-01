@@ -11,6 +11,7 @@ import {
   layoutParts,
   layoutWasteArea,
   largestUsableSize,
+  numberedCuts,
   partKey,
   showPercentage,
 } from './sheet-cutting-plan-view.calc';
@@ -374,6 +375,90 @@ describe('groupUnplacedSheetParts', () => {
 
   it('lists nothing when every Part is placed', () => {
     expect(groupUnplacedSheetParts([], input(stock, [entry(100, 100)]))).toEqual([]);
+  });
+});
+
+describe('numberedCuts', () => {
+  it('numbers the Cuts from 1 in Cut Sequence order', () => {
+    const rectangle = {
+      xMillimetres: 0,
+      yMillimetres: 0,
+      lengthMillimetres: 1000,
+      widthMillimetres: 500,
+    };
+    const cuts = numberedCuts(
+      layout({
+        cutSequence: [
+          { piece: rectangle, direction: 'along', positionMillimetres: 300 },
+          { piece: rectangle, direction: 'across', positionMillimetres: 600 },
+        ],
+      }),
+      0,
+    );
+
+    expect(cuts.map(({ number, direction }) => [number, direction])).toEqual([
+      [1, 'along'],
+      [2, 'across'],
+    ]);
+  });
+
+  it('puts each Cut on the middle of its Kerf and where the saw enters the piece it divides', () => {
+    // The 4 mm Kerf of the first Cut spans 300–304 across the Width; the second Cut divides the
+    // piece that starts 304 from the top and 100 from the start of the Length.
+    const cuts = numberedCuts(
+      layout({
+        cutSequence: [
+          {
+            piece: {
+              xMillimetres: 0,
+              yMillimetres: 0,
+              lengthMillimetres: 1000,
+              widthMillimetres: 500,
+            },
+            direction: 'along',
+            positionMillimetres: 300,
+          },
+          {
+            piece: {
+              xMillimetres: 100,
+              yMillimetres: 304,
+              lengthMillimetres: 900,
+              widthMillimetres: 196,
+            },
+            direction: 'across',
+            positionMillimetres: 400,
+          },
+        ],
+      }),
+      4,
+    );
+
+    expect(cuts.map(({ line, start }) => [line, start])).toEqual([
+      [302, 0],
+      [402, 304],
+    ]);
+  });
+
+  it('starts the saw at the start of the Length for a Cut along it', () => {
+    const [cut] = numberedCuts(
+      layout({
+        cutSequence: [
+          {
+            piece: {
+              xMillimetres: 250,
+              yMillimetres: 40,
+              lengthMillimetres: 700,
+              widthMillimetres: 460,
+            },
+            direction: 'along',
+            positionMillimetres: 200,
+          },
+        ],
+      }),
+      0,
+    );
+
+    expect(cut).toEqual({ number: 1, direction: 'along', line: 200, start: 250 });
   });
 });
 

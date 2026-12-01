@@ -57,6 +57,19 @@
       }
     </div>
   }
+  @for (drawn of sheet.cuts; track $index) {
+    @let at = drawn.placement;
+    <span
+      class="cut"
+      [attr.data-cut]="drawn.cut.direction"
+      [style.--x]="at.across.x"
+      [style.--y]="at.across.y"
+      [style.--down-x]="at.down.x"
+      [style.--down-y]="at.down.y"
+    >
+      <wt-cut-badge [number]="drawn.cut.number" />
+    </span>
+  }
 </div>
 <p>
   <wt-icon name="move-horizontal" size="sm" />

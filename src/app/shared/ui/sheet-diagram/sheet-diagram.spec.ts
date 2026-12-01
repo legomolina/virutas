@@ -2,7 +2,7 @@ import { Component, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { expectNoAxeViolations } from '../../../../testing/expect-no-axe-violations';
-import type { SheetDiagramPiece } from './sheet-diagram';
+import type { SheetDiagramCut, SheetDiagramPiece } from './sheet-diagram';
 import { SheetDiagram } from './sheet-diagram';
 
 /**
@@ -35,6 +35,15 @@ const PIECES: readonly SheetDiagramPiece[] = [
   { kind: 'waste', x: 0, y: 500, length: 1100, width: 500 },
 ];
 
+/**
+ * The Cuts of that sheet, in order: first along the Length, 500 from the top, entering at the left
+ * edge; then across the Width, 800 from the left, entering at the top.
+ */
+const CUTS: readonly SheetDiagramCut[] = [
+  { number: 1, direction: 'along', line: 500, start: 0 },
+  { number: 2, direction: 'across', line: 800, start: 0 },
+];
+
 @Component({
   selector: 'wt-host',
   imports: [SheetDiagram],
@@ -43,6 +52,7 @@ const PIECES: readonly SheetDiagramPiece[] = [
     [width]="1000"
     [trim]="trim()"
     [pieces]="pieces"
+    [cuts]="cuts"
     offcutTerm="Offcut"
     grainCaption="Grain runs along the Length"
   />`,
@@ -50,6 +60,7 @@ const PIECES: readonly SheetDiagramPiece[] = [
 class Host {
   readonly trim = signal(0);
   readonly pieces = PIECES;
+  readonly cuts = CUTS;
 }
 
 async function render(trim = 0): Promise<HTMLElement> {
@@ -87,7 +98,46 @@ function down(piece: HTMLElement): string[] {
   );
 }
 
+function badges(root: HTMLElement): HTMLElement[] {
+  return [...diagram(root).querySelectorAll<HTMLElement>('[data-cut]')];
+}
+
 describe('SheetDiagram', () => {
+  it('numbers each Cut with a badge, in the order of the Cuts', async () => {
+    const root = await render();
+
+    expect(badges(root).map((badge) => textOf(badge))).toEqual(['1', '2']);
+  });
+
+  it('puts each badge on its Cut line, where the saw enters, with the Length across', async () => {
+    const root = await render();
+
+    expect(
+      badges(root).map((badge) => [
+        badge.getAttribute('data-cut'),
+        badge.style.getPropertyValue('--x'),
+        badge.style.getPropertyValue('--y'),
+      ]),
+    ).toEqual([
+      ['along', '0%', '50%'],
+      ['across', '40%', '0%'],
+    ]);
+  });
+
+  it('turns the badges with the diagram when the Length runs down', async () => {
+    const root = await render();
+
+    expect(
+      badges(root).map((badge) => [
+        badge.style.getPropertyValue('--down-x'),
+        badge.style.getPropertyValue('--down-y'),
+      ]),
+    ).toEqual([
+      ['50%', '0%'],
+      ['100%', '40%'],
+    ]);
+  });
+
   it('draws each piece with its kind, in order', async () => {
     const root = await render();
 

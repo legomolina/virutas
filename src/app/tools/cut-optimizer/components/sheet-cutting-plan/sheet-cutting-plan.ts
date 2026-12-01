@@ -8,7 +8,10 @@ import type { UnitSystem } from '../../../../shared/measurement/unit-system';
 import { Button } from '../../../../shared/ui/button/button';
 import { Checkbox } from '../../../../shared/ui/checkbox/checkbox';
 import { Icon } from '../../../../shared/ui/icon/icon';
-import type { SheetDiagramPiece } from '../../../../shared/ui/sheet-diagram/sheet-diagram';
+import type {
+  SheetDiagramCut,
+  SheetDiagramPiece,
+} from '../../../../shared/ui/sheet-diagram/sheet-diagram';
 import { SheetDiagram } from '../../../../shared/ui/sheet-diagram/sheet-diagram';
 import { SheetDiagramLegend } from '../../../../shared/ui/sheet-diagram-legend/sheet-diagram-legend';
 import type { StrategyId } from '../../cut-optimizer.calc';
@@ -23,6 +26,7 @@ import {
   largestUsableSize,
   layoutParts,
   layoutWasteArea,
+  numberedCuts,
   partKey,
   showPercentage,
 } from '../../sheet-cutting-plan-view.calc';
@@ -50,6 +54,7 @@ interface LayoutText {
     readonly length: number;
     readonly width: number;
     readonly pieces: readonly SheetDiagramPiece[];
+    readonly cuts: readonly SheetDiagramCut[];
   };
 }
 
@@ -149,6 +154,7 @@ export class SheetCuttingPlanView {
         diagram: {
           length: layout.stockLengthMillimetres,
           width: layout.stockWidthMillimetres,
+          cuts: numberedCuts(layout, settings.kerfMillimetres),
           pieces: [
             ...layout.parts.map(({ rectangle, ...part }): SheetDiagramPiece => ({
               kind: 'part',

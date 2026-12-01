@@ -1,0 +1,28 @@
+:host {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  min-inline-size: 22px;
+  block-size: 22px;
+  padding-inline: var(--space-1);
+  border-radius: 11px;
+
+  font: var(--text-value);
+  line-height: 1;
+  color: var(--surface-raised);
+
+  background-color: var(--ink);
+  box-shadow: 0 0 0 2px var(--surface-raised);
+  print-color-adjust: exact;
+}
+
+@media (forced-colors: active) {
+  :host {
+    color: Canvas;
+    forced-color-adjust: none;
+    background-color: CanvasText;
+    box-shadow: 0 0 0 2px Canvas;
+  }
+}

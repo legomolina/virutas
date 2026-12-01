@@ -64,6 +64,43 @@
   }
 }
 
+/*
+ * A Cut's badge is centred on its line, 14px in from where the saw enters: from the start edge
+ * for a Cut along the Length, from the top for one across. Turned with the diagram, the badge
+ * keeps to the same end of the line: the sheet's top is then its right-hand side.
+ */
+.cut {
+  position: absolute;
+  inset-block-start: var(--down-y);
+  inset-inline-start: var(--down-x);
+  translate: -50% -50%;
+}
+
+.cut[data-cut='along'] {
+  inset-block-start: calc(var(--down-y) + 14px);
+}
+
+.cut[data-cut='across'] {
+  inset-inline-start: calc(var(--down-x) - 14px);
+}
+
+@container (width >= 37.5rem) {
+  .cut {
+    inset-block-start: var(--y);
+    inset-inline-start: var(--x);
+  }
+
+  .cut[data-cut='along'] {
+    inset-block-start: var(--y);
+    inset-inline-start: calc(var(--x) + 14px);
+  }
+
+  .cut[data-cut='across'] {
+    inset-block-start: calc(var(--y) + 14px);
+    inset-inline-start: var(--x);
+  }
+}
+
 /* Whatever the pieces leave of the usable area is Kerf: dark, like a saw line. */
 .usable {
   background-color: var(--ink);

@@ -1,4 +1,5 @@
 import { Component, computed, input } from '@angular/core';
+import { CutBadge } from '../cut-badge/cut-badge';
 import { Hatch } from '../hatch/hatch';
 import { Icon } from '../icon/icon';
 
@@ -33,6 +34,19 @@ export type SheetDiagramPiece = SheetDiagramRectangle &
       }
     | { readonly kind: 'waste' }
   );
+
+/**
+ * A Cut of the Cut Sequence, numbered on the diagram. Any unit, the same as the sheet's.
+ * `line` is where its line runs: from the top of the sheet for an `along` Cut, from the start of
+ * the Length for an `across` one. `start` is where the saw enters, counted along the line.
+ */
+export interface SheetDiagramCut {
+  /** Its place in the Cut Sequence, counted from 1. */
+  readonly number: number;
+  readonly direction: 'along' | 'across';
+  readonly line: number;
+  readonly start: number;
+}
 
 /** Where a piece sits, as percentages of the sheet, in each orientation of the diagram. */
 interface Placement {
@@ -76,7 +90,7 @@ function percent(part: number, whole: number): string {
  */
 @Component({
   selector: 'wt-sheet-diagram',
-  imports: [Hatch, Icon],
+  imports: [CutBadge, Hatch, Icon],
   templateUrl: './sheet-diagram.html',
   styleUrl: './sheet-diagram.css',
   host: { 'aria-hidden': 'true' },
@@ -92,6 +106,9 @@ export class SheetDiagram {
   readonly trim = input(0);
 
   readonly pieces = input.required<readonly SheetDiagramPiece[]>();
+
+  /** The Cuts to number, in Cut Sequence order; none by default. */
+  readonly cuts = input<readonly SheetDiagramCut[]>([]);
 
   /** The word for an Offcut, in the current language, shown on an Offcut large enough for it. */
   readonly offcutTerm = input.required<string>();
@@ -129,6 +146,15 @@ export class SheetDiagram {
               width: width - TRIMMED_EDGES_EACH_WAY * trim,
             })
           : undefined,
+      cuts: this.cuts().map((cut) => ({
+        cut,
+        // The point where the saw enters, placed as the corner of an empty rectangle.
+        placement: place(
+          cut.direction === 'along'
+            ? { x: cut.start, y: cut.line, length: 0, width: 0 }
+            : { x: cut.line, y: cut.start, length: 0, width: 0 },
+        ),
+      })),
       pieces: this.pieces().map((piece) => ({ piece, placement: place(piece) })),
     };
   });
