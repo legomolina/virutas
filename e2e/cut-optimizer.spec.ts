@@ -1,6 +1,10 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
+import {
+  generateCuttingPlan,
+  generateSheetCuttingPlan,
+  generateStripsCuttingPlan,
+} from './cutting-plan';
 
 test.use({ locale: 'en-US' });
 
@@ -638,6 +642,77 @@ test.describe('a Sheet Cutting Plan', () => {
       );
     });
   });
+
+  /** Each Part drawn: its box, the box of each label element shown on it, and their text. */
+  async function drawnParts(page: Page): Promise<
+    {
+      piece: DOMRectReadOnly;
+      shown: { part: string; text: string; box: DOMRectReadOnly }[];
+    }[]
+  > {
+    await page.goto('/cut-optimizer');
+    await generateStripsCuttingPlan(page);
+    const parts = page.locator('article wt-sheet-diagram [data-kind="part"]');
+    await expect(parts).toHaveCount(5);
+    return parts.evaluateAll((elements) =>
+      elements.map((piece) => ({
+        piece: piece.getBoundingClientRect().toJSON() as DOMRectReadOnly,
+        shown: [...piece.querySelectorAll<HTMLElement>('.key, .name, .size')]
+          .filter((element) => getComputedStyle(element).display !== 'none')
+          .map((element) => ({
+            part: element.className,
+            text: element.textContent.trim(),
+            box: element.getBoundingClientRect().toJSON() as DOMRectReadOnly,
+          })),
+      })),
+    );
+  }
+
+  function inside(inner: DOMRectReadOnly, outer: DOMRectReadOnly): boolean {
+    const slack = 0.5;
+    return (
+      inner.left >= outer.left - slack &&
+      inner.top >= outer.top - slack &&
+      inner.right <= outer.right + slack &&
+      inner.bottom <= outer.bottom + slack
+    );
+  }
+
+  for (const [screen, viewport] of [
+    ['wide', { width: 1280, height: 800 }],
+    ['narrow', { width: 375, height: 667 }],
+  ] as const) {
+    test.describe(`on a ${screen} screen`, () => {
+      test.use({ viewport });
+
+      test('labels long, thin Parts along their long side, never spilling out', async ({
+        page,
+      }) => {
+        const drawn = await drawnParts(page);
+
+        for (const { piece, shown } of drawn) {
+          // Every strip still shows its letter, and nothing drawn on it reaches past its edges.
+          expect(shown.map(({ part }) => part)).toContain('key');
+          for (const { box } of shown) {
+            expect(inside(box, piece)).toBe(true);
+          }
+        }
+        // The 60 mm slats are too narrow for more than the letter: A, bare.
+        const slats = drawn.filter(({ shown }) => shown[0]?.text === 'A');
+        expect(slats).toHaveLength(4);
+        for (const { shown } of slats) {
+          expect(shown.map(({ part }) => part)).toEqual(['key']);
+        }
+        // The 100 mm rail has room for its name, written along its long side.
+        const rail = drawn.find(({ shown }) => shown[0]?.text === 'B');
+        const name = rail?.shown.find(({ part }) => part === 'name');
+        expect(name?.text).toBe('rail');
+        const pieceRunsDown = rail!.piece.height > rail!.piece.width;
+        const nameRunsDown = name!.box.height > name!.box.width;
+        expect(nameRunsDown).toBe(pieceRunsDown);
+      });
+    });
+  }
 
   test('is marked out of date after an edit', async ({ page }) => {
     await page.goto('/cut-optimizer');

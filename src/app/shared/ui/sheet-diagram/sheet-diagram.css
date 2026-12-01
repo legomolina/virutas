@@ -70,20 +70,17 @@
 }
 
 /*
- * A Part or an Offcut is a container of its own, so a label hides once its piece is too small for
- * it: first the measurements, then the name. The key of a Part always shows.
+ * A Part or an Offcut is a container of its own, so its label fits the piece as drawn: it shrinks,
+ * and on a long, thin piece runs along the long side (design system: SheetDiagram). It never
+ * spills out of the piece; the text next to the diagram names every Part anyway.
  */
 [data-kind='part'],
 [data-kind='offcut'] {
   container-type: size;
   overflow: hidden;
   display: flex;
-  flex-direction: column;
-  gap: 2px;
   align-items: center;
   justify-content: center;
-
-  padding: 2px;
 
   text-align: center;
 }
@@ -105,55 +102,149 @@
   box-shadow: inset 0 0 0 1px var(--ink);
 }
 
-.key {
-  display: inline-flex;
+/* The key, name and measurements of a piece, stacked. */
+.label {
+  display: flex;
+  flex-direction: column;
   gap: 2px;
   align-items: center;
   justify-content: center;
 
   box-sizing: border-box;
-  min-inline-size: 24px;
-  block-size: 24px;
-  padding-inline: var(--space-1);
-  border: 1px solid var(--ink);
-
-  font: var(--text-value);
-  line-height: 1;
-
-  background-color: var(--surface-raised);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  max-block-size: 100%;
+  padding: 2px;
 }
 
+/* Under 14 × 14px a piece shows nothing. */
+.key,
 .name,
-.label,
-.term {
+.size {
+  display: none;
+}
+
+.name {
   overflow: hidden;
-  max-inline-size: 100%;
+
+  min-inline-size: 0;
+
+  font: var(--text-label);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.name {
-  font: var(--text-label);
-}
-
-.label {
+.size {
+  flex: none;
   font: var(--text-value);
+  white-space: nowrap;
 }
 
-.term {
-  font: var(--text-label);
-}
+/* The bare letter, from 14 × 14px: no square, no turn icon. */
+@container (width >= 14px) and (height >= 14px) {
+  .key {
+    display: inline-flex;
+    gap: 2px;
+    align-items: center;
+    justify-content: center;
 
-@container (width < 9rem) or (height < 4.5rem) {
-  .label {
+    box-sizing: border-box;
+
+    font: var(--text-value);
+    line-height: 1;
+  }
+
+  .key wt-icon {
     display: none;
   }
 }
 
-@container (width < 5rem) or (height < 3rem) {
+/* The square key, from 28 × 28px; a turned key, with its icon, needs 48px along the label. */
+@container (width >= 28px) and (height >= 28px) {
+  .key[data-turned='false'] {
+    min-inline-size: 24px;
+    block-size: 24px;
+    padding-inline: var(--space-1);
+    border: 1px solid var(--ink);
+
+    background-color: var(--surface-raised);
+  }
+}
+
+@container ((width >= 48px) and (height >= 28px)) or ((28px <= width < 6.5rem) and (height >= 48px) and (aspect-ratio <= 2 / 3)) {
+  .key[data-turned='true'] {
+    min-inline-size: 24px;
+    block-size: 24px;
+    padding-inline: var(--space-1);
+    border: 1px solid var(--ink);
+
+    background-color: var(--surface-raised);
+  }
+
+  .key wt-icon {
+    display: inline-block;
+  }
+}
+
+/* Stacked: the name from 5rem × 3rem, the measurements from 9rem × 4.5rem. */
+@container (width >= 5rem) and (height >= 3rem) {
+  .name {
+    display: block;
+  }
+}
+
+@container (width >= 9rem) and (height >= 4.5rem) {
+  .size {
+    display: block;
+  }
+}
+
+/*
+ * A long, thin piece (one side at least 1.5 times the other, too narrow for the stacked label)
+ * puts its label on one line along its long side. Standing, the label turns a quarter turn and
+ * reads from bottom to top.
+ */
+@container (width < 6.5rem) and (aspect-ratio <= 2 / 3) {
+  .label {
+    transform: rotate(180deg);
+
+    flex-direction: row;
+    gap: var(--space-2);
+
+    inline-size: max-content;
+
+    writing-mode: vertical-rl;
+  }
+}
+
+@container (height < 4rem) and (aspect-ratio >= 3 / 2) {
+  .label {
+    flex-direction: row;
+    gap: var(--space-2);
+  }
+}
+
+/* Along a long, thin piece: name and measurements from 20px across and 200px along. */
+@container (width < 6.5rem) and (aspect-ratio <= 2 / 3) {
   .name,
-  .term {
+  .size {
     display: none;
+    line-height: 1;
+  }
+}
+
+@container (height < 4rem) and (aspect-ratio >= 3 / 2) {
+  .name,
+  .size {
+    display: none;
+    line-height: 1;
+  }
+}
+
+@container ((20px <= width < 6.5rem) and (height >= 200px) and (aspect-ratio <= 2 / 3)) or ((20px <= height < 4rem) and (width >= 200px) and (aspect-ratio >= 3 / 2)) {
+  .name,
+  .size {
+    display: block;
   }
 }
 

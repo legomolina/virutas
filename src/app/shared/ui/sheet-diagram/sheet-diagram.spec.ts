@@ -102,9 +102,9 @@ describe('SheetDiagram', () => {
   it('labels Parts with their key, name and measurements, and Offcuts with the term', async () => {
     const root = await render();
 
-    // Each label is a line of its own.
+    // Each part of a piece's label is a line of its own.
     const labels = pieces(root).map((piece) =>
-      [...piece.children]
+      [...(piece.querySelector('.label')?.children ?? [])]
         .map(textOf)
         .filter((text) => text !== '')
         .join(' | '),

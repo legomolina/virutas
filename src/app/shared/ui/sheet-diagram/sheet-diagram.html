@@ -32,20 +32,24 @@
     >
       @switch (piece.kind) {
         @case ('part') {
-          <span class="key"
-            >{{ piece.key }}
-            @if (piece.turned) {
-              <wt-icon name="rotate-cw" size="sm" />
+          <span class="label">
+            <span class="key" [attr.data-turned]="piece.turned"
+              >{{ piece.key }}
+              @if (piece.turned) {
+                <wt-icon name="rotate-cw" size="sm" />
+              }
+            </span>
+            @if (piece.name !== undefined) {
+              <span class="name">{{ piece.name }}</span>
             }
+            <span class="size">{{ piece.label }}</span>
           </span>
-          @if (piece.name !== undefined) {
-            <span class="name">{{ piece.name }}</span>
-          }
-          <span class="label">{{ piece.label }}</span>
         }
         @case ('offcut') {
-          <span class="term">{{ offcutTerm() }}</span>
-          <span class="label">{{ piece.label }}</span>
+          <span class="label">
+            <span class="name">{{ offcutTerm() }}</span>
+            <span class="size">{{ piece.label }}</span>
+          </span>
         }
         @case ('waste') {
           <wt-hatch pattern="cross" />

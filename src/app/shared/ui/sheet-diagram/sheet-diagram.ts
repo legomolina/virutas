@@ -59,8 +59,9 @@ function percent(part: number, whole: number): string {
 /**
  * A sheet drawn to scale with its Parts, Offcuts, Waste and Trim (design system: SheetDiagram).
  * Its Length runs across the page when the diagram is at least 37.5rem wide, and down it below
- * that. Parts show their key, a `rotate-cw` icon when turned, their name and their measurements;
- * a label hides when its piece is too small for it. The Trim is the hatched frame around the
+ * that. Parts show their key, a `rotate-cw` icon when turned, their name and their measurements.
+ * A label shrinks with its piece and never spills out of it (down to the bare letter, then
+ * nothing), and on a long, thin piece it runs along the long side. The Trim is the hatched frame around the
  * usable area, and the Kerf shows as the dark gaps between pieces. The caption says which way the
  * grain runs, with an arrow that follows the orientation.
  *

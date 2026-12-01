@@ -76,3 +76,43 @@ export async function generateSheetCuttingPlan(page: Page): Promise<void> {
   await expect(generate).toBeEnabled();
   await generate.click();
 }
+
+/**
+ * Switches the Cut Optimizer page (already open, with an empty job) to Sheet and generates a Sheet
+ * Cutting Plan of long, thin Parts on a 2400 × 1200 mm sheet: four slats (1200 × 60 mm, Part A),
+ * too narrow on screen for the square key, and a rail (1200 × 100 mm, Part B), wide enough for its
+ * name and measurements on one line.
+ */
+export async function generateStripsCuttingPlan(page: Page): Promise<void> {
+  await page
+    .getByRole('radiogroup', { name: 'Cutting Type' })
+    .getByRole('radio', { name: 'Sheet' })
+    .check();
+  const stock1 = page
+    .getByRole('region', { name: 'Stock', exact: true })
+    .getByRole('group', { name: 'Stock 1' });
+  // Linear has a "Stock 1" Length too: type only once the Sheet fields have replaced it.
+  await expect(stock1.getByLabel('Width')).toBeVisible();
+  await stock1.getByLabel('Length').fill('2400 mm');
+  await stock1.getByLabel('Width').fill('1200 mm');
+
+  const cutList = page.getByRole('region', { name: 'Cut List' });
+  const parts = [
+    ['slat', '1200 mm', '60 mm', '4'],
+    ['rail', '1200 mm', '100 mm', '1'],
+  ] as const;
+  for (const [index, [name, length, width, quantity]] of parts.entries()) {
+    if (index > 0) {
+      await cutList.getByRole('button', { name: 'Add Part' }).click();
+    }
+    const part = cutList.getByRole('group', { name: `Part ${index + 1}` });
+    await part.getByLabel('Name (optional)').fill(name);
+    await part.getByLabel('Length').fill(length);
+    await part.getByLabel('Width').fill(width);
+    await part.getByLabel('Quantity').fill(quantity);
+  }
+
+  const generate = page.getByRole('button', { name: 'Generate Cutting Plan' });
+  await expect(generate).toBeEnabled();
+  await generate.click();
+}
