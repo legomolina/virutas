@@ -192,7 +192,7 @@ function totals(fixture: ComponentFixture<CutOptimizerPage>): string[][] {
 function layouts(fixture: ComponentFixture<CutOptimizerPage>): string[][] {
   return [...plan(fixture).querySelectorAll('article')].map((article) => [
     textOf(article.querySelector('h4')),
-    ...[...article.querySelectorAll('li')].map((item) => textOf(item)),
+    ...[...article.querySelectorAll('ul li')].map((item) => textOf(item)),
     ...[...article.querySelectorAll('dl > div')].map((item) =>
       [...item.children].map((child) => textOf(child)).join(' '),
     ),
@@ -311,6 +311,86 @@ describe('CutOptimizerPage, Sheet Cutting Plan', () => {
     const badges = [...plan(fixture).querySelectorAll('article wt-sheet-diagram wt-cut-badge')];
     expect(badges.map((badge) => textOf(badge))).toEqual(['1', '2', '3']);
     expect(layouts(fixture)[0]).toContain('Cuts 3');
+  });
+
+  it('lists a step for each Cut, numbered like the diagram, for a screen reader without it', async () => {
+    const fixture = await render();
+    await fill(fixture, [['1200', '800', '']], SIDE_AND_SHELF);
+
+    await generate(fixture);
+
+    const article = plan(fixture).querySelector('article')!;
+    expect(textOf(article.querySelector('[id$="-sequence"]'))).toBe('Cut Sequence');
+    const steps = [...article.querySelectorAll('ol li')];
+    expect(steps.map((step) => textOf(step))).toEqual([
+      '1 Cut 1: Along the Length at 500 mm . 1200 mm × 800 mm into A side 1200 mm × 500 mm and 1200 mm × 296 mm',
+      '2 Cut 2: Across at 400 mm . 1200 mm × 296 mm into 400 mm × 296 mm and Offcut 796 mm × 296 mm',
+      '3 Cut 3: Along the Length at 290 mm . 400 mm × 296 mm into B shelf 400 mm × 290 mm and Waste 400 mm × 2 mm',
+    ]);
+    expect(article.querySelector('.trim-step')).toBeNull();
+    expect(steps.map((step) => step.querySelector('.number')?.getAttribute('aria-hidden'))).toEqual(
+      ['true', 'true', 'true'],
+    );
+    expect(article.querySelector('wt-sheet-diagram')?.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('says what to trim first, and that no other Cut is needed when the Part fills the sheet', async () => {
+    const fixture = await render();
+    await fill(
+      fixture,
+      [['1020', '520', '']],
+      [{ name: '', length: '1000', width: '500', quantity: '1' }],
+    );
+    await setJobSettings(fixture, {
+      kerf: '3',
+      trim: '10',
+      offcutLength: '300',
+      offcutWidth: '200',
+    });
+
+    await generate(fixture);
+
+    const article = plan(fixture).querySelector('article')!;
+    expect(textOf(article.querySelector('.trim-step'))).toBe(
+      'First trim 10 mm off each edge: 1020 mm × 520 mm becomes 1000 mm × 500 mm.',
+    );
+    expect(article.querySelector('ol')).toBeNull();
+    expect(textOf(article.querySelector('.trim-step + p'))).toBe(
+      'No other Cuts: the Part takes the whole usable sheet.',
+    );
+  });
+
+  it('lists the steps in Spanish', async () => {
+    const fixture = await render();
+    await fill(fixture, [['1200', '800', '']], SIDE_AND_SHELF);
+    await generate(fixture);
+
+    TestBed.inject(TranslocoService).setActiveLang('es');
+    await fixture.whenStable();
+
+    const article = plan(fixture).querySelector('article')!;
+    expect(textOf(article.querySelector('[id$="-sequence"]'))).toBe('Secuencia de corte');
+    expect(textOf(article.querySelector('ol li'))).toBe(
+      '1 Corte 1: A lo largo de la longitud a 500 mm . 1200 mm × 800 mm en A side 1200 mm × 500 mm y 1200 mm × 296 mm',
+    );
+  });
+
+  it('shows the fence setting in Imperial, rounded with ≈', async () => {
+    const fixture = await render();
+    TestBed.inject(SettingsStore).setUnitSystem('imperial');
+    await fixture.whenStable();
+    await fill(
+      fixture,
+      [['96', '48', '']],
+      [{ name: '', length: '50.3', width: '48', quantity: '1', followsGrain: true }],
+    );
+    await setJobSettings(fixture, { kerf: '1/8', trim: '0', offcutLength: '12', offcutWidth: '6' });
+
+    await generate(fixture);
+
+    expect(textOf(plan(fixture).querySelector('article ol li'))).toBe(
+      '1 Cut 1: Across at ≈ 50 5/16" . 96" × 48" into A ≈ 50 5/16" × 48" and Offcut ≈ 45 9/16" × 48"',
+    );
   });
 
   it('explains the diagrams once, above the layouts', async () => {

@@ -7,6 +7,7 @@ import type {
   UnplacedSheetPart,
 } from './sheet-cutting.calc';
 import {
+  cutSteps,
   groupUnplacedSheetParts,
   layoutParts,
   layoutWasteArea,
@@ -459,6 +460,184 @@ describe('numberedCuts', () => {
     );
 
     expect(cut).toEqual({ number: 1, direction: 'along', line: 200, start: 250 });
+  });
+});
+
+describe('cutSteps', () => {
+  /** A 2440 × 1220 sheet trimmed 10 mm at each edge: 2420 × 1200 usable, from (10, 10). */
+  const USABLE = {
+    xMillimetres: 10,
+    yMillimetres: 10,
+    lengthMillimetres: 2420,
+    widthMillimetres: 1200,
+  };
+
+  const WHOLE = {
+    xMillimetres: 0,
+    yMillimetres: 0,
+    lengthMillimetres: 1000,
+    widthMillimetres: 500,
+  };
+
+  it('numbers one step per Cut, in Cut Sequence order', () => {
+    const steps = cutSteps(
+      layout({
+        cutSequence: [
+          { piece: USABLE, direction: 'along', positionMillimetres: 310 },
+          { piece: USABLE, direction: 'across', positionMillimetres: 730 },
+        ],
+      }),
+      4,
+    );
+
+    expect(steps.map(({ number, direction }) => [number, direction])).toEqual([
+      [1, 'along'],
+      [2, 'across'],
+    ]);
+  });
+
+  it('has no steps when there is no Cut after the Trim', () => {
+    expect(cutSteps(layout({}), 4)).toEqual([]);
+  });
+
+  it('sets the fence at the size of the first piece a Cut along the Length leaves', () => {
+    // The usable area starts 10 mm from the top: the Cut at 310 leaves a first piece 300 wide.
+    const [step] = cutSteps(
+      layout({ cutSequence: [{ piece: USABLE, direction: 'along', positionMillimetres: 310 }] }),
+      4,
+    );
+
+    expect(step.fenceMillimetres).toBe(300);
+    expect(step.piece).toEqual({ lengthMillimetres: 2420, widthMillimetres: 1200 });
+  });
+
+  it('sets the fence at the size of the first piece a Cut across leaves', () => {
+    const [step] = cutSteps(
+      layout({ cutSequence: [{ piece: USABLE, direction: 'across', positionMillimetres: 730 }] }),
+      4,
+    );
+
+    expect(step.fenceMillimetres).toBe(720);
+  });
+
+  it('measures the fence from where the piece starts, on its own axis', () => {
+    // A piece 20 from the start of the Length and 40 from the top.
+    const piece = {
+      xMillimetres: 20,
+      yMillimetres: 40,
+      lengthMillimetres: 900,
+      widthMillimetres: 400,
+    };
+    const [along, across] = cutSteps(
+      layout({
+        cutSequence: [
+          { piece, direction: 'along', positionMillimetres: 140 },
+          { piece, direction: 'across', positionMillimetres: 320 },
+        ],
+      }),
+      4,
+    );
+
+    expect(along.fenceMillimetres).toBe(100);
+    expect(along.results.map((r) => [r.lengthMillimetres, r.widthMillimetres])).toEqual([
+      [900, 100],
+      [900, 296],
+    ]);
+    expect(across.fenceMillimetres).toBe(300);
+    expect(across.results.map((r) => [r.lengthMillimetres, r.widthMillimetres])).toEqual([
+      [300, 400],
+      [596, 400],
+    ]);
+  });
+
+  it('says what a Cut along the Length leaves: the piece before it and the piece after the Kerf', () => {
+    const [step] = cutSteps(
+      layout({ cutSequence: [{ piece: USABLE, direction: 'along', positionMillimetres: 310 }] }),
+      4,
+    );
+
+    // 1200 − 300 − 4 mm of Kerf = 896 left.
+    expect(step.results).toEqual([
+      { kind: 'piece', lengthMillimetres: 2420, widthMillimetres: 300 },
+      { kind: 'piece', lengthMillimetres: 2420, widthMillimetres: 896 },
+    ]);
+  });
+
+  it('says what a Cut across leaves', () => {
+    const [step] = cutSteps(
+      layout({ cutSequence: [{ piece: USABLE, direction: 'across', positionMillimetres: 730 }] }),
+      4,
+    );
+
+    expect(step.results).toEqual([
+      { kind: 'piece', lengthMillimetres: 720, widthMillimetres: 1200 },
+      { kind: 'piece', lengthMillimetres: 1696, widthMillimetres: 1200 },
+    ]);
+  });
+
+  it('names a piece that is a Part, with its key and name, and one that is an Offcut', () => {
+    const [step] = cutSteps(
+      layout({
+        parts: [placed(1, [0, 0, 600, 500], { name: 'side' })],
+        leftovers: [leftover('offcut', [604, 0, 396, 500])],
+        cutSequence: [{ piece: WHOLE, direction: 'across', positionMillimetres: 600 }],
+      }),
+      4,
+    );
+
+    expect(step.results).toEqual([
+      { kind: 'part', key: 'B', name: 'side', lengthMillimetres: 600, widthMillimetres: 500 },
+      { kind: 'offcut', lengthMillimetres: 396, widthMillimetres: 500 },
+    ]);
+  });
+
+  it('calls a leftover below the minimum Offcut Waste, and an unnamed Part has no name', () => {
+    const [step] = cutSteps(
+      layout({
+        parts: [placed(0, [0, 0, 900, 500])],
+        leftovers: [leftover('waste', [904, 0, 96, 500])],
+        cutSequence: [{ piece: WHOLE, direction: 'across', positionMillimetres: 900 }],
+      }),
+      4,
+    );
+
+    expect(step.results.map(({ kind }) => kind)).toEqual(['part', 'waste']);
+    expect(step.results[0]).not.toHaveProperty('name');
+  });
+
+  it('names a piece a Part only when the Part lies exactly on it', () => {
+    // Each decoy differs from the 720 × 1200 piece at (10, 10) in one measurement only.
+    const [step] = cutSteps(
+      layout({
+        parts: [
+          placed(0, [11, 10, 720, 1200]),
+          placed(1, [10, 11, 720, 1200]),
+          placed(2, [10, 10, 721, 1200]),
+          placed(3, [10, 10, 720, 1201]),
+        ],
+        leftovers: [
+          leftover('offcut', [11, 10, 720, 1200]),
+          leftover('offcut', [10, 11, 720, 1200]),
+          leftover('offcut', [10, 10, 721, 1200]),
+          leftover('offcut', [10, 10, 720, 1201]),
+        ],
+        cutSequence: [{ piece: USABLE, direction: 'across', positionMillimetres: 730 }],
+      }),
+      4,
+    );
+
+    expect(step.results.map(({ kind }) => kind)).toEqual(['piece', 'piece']);
+  });
+
+  it('leaves one piece when the Kerf takes the rest', () => {
+    const [step] = cutSteps(
+      layout({ cutSequence: [{ piece: WHOLE, direction: 'across', positionMillimetres: 996 }] }),
+      4,
+    );
+
+    expect(step.results).toEqual([
+      { kind: 'piece', lengthMillimetres: 996, widthMillimetres: 500 },
+    ]);
   });
 });
 
