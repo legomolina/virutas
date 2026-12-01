@@ -83,12 +83,12 @@ _Avoid_: Optimizer, algorithm, mode
 _Spanish_: Estrategia
 
 **Fewest Stock**:
-The Strategy that uses as few Stock as possible, then as little of them as possible.
+The Strategy that uses as few Stock as possible, counting first the Stock to buy, then as little of their Length (or area, in a Sheet Job) as possible.
 _Avoid_: Least waste, least material, using "fewest Stock" for the plan's totals
 _Spanish_: Menos material
 
 **Largest Offcut**:
-The Strategy that, among the Cutting Plans with the fewest Stock, keeps the single largest Offcut: the longest in a Linear Job, the largest in area in a Sheet Job. It never uses more Stock to make a larger Offcut.
+The Strategy that, among the Cutting Plans with the fewest Stock (counted, not measured), keeps the single largest Offcut: the longest in a Linear Job, the largest in area in a Sheet Job.
 _Avoid_: Most offcut, most leftover, more remnant
 _Spanish_: Retal más grande
 
@@ -138,7 +138,7 @@ _Avoid_: Cut order, steps, cutting instructions
 _Spanish_: Secuencia de corte
 
 **Strip**:
-A band cut from edge to edge of a whole Stock in a Sheet Job, either along its Length or across it, to be cut further into Parts.
+A long piece cut from edge to edge of a Stock, after Trim, in a Sheet Job, either along its Length or across it, to be cut further into Parts.
 _Avoid_: Rip, band, row, column
 _Spanish_: Tira
 
