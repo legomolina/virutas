@@ -7,6 +7,10 @@ Add an entry whenever you add, change or remove a guardrail, or when one catches
 Add new entries at the top, in the same shape: a date, then **What happened**, **Root cause** and **Guardrail**. Keep it a list, not a table: Prettier re-aligns a whole table whenever a row widens it, so parallel branches conflict on every line.
 
 - **2026-12-02**
+  - **What happened:** The owner asked `@claude` on #227 to address the review. The agent drafted the tests but pushed nothing: every `pnpm` command was denied, so it could not run them.
+  - **Root cause:** `claude-code-action` defaults to `restrict_untrusted_prs: true`, which denies commands that run code from the checkout when the PR's author is not confirmed to have write access. The agent's PRs are opened by `claude[bot]`, a GitHub App whose access the action cannot confirm. Dispatched runs were unaffected, since they have no PR.
+  - **Guardrail:** `claude.yml` sets `restrict_untrusted_prs` to false only for PRs opened by `claude[bot]`. No person can take a `[bot]` login and its branches are never forks (`allow_fork_prs` stays false), so every other PR stays restricted.
+- **2026-12-02**
   - **What happened:** The agent implementing #219 opened #227 and ended its run with CI green, leaving the automatic review's finding (missing keyboard, ARIA and pressed-state tests) unaddressed.
   - **Root cause:** `implement-issue.md` told the agent to wait for the checks, including `claude-review`, but never to read the review. It could not have read it anyway: the review posts inline comments, `gh pr view --comments` does not show them, and `gh api` is not among the allowed tools. The review comment did start `claude.yml`, which skipped it because it needs an `@claude` from the owner.
   - **Guardrail:** Step 6 of `implement-issue.md` has the agent read the review once its check finishes, and fix or answer every finding before it is done. `pnpm pr:review-comments <n>` (`scripts/review-comments.mjs`, tested) prints a PR's inline review comments, read-only, and `claude.yml` allows it, instead of `gh api`, which can also write.

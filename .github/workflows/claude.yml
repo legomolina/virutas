@@ -160,6 +160,14 @@ jobs:
           # A dispatch from claude-ready.yml runs as github-actions[bot],
           # which the action refuses unless it is listed here.
           allowed_bots: 'github-actions'
+          # On a PR, the action denies every command that runs code from the
+          # checkout (pnpm test, lint…) unless the PR's author is confirmed to
+          # have write access. The agent's own PRs are opened by claude[bot],
+          # a GitHub App it cannot confirm, so an @claude on them could not
+          # run a single check (#227). Trust only those: no person can take a
+          # [bot] login, and its branches are in this repo, never a fork
+          # (allow_fork_prs stays false). Every other PR stays restricted.
+          restrict_untrusted_prs: ${{ (github.event.pull_request.user.login || github.event.issue.user.login) != 'claude[bot]' }}
           # Claude's closing report on the run's Summary page, for dispatched
           # runs only: they start only on issues the owner marked
           # ready-for-agent, so the report comes from input the owner chose.
