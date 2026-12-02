@@ -138,6 +138,16 @@ describe('InstallStore', () => {
     expect(await store.prompt()).toBe('accepted');
   });
 
+  it('reports the prompt unavailable, and drops it, when the browser fails to show it', async () => {
+    const store = setUp();
+    const event = offerPrompt();
+    event.prompt.mockRejectedValue(new DOMException('Already shown', 'InvalidStateError'));
+
+    expect(await store.prompt()).toBe('unavailable');
+    expect(store.promptAvailable()).toBe(false);
+    expect(store.installed()).toBe(false);
+  });
+
   it('shows nothing when there is no prompt to show', async () => {
     const store = setUp();
 

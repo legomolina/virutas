@@ -433,6 +433,7 @@ describe('SiteHeader', () => {
 
       expect(menuButton(root).getAttribute('aria-expanded')).toBe('false');
       expect(installDialog(root).open).toBe(true);
+      expect(installDialog(root).contains(document.activeElement)).toBe(true);
       installDialog(root).close();
       await fixture.whenStable();
 
@@ -461,6 +462,7 @@ describe('SiteHeader', () => {
       await openMenuOnNarrowScreen(fixture, root);
       installEntry(menu(root)).click();
       await fixture.whenStable();
+      expect(installDialog(root).contains(document.activeElement)).toBe(true);
 
       installButton(installDialog(root)).click();
       await answered(fixture);

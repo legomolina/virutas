@@ -237,6 +237,13 @@ describe('InstallDialog', () => {
       CANNOT_INSTALL.join(' '),
     );
     expect(dialog(root).contains(document.activeElement)).toBe(true);
+    // Named, so a screen reader announces what focus moved to.
+    expect(document.activeElement?.getAttribute('role')).toBe('group');
+    expect(
+      document
+        .getElementById(document.activeElement?.getAttribute('aria-labelledby') ?? 'missing')
+        ?.textContent.trim(),
+    ).toBe('This browser cannot install apps.');
   });
 
   it('offers the Install button again when the browser offers its prompt again', async () => {

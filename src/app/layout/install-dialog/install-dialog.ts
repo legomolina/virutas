@@ -15,6 +15,8 @@ import { Button } from '../../shared/ui/button/button';
 import { Dialog } from '../../shared/ui/dialog/dialog';
 import { Icon } from '../../shared/ui/icon/icon';
 
+let nextId = 0;
+
 /**
  * The "Install Virutas" dialog (design system: InstallDialog, ADR 0009), opened
  * on demand from the site header: bind `[(open)]`. Under a one-line benefit it
@@ -32,13 +34,15 @@ import { Icon } from '../../shared/ui/icon/icon';
   styleUrl: './install-dialog.css',
 })
 export class InstallDialog {
-  protected readonly install = inject(InstallStore);
+  protected readonly installStore = inject(InstallStore);
 
   private readonly toasts = inject(ToastStore);
 
   private readonly injector = inject(Injector);
 
   private readonly cannotInstall = viewChild<ElementRef<HTMLElement>>('cannotInstall');
+
+  protected readonly cannotInstallId = `wt-install-dialog-${String(nextId++)}-cannot-install`;
 
   /** Whether the dialog is open. */
   readonly open = model(false);
@@ -47,7 +51,7 @@ export class InstallDialog {
   readonly installed = output();
 
   protected async installNow(): Promise<void> {
-    const outcome = await this.install.prompt();
+    const outcome = await this.installStore.prompt();
     if (outcome === 'accepted') {
       this.toasts.show({
         variant: 'success',

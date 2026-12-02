@@ -20,8 +20,9 @@ test.beforeEach(async ({ page }) => {
 test.describe('on a wide screen', () => {
   test.use({ viewport: { width: 1280, height: 720 } });
 
+  // Hidden ones too, so a count of 0 means the entry is not rendered at all.
   const entry = (page: Page): Locator =>
-    page.getByRole('banner').getByRole('button', { name: 'Install' });
+    page.getByRole('banner').getByRole('button', { name: 'Install', includeHidden: true });
 
   /** Opens `path` and waits for its page, so the app is listening for the browser's prompt. */
   async function open(page: Page, path = '/settings'): Promise<void> {
@@ -108,7 +109,8 @@ test.describe('on a wide screen', () => {
     await open(page);
 
     await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Install' })).toHaveCount(0);
+    // Not rendered at all, not merely hidden by CSS.
+    await expect(page.getByRole('button', { name: 'Install', includeHidden: true })).toHaveCount(0);
   });
 });
 
@@ -141,6 +143,7 @@ test.describe('on a narrow screen', () => {
     await page.getByRole('button', { name: 'Menu' }).click();
 
     await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Install' })).toHaveCount(0);
+    // Not rendered at all, not merely hidden by CSS.
+    await expect(page.getByRole('button', { name: 'Install', includeHidden: true })).toHaveCount(0);
   });
 });

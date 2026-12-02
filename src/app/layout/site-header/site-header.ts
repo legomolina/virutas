@@ -20,6 +20,9 @@ import { InstallDialog } from '../install-dialog/install-dialog';
 
 const GITHUB_URL = 'https://github.com/legomolina/virutas';
 
+/** Which Install entry opened the Install dialog: the header's, or the Menu's. */
+type InstallEntry = 'header' | 'menu';
+
 /** Hides `popover` when it is open. */
 function hide(popover: HTMLElement): void {
   if (popover.matches(':popover-open')) {
@@ -61,7 +64,7 @@ function stillWithin(
 export class SiteHeader {
   protected readonly tools = inject(TOOL_REGISTRY);
 
-  protected readonly install = inject(InstallStore);
+  protected readonly installStore = inject(InstallStore);
 
   private readonly injector = inject(Injector);
 
@@ -94,7 +97,7 @@ export class SiteHeader {
   });
 
   /** Where the Install dialog was last opened from, to know where focus goes once installed. */
-  private installOpenedFrom: 'header' | 'menu' = 'header';
+  private installOpenedFrom: InstallEntry = 'header';
 
   constructor() {
     // A link in the Menu changes the page without reloading it: close the Menu as the
@@ -161,7 +164,7 @@ export class SiteHeader {
    * Opens the Install dialog. From the Menu, the Menu closes first and focus
    * goes to the Menu button, so the dialog gives focus back there.
    */
-  protected openInstall(from: 'header' | 'menu'): void {
+  protected openInstall(from: InstallEntry): void {
     this.installOpenedFrom = from;
     if (from === 'menu') {
       this.menuButton().nativeElement.focus();

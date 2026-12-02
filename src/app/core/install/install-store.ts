@@ -1,6 +1,6 @@
 import { computed, DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
 
-/** How the woodworker answered the browser's install prompt, or `unavailable` when there was none to show. */
+/** How the woodworker answered the browser's install prompt, or `unavailable` when none could be shown. */
 export type InstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
 
 /**
@@ -51,21 +51,21 @@ export class InstallStore {
       return;
     }
     this.installedState.set(runsInstalled(window));
-    const offered = (event: Event): void => {
+    const onPromptOffered = (event: Event): void => {
       if (isInstallPrompt(event)) {
         event.preventDefault();
         this.promptEvent.set(event);
       }
     };
-    const appInstalled = (): void => {
+    const onAppInstalled = (): void => {
       this.promptEvent.set(undefined);
       this.installedState.set(true);
     };
-    window.addEventListener('beforeinstallprompt', offered);
-    window.addEventListener('appinstalled', appInstalled);
+    window.addEventListener('beforeinstallprompt', onPromptOffered);
+    window.addEventListener('appinstalled', onAppInstalled);
     inject(DestroyRef).onDestroy(() => {
-      window.removeEventListener('beforeinstallprompt', offered);
-      window.removeEventListener('appinstalled', appInstalled);
+      window.removeEventListener('beforeinstallprompt', onPromptOffered);
+      window.removeEventListener('appinstalled', onAppInstalled);
     });
   }
 
@@ -79,7 +79,12 @@ export class InstallStore {
       return 'unavailable';
     }
     this.promptEvent.set(undefined);
-    await event.prompt();
+    try {
+      await event.prompt();
+    } catch {
+      // The browser would not show it (such as a prompt it had already shown).
+      return 'unavailable';
+    }
     const { outcome } = await event.userChoice;
     if (outcome === 'accepted') {
       this.installedState.set(true);

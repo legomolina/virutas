@@ -72,7 +72,7 @@
       {{ 'shell.settings' | transloco }}
     </a>
 
-    @if (!install.installed()) {
+    @if (!installStore.installed()) {
       <button wt-nav-link type="button" aria-haspopup="dialog" (click)="openInstall('header')">
         <wt-icon name="download" />
         {{ 'shell.install' | transloco }}
@@ -127,7 +127,7 @@
   <a wt-nav-link routerLink="/settings" routerLinkActive ariaCurrentWhenActive="page">
     {{ 'shell.settings' | transloco }}
   </a>
-  @if (!install.installed()) {
+  @if (!installStore.installed()) {
     <button wt-nav-link type="button" aria-haspopup="dialog" (click)="openInstall('menu')">
       {{ 'shell.install' | transloco }}
     </button>
