@@ -19,7 +19,8 @@ main:focus {
   outline: none;
 }
 
-@media (width >= 37.5rem) {
+/* From the site header's breakpoint up, the content lines up with the header's wider padding. */
+@media (width >= 44rem) {
   main {
     max-inline-size: calc(var(--content-max) + 2 * var(--space-8));
     padding-block: calc(2 * var(--space-8)) calc(2 * var(--space-8) + var(--space-4));

@@ -72,7 +72,15 @@
       {{ 'shell.settings' | transloco }}
     </a>
 
+    @if (!install.installed()) {
+      <button wt-nav-link type="button" aria-haspopup="dialog" (click)="openInstall('header')">
+        <wt-icon name="download" />
+        {{ 'shell.install' | transloco }}
+      </button>
+    }
+
     <a
+      #githubLink
       wt-nav-link
       [href]="githubUrl"
       target="_blank"
@@ -119,6 +127,11 @@
   <a wt-nav-link routerLink="/settings" routerLinkActive ariaCurrentWhenActive="page">
     {{ 'shell.settings' | transloco }}
   </a>
+  @if (!install.installed()) {
+    <button wt-nav-link type="button" aria-haspopup="dialog" (click)="openInstall('menu')">
+      {{ 'shell.install' | transloco }}
+    </button>
+  }
   <a
     wt-nav-link
     [href]="githubUrl"
@@ -129,3 +142,5 @@
     GitHub
   </a>
 </div>
+
+<wt-install-dialog [(open)]="installOpen" (installed)="onInstalled()" />

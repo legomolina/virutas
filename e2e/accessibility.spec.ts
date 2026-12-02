@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { WCAG_AA_TAGS } from '../src/testing/wcag-aa-tags';
 import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
+import { offerInstallPrompt, openInstallDialog } from './install-prompt';
 import { appRoutes } from './routes';
 
 /**
@@ -60,6 +61,33 @@ const PAGE_STATES: readonly {
     prepare: async (page) => {
       await page.getByRole('button', { name: 'Reset all settings' }).click();
       await expect(page.getByRole('alertdialog', { name: 'Reset all settings?' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the home page with the Install dialog open, offering the Install button',
+    path: '/',
+    heading: 'Virutas',
+    prepare: async (page) => {
+      await offerInstallPrompt(page, 'accepted');
+      await openInstallDialog(page);
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Install Virutas' })
+          .getByRole('button', { name: 'Install' }),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'the home page with the Install dialog open, saying this browser cannot install apps',
+    path: '/',
+    heading: 'Virutas',
+    prepare: async (page) => {
+      await offerInstallPrompt(page, 'dismissed');
+      await openInstallDialog(page);
+      const dialog = page.getByRole('dialog', { name: 'Install Virutas' });
+      // A dismissed prompt is used up: the dialog falls back to the cannot-install text.
+      await dialog.getByRole('button', { name: 'Install' }).click();
+      await expect(dialog.getByText('This browser cannot install apps.')).toBeVisible();
     },
   },
   {

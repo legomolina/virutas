@@ -294,7 +294,8 @@ describe('the settings page', () => {
     }
 
     function dialogButton(label: string): HTMLButtonElement {
-      const match = [...document.querySelectorAll('dialog button')].find(
+      // The confirmation's dialog: the shell also has the (closed) Install dialog.
+      const match = [...document.querySelectorAll('wt-confirm-dialog dialog button')].find(
         (candidate) => candidate.textContent.trim() === label,
       );
       if (!(match instanceof HTMLButtonElement)) {
@@ -331,11 +332,13 @@ describe('the settings page', () => {
 
       resetButton(page).click();
       await fixture.whenStable();
-      expect(document.querySelector('dialog h2')?.textContent.trim()).toBe('Reset all settings?');
+      expect(document.querySelector('wt-confirm-dialog dialog h2')?.textContent.trim()).toBe(
+        'Reset all settings?',
+      );
       dialogButton('Cancel').click();
       await fixture.whenStable();
 
-      expect(document.querySelector('dialog')).toBeNull();
+      expect(document.querySelector('wt-confirm-dialog dialog')).toBeNull();
       expect(store.unitSystem()).toBe('imperial');
       expect(store.imperialPrecision()).toBe(64);
       expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(5);
@@ -356,7 +359,7 @@ describe('the settings page', () => {
       expect(store.imperialPrecision()).toBe(16);
       expect(store.cutOptimizerSetByUser().kerf).toBe(false);
       expect(store.theme()).toBe('system');
-      expect(document.querySelector('dialog')).toBeNull();
+      expect(document.querySelector('wt-confirm-dialog dialog')).toBeNull();
       expect(store.language()).toBe('en');
       expect(page.querySelector('main h1')?.textContent.trim()).toBe('Settings');
     });
@@ -367,7 +370,7 @@ describe('the settings page', () => {
       resetButton(page).click();
       await fixture.whenStable();
 
-      expect(document.querySelector('dialog')).not.toBeNull();
+      expect(document.querySelector('wt-confirm-dialog dialog')).not.toBeNull();
       try {
         await expectNoAxeViolations(document.body);
       } finally {

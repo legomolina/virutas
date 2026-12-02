@@ -1,0 +1,21 @@
+<wt-dialog [heading]="'install.heading' | transloco" [(open)]="open">
+  <div>
+    <p>{{ 'install.benefit' | transloco }}</p>
+    @if (!install.promptAvailable()) {
+      <!-- Focused when it replaces a dismissed prompt's Install button, so it is read out. -->
+      <div #cannotInstall tabindex="-1">
+        <p>
+          <strong>{{ 'install.unsupported.title' | transloco }}</strong>
+          {{ 'install.unsupported.offline' | transloco }}
+        </p>
+        <p>{{ 'install.unsupported.otherBrowser' | transloco }}</p>
+      </div>
+    }
+  </div>
+  @if (install.promptAvailable()) {
+    <button wt-button variant="primary" dialog-action type="button" (click)="installNow()">
+      <wt-icon name="download" />
+      {{ 'install.button' | transloco }}
+    </button>
+  }
+</wt-dialog>

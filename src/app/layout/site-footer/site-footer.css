@@ -46,7 +46,8 @@ select {
   min-block-size: 44px;
 }
 
-@media (width < 37.5rem) {
+/* Below the site header's breakpoint, the same narrower padding as the header. */
+@media (width < 44rem) {
   footer {
     padding-inline: var(--space-4);
   }

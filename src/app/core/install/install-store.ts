@@ -1,0 +1,89 @@
+import { computed, DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
+
+/** How the woodworker answered the browser's install prompt, or `unavailable` when there was none to show. */
+export type InstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
+
+/**
+ * The browser's `beforeinstallprompt` event (Chromium only, so not in the DOM
+ * typings): it holds the install prompt until `prompt()` shows it, once.
+ */
+interface BeforeInstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  readonly userChoice: Promise<{ readonly outcome: 'accepted' | 'dismissed' }>;
+}
+
+function isInstallPrompt(event: Event): event is BeforeInstallPromptEvent {
+  return 'prompt' in event && typeof event.prompt === 'function' && 'userChoice' in event;
+}
+
+/** Whether the page runs as an installed app: its own window, or the iOS Home Screen. */
+function runsInstalled(window: Window): boolean {
+  // Some environments, such as jsdom, have no `matchMedia`.
+  const standalone =
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(display-mode: standalone)').matches;
+  const { navigator } = window;
+  return standalone || ('standalone' in navigator && navigator.standalone === true);
+}
+
+/**
+ * Whether Virutas is installed and whether the browser offers its install
+ * prompt (ADR 0009). The browser fires `beforeinstallprompt` once, early, so
+ * `provideInstall()` creates the store at start-up to catch it; the store
+ * keeps it from the browser's own install banner until `prompt()` shows it.
+ * A prompt is shown at most once: the browser may offer another later.
+ */
+@Service()
+export class InstallStore {
+  private readonly promptEvent = signal<BeforeInstallPromptEvent | undefined>(undefined);
+
+  private readonly installedState = signal(false);
+
+  /** Whether Virutas runs installed, or the browser has reported it installed. */
+  readonly installed = this.installedState.asReadonly();
+
+  /** Whether the browser's install prompt can be shown now. */
+  readonly promptAvailable = computed(() => this.promptEvent() !== undefined);
+
+  constructor() {
+    const window = inject(DOCUMENT).defaultView;
+    if (window === null) {
+      return;
+    }
+    this.installedState.set(runsInstalled(window));
+    const offered = (event: Event): void => {
+      if (isInstallPrompt(event)) {
+        event.preventDefault();
+        this.promptEvent.set(event);
+      }
+    };
+    const appInstalled = (): void => {
+      this.promptEvent.set(undefined);
+      this.installedState.set(true);
+    };
+    window.addEventListener('beforeinstallprompt', offered);
+    window.addEventListener('appinstalled', appInstalled);
+    inject(DestroyRef).onDestroy(() => {
+      window.removeEventListener('beforeinstallprompt', offered);
+      window.removeEventListener('appinstalled', appInstalled);
+    });
+  }
+
+  /**
+   * Shows the browser's install prompt and drops it, as it cannot be shown
+   * again. Accepted, Virutas counts as installed.
+   */
+  async prompt(): Promise<InstallOutcome> {
+    const event = this.promptEvent();
+    if (event === undefined) {
+      return 'unavailable';
+    }
+    this.promptEvent.set(undefined);
+    await event.prompt();
+    const { outcome } = await event.userChoice;
+    if (outcome === 'accepted') {
+      this.installedState.set(true);
+    }
+    return outcome;
+  }
+}

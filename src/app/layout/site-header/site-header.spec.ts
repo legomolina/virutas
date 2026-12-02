@@ -158,6 +158,102 @@ function fakePopover(element: HTMLElement): void {
   });
 }
 
+/** The Install entries in `container`: in the header, then in the Menu. */
+function installEntries(container: Element | null): HTMLButtonElement[] {
+  return [...(container?.querySelectorAll('button') ?? [])].filter(
+    (button) => button.getAttribute('aria-haspopup') === 'dialog',
+  );
+}
+
+function installEntry(container: Element | null): HTMLButtonElement {
+  const entries = installEntries(container);
+  const entry = entries.at(0);
+  if (!entry || entries.length > 1) {
+    throw new Error('Expected exactly one Install entry.');
+  }
+  return entry;
+}
+
+function installDialog(root: HTMLElement): HTMLDialogElement {
+  const dialog = root.querySelector('wt-install-dialog dialog');
+  if (!(dialog instanceof HTMLDialogElement)) {
+    throw new Error('No Install dialog rendered.');
+  }
+  return dialog;
+}
+
+/** The Install button inside the Install dialog. */
+function installButton(dialog: HTMLDialogElement): HTMLButtonElement {
+  const button = [...dialog.querySelectorAll('button')].find(
+    (candidate) => candidate.textContent.trim() === 'Install',
+  );
+  if (!button) {
+    throw new Error('No Install button in the Install dialog.');
+  }
+  return button;
+}
+
+/** Fires `beforeinstallprompt`, as a browser that can install Virutas does, answered with `outcome`. */
+function offerPrompt(outcome: 'accepted' | 'dismissed'): void {
+  window.dispatchEvent(
+    Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+      prompt: async (): Promise<void> => Promise.resolve(),
+      userChoice: Promise.resolve({ outcome, platform: 'web' }),
+    }),
+  );
+}
+
+/** Lets the prompt's answer come back, then updates the view. */
+async function answered(fixture: ComponentFixture<SiteHeader>): Promise<void> {
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve);
+  });
+  await fixture.whenStable();
+}
+
+/**
+ * Gives a `<dialog>` the part of the dialog API jsdom lacks: `showModal()` and
+ * `close()`, which set `open` and fire `close` like the browser does.
+ */
+function fakeDialog(element: HTMLDialogElement): void {
+  Object.assign(element, {
+    showModal: (): void => {
+      element.setAttribute('open', '');
+    },
+    close: (): void => {
+      if (element.hasAttribute('open')) {
+        element.removeAttribute('open');
+        element.dispatchEvent(new Event('close'));
+      }
+    },
+  });
+}
+
+/** Renders `url` in the document, so focus can move, with the dialog API jsdom lacks. */
+async function renderAttached(
+  url = '/',
+): Promise<{ fixture: ComponentFixture<SiteHeader>; root: HTMLElement }> {
+  const { fixture, root } = await render(url);
+  document.body.append(root);
+  fakeDialog(installDialog(root));
+  return { fixture, root };
+}
+
+/**
+ * Opens the Menu as on a narrow screen, the only place it is used. jsdom has no
+ * viewport width, so it would keep the Menu button hidden (and unable to take focus)
+ * as on a wide one: show it the way the narrow layout does.
+ */
+async function openMenuOnNarrowScreen(
+  fixture: ComponentFixture<SiteHeader>,
+  root: HTMLElement,
+): Promise<void> {
+  menuButton(root).style.display = 'inline-flex';
+  fakePopover(menu(root));
+  menu(root).showPopover();
+  await fixture.whenStable();
+}
+
 /** Renders `url` with the Tools dropdown open. */
 async function renderWithToolsOpen(
   url = '/',
@@ -214,7 +310,7 @@ describe('SiteHeader', () => {
     expect(settings).toEqual([['Settings', '/settings', 'page']]);
   });
 
-  it('links to the GitHub repository in a new tab, after the settings link, with the icon', async () => {
+  it('links to the GitHub repository in a new tab, last, with the icon', async () => {
     const { root } = await render('/');
 
     const link = [...root.querySelectorAll('header .end a')].at(-1);
@@ -224,7 +320,7 @@ describe('SiteHeader', () => {
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.getAttribute('aria-label')).toBe('GitHub (opens in a new tab)');
     expect(link?.querySelector('wt-icon svg')).not.toBeNull();
-    expect(link?.previousElementSibling?.getAttribute('href')).toBe('/settings');
+    expect(link?.nextElementSibling).toBeNull();
   });
 
   it('announces in Spanish that the GitHub link opens in a new tab', async () => {
@@ -236,7 +332,7 @@ describe('SiteHeader', () => {
     expect(link?.getAttribute('aria-label')).toBe('GitHub (se abre en una pestaña nueva)');
   });
 
-  it('has the GitHub link last in the Menu, after the settings and without an icon', async () => {
+  it('has the GitHub link last in the Menu, without an icon', async () => {
     const { root } = await render('/');
 
     const link = [...menu(root).querySelectorAll('a')].at(-1);
@@ -246,7 +342,140 @@ describe('SiteHeader', () => {
     expect(link?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(link?.getAttribute('aria-label')).toBe('GitHub (opens in a new tab)');
     expect(link?.querySelector('wt-icon')).toBeNull();
-    expect(link?.previousElementSibling?.getAttribute('href')).toBe('/settings');
+    expect(link?.nextElementSibling).toBeNull();
+  });
+
+  describe('the Install entry', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      document.body.replaceChildren();
+    });
+
+    it('sits between Settings and GitHub in the header, as a button with the download icon that opens a dialog', async () => {
+      const { root } = await render('/');
+
+      const end = [...(root.querySelector('header .end')?.children ?? [])];
+      expect(end.map((control) => control.textContent.trim())).toEqual([
+        'Settings',
+        'Install',
+        'GitHub',
+      ]);
+      const entry = installEntry(root.querySelector('header .end'));
+      expect(entry.getAttribute('type')).toBe('button');
+      expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(entry.hasAttribute('wt-nav-link')).toBe(true);
+      expect(entry.querySelector('wt-icon')?.getAttribute('name')).toBe('download');
+    });
+
+    it('sits between Settings and GitHub in the Menu, without an icon', async () => {
+      const { root } = await render('/');
+
+      expect(
+        [...menu(root).children].slice(-3).map((control) => control.textContent.trim()),
+      ).toEqual(['Settings', 'Install', 'GitHub']);
+      const entry = installEntry(menu(root));
+      expect(entry.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(entry.hasAttribute('wt-nav-link')).toBe(true);
+      expect(entry.querySelector('wt-icon')).toBeNull();
+    });
+
+    it('reads "Instalar" in Spanish', async () => {
+      const { fixture, root } = await render('/');
+      TestBed.inject(TranslocoService).setActiveLang('es');
+      await fixture.whenStable();
+
+      expect(installEntries(root).map((entry) => entry.textContent.trim())).toEqual([
+        'Instalar',
+        'Instalar',
+      ]);
+    });
+
+    it('is hidden while Virutas runs installed, in standalone display mode', async () => {
+      vi.stubGlobal(
+        'matchMedia',
+        vi.fn((query: string) => ({ matches: query === '(display-mode: standalone)' })),
+      );
+
+      const { root } = await render('/');
+
+      expect(installEntries(root)).toEqual([]);
+    });
+
+    it('is hidden once the browser reports Virutas installed', async () => {
+      const { fixture, root } = await render('/');
+      expect(installEntries(root)).toHaveLength(2);
+
+      window.dispatchEvent(new Event('appinstalled'));
+      await fixture.whenStable();
+
+      expect(installEntries(root)).toEqual([]);
+    });
+
+    it('opens the Install dialog from the header, and only then', async () => {
+      const { fixture, root } = await renderAttached();
+      expect(installDialog(root).open).toBe(false);
+
+      installEntry(root.querySelector('header .end')).click();
+      await fixture.whenStable();
+
+      expect(installDialog(root).open).toBe(true);
+      expect(installDialog(root).querySelector('h2')?.textContent.trim()).toBe('Install Virutas');
+    });
+
+    it('closes the Menu as it opens the Install dialog from it, and gives focus back to the Menu button on close', async () => {
+      const { fixture, root } = await renderAttached();
+      await openMenuOnNarrowScreen(fixture, root);
+      const entry = installEntry(menu(root));
+      entry.focus();
+
+      entry.click();
+      await fixture.whenStable();
+
+      expect(menuButton(root).getAttribute('aria-expanded')).toBe('false');
+      expect(installDialog(root).open).toBe(true);
+      installDialog(root).close();
+      await fixture.whenStable();
+
+      expect(document.activeElement).toBe(menuButton(root));
+    });
+
+    it('hides the entry and moves focus to the GitHub link next to it once Virutas is installed from the header', async () => {
+      const { fixture, root } = await renderAttached();
+      offerPrompt('accepted');
+      const entry = installEntry(root.querySelector('header .end'));
+      entry.focus();
+      entry.click();
+      await fixture.whenStable();
+
+      installButton(installDialog(root)).click();
+      await answered(fixture);
+
+      expect(installDialog(root).open).toBe(false);
+      expect(installEntries(root)).toEqual([]);
+      expect(document.activeElement).toBe(root.querySelector('header .end a[href^="https"]'));
+    });
+
+    it('moves focus to the Menu button once Virutas is installed from the Menu', async () => {
+      const { fixture, root } = await renderAttached();
+      offerPrompt('accepted');
+      await openMenuOnNarrowScreen(fixture, root);
+      installEntry(menu(root)).click();
+      await fixture.whenStable();
+
+      installButton(installDialog(root)).click();
+      await answered(fixture);
+
+      expect(installEntries(root)).toEqual([]);
+      expect(document.activeElement).toBe(menuButton(root));
+    });
+
+    it('has no axe violations with the Install dialog open', async () => {
+      const { fixture, root } = await renderAttached();
+      installEntry(root.querySelector('header .end')).click();
+      await fixture.whenStable();
+
+      await expectNoAxeViolations(root);
+    });
   });
 
   it('has a Menu button that controls a popover with the Tools and the settings', async () => {
@@ -336,8 +565,10 @@ describe('SiteHeader', () => {
   it('has no Tools dropdown while no Tool is registered', async () => {
     const { root } = await render('/', []);
 
-    const buttons = [...root.querySelectorAll('button')].map((button) => button.textContent.trim());
-    expect(buttons).toEqual(['Menu']);
+    const buttons = [
+      ...root.querySelectorAll(':scope > header button, :scope > #site-menu button'),
+    ].map((button) => button.textContent.trim());
+    expect(buttons).toEqual(['Install', 'Menu', 'Install']);
   });
 
   it("marks the Tools button active on a Tool's page, and only there", async () => {

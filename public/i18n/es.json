@@ -39,7 +39,22 @@
     "opensInNewTab": "{{ name }} (se abre en una pestaña nueva)",
     "privacy": "Funciona por completo en tu navegador. Nada de lo que escribes se envía a ningún sitio.",
     "language": "Idioma",
-    "theme": "Tema"
+    "theme": "Tema",
+    "install": "Instalar"
+  },
+  "install": {
+    "heading": "Instalar Virutas",
+    "benefit": "Virutas se abre en su propia ventana, como cualquier otra aplicación, y funciona sin conexión en el taller.",
+    "button": "Instalar",
+    "unsupported": {
+      "title": "Este navegador no puede instalar aplicaciones.",
+      "offline": "Virutas sigue funcionando sin conexión en él, en una pestaña normal.",
+      "otherBrowser": "Para instalar Virutas, ábrelo en Chrome o Edge."
+    },
+    "installed": {
+      "title": "Virutas está instalado",
+      "description": "Ábrelo desde tus aplicaciones, como cualquier otra."
+    }
   },
   "settings": {
     "title": "Ajustes",
