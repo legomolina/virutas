@@ -91,4 +91,68 @@ describe('NavLink', () => {
 
     await expectNoAxeViolations(root);
   });
+
+  describe('as a button', () => {
+    @Component({
+      selector: 'wt-button-host',
+      imports: [Icon, NavLink],
+      template: `
+        <nav aria-label="Site">
+          <button wt-nav-link type="button" aria-haspopup="dialog" (click)="opened = opened + 1">
+            <wt-icon name="menu" />
+            Install
+          </button>
+        </nav>
+      `,
+    })
+    class ButtonHost {
+      opened = 0;
+    }
+
+    function renderButton(): { fixture: ComponentFixture<ButtonHost>; button: HTMLButtonElement } {
+      const fixture = TestBed.createComponent(ButtonHost);
+      fixture.detectChanges();
+      const button = (fixture.nativeElement as HTMLElement).querySelector('button');
+      if (!button) throw new Error('no button rendered');
+      return { fixture, button };
+    }
+
+    it('shows the content it is given, icon included', () => {
+      const { button } = renderButton();
+
+      expect(button.textContent.trim()).toBe('Install');
+      expect(button.querySelectorAll('wt-icon svg')).toHaveLength(1);
+    });
+
+    it('is a named button that announces it opens a dialog', () => {
+      const { fixture } = renderButton();
+      const root = fixture.nativeElement as HTMLElement;
+
+      expect(root.querySelector('button[aria-haspopup="dialog"]')?.textContent.trim()).toBe(
+        'Install',
+      );
+    });
+
+    it('acts when clicked', () => {
+      const { fixture, button } = renderButton();
+
+      button.click();
+
+      expect(fixture.componentInstance.opened).toBe(1);
+    });
+
+    it('can be reached with the keyboard and keeps its focus', () => {
+      const { button } = renderButton();
+
+      button.focus();
+
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('has no axe violations', async () => {
+      const { fixture } = renderButton();
+
+      await expectNoAxeViolations(fixture.nativeElement as HTMLElement);
+    });
+  });
 });
