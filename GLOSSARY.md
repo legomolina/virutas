@@ -82,6 +82,21 @@ An optimization criterion the Cut Optimizer can use to build a Cutting Plan, suc
 _Avoid_: Optimizer, algorithm, mode
 _Spanish_: Estrategia
 
+**Fewest Stock**:
+The Strategy that uses as few Stock as possible, counting first the Stock to buy, then as little of their Length (or area, in a Sheet Job) as possible.
+_Avoid_: Least waste, least material, using "fewest Stock" for the plan's totals
+_Spanish_: Menos material
+
+**Largest Offcut**:
+The Strategy that, among the Cutting Plans with the fewest Stock (counted, not measured), keeps the single largest Offcut: the longest in a Linear Job, the largest in area in a Sheet Job.
+_Avoid_: Most offcut, most leftover, more remnant
+_Spanish_: Retal más grande
+
+**Simplest Cutting**:
+The Strategy for Sheet Jobs whose Cutting Plans are easiest to follow at the saw: each Stock is cut into Strips, each Strip is cut across into pieces, and each piece takes at most one more Cut to free its Part. It may use more Stock than Fewest Stock to stay that simple.
+_Avoid_: Fewest cuts, straight cuts, staged cutting
+_Spanish_: Corte más sencillo
+
 **Follows Grain**:
 Said of a Part in a Sheet Job that must keep its Length along the Length of the Stock. A Part that does not follow grain may be turned a quarter turn to fit better.
 _Avoid_: Locked, fixed orientation, no rotation
@@ -121,6 +136,11 @@ _Spanish_: Corte
 The order in which the Cuts of one Stock are made in a Cutting Plan, each Cut running from edge to edge of the piece it divides.
 _Avoid_: Cut order, steps, cutting instructions
 _Spanish_: Secuencia de corte
+
+**Strip**:
+A long piece cut from edge to edge of a Stock, after Trim, in a Sheet Job, either along its Length or across it, to be cut further into Parts.
+_Avoid_: Rip, band, row, column
+_Spanish_: Tira
 
 **Kerf**:
 The width of material removed and lost in every Cut.
