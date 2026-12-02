@@ -871,6 +871,42 @@ describe('planCuts', () => {
       expect(result.totals.offcutLengthsMillimetres).toEqual([]);
     });
 
+    it('uses two Stock on hand rather than buy one that keeps a longer Offcut', () => {
+      // The two 1000s on hand leave 100 mm each; one bought 2400 would hold both and keep 600 mm.
+      const result = planCuts({
+        settings: { ...largestOffcut, minimumOffcutLengthMillimetres: 100 },
+        stock: [{ lengthMillimetres: 2400 }, { lengthMillimetres: 1000, quantity: 2 }],
+        cutList: [{ lengthMillimetres: 900, quantity: 2 }],
+      });
+
+      expect(describeLayouts(result)).toEqual(['1000: 900', '1000: 900']);
+    });
+
+    it('compares the next-longest Offcuts when the longest are equal', () => {
+      // Five 1500 mm Stock at least. The 500 alone keeps the longest Offcut, 1000 mm; then the 100
+      // joins the two 700s (leaving 400 and 400 after the 1100s) rather than an 1100 (300 and 100).
+      const result = planCuts({
+        settings: { ...largestOffcut, minimumOffcutLengthMillimetres: 100 },
+        stock: [{ lengthMillimetres: 1500 }],
+        cutList: [
+          { lengthMillimetres: 700, quantity: 2 },
+          { lengthMillimetres: 1100, quantity: 2 },
+          { lengthMillimetres: 600, quantity: 1 },
+          { lengthMillimetres: 100, quantity: 1 },
+          { lengthMillimetres: 900, quantity: 1 },
+          { lengthMillimetres: 500, quantity: 1 },
+        ],
+      });
+
+      expect(describeLayouts(result)).toEqual([
+        '1500: 1100',
+        '1500: 1100',
+        '1500: 900 + 600',
+        '1500: 700 + 700 + 100',
+        '1500: 500',
+      ]);
+    });
+
     it('never buys a Stock to keep a longer Offcut than the Stock on hand leaves', () => {
       // The 2400 on hand leaves 400 mm; a bought 3000 would leave 1000 mm.
       const result = planCuts({

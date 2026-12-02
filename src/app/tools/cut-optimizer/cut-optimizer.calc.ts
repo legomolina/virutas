@@ -384,49 +384,47 @@ function improve(start: Candidate, { entries, settings, cost }: Search): Candida
  * The same Bins on other Stock: each Bin moved onto a Stock of another entry that has some left,
  * and each two Bins swapping their Stock, wherever the Stock holds its new Bin.
  */
-function restockings(
-  candidate: Candidate,
-  entries: readonly Entry[],
-  kerfMillimetres: number,
-): Candidate[] {
-  const { bins, stock } = candidate;
+function restockings({ bins, stock }: Candidate, { entries, settings }: Search): Candidate[] {
   const fits = (entry: Entry, position: number): boolean =>
-    holds(entry.usableMillimetres, needed(bins[position], kerfMillimetres));
+    holds(entry.usableMillimetres, needed(bins[position], settings.kerfMillimetres));
+  const left = entries.map(
+    (entry) => entry.quantity - stock.filter((other) => other === entry).length,
+  );
+  /** The Stock with the one at each position of `changes` replaced. */
+  const restocked = (changes: readonly (readonly [number, Entry])[]): Candidate => {
+    const replacements = new Map(changes);
+    return { bins, stock: stock.map((entry, index) => replacements.get(index) ?? entry) };
+  };
   const moved = bins.flatMap((_, position) =>
     entries
-      .filter(
-        (entry) =>
-          stock.filter((other) => other === entry).length < entry.quantity && fits(entry, position),
-      )
-      .map((entry) => stock.map((other, index) => (index === position ? entry : other))),
+      .filter((entry, index) => left[index] > 0 && fits(entry, position))
+      .map((entry) => restocked([[position, entry]])),
   );
+  // Each pair once: swapping the second with the first gives the same plan.
   const swapped = bins.flatMap((_, first) =>
     bins
-      .map((__, second) => second)
-      .filter(
-        (second) => second > first && fits(stock[second], first) && fits(stock[first], second),
-      )
+      .flatMap((__, second) => (second > first ? [second] : []))
+      .filter((second) => fits(stock[second], first) && fits(stock[first], second))
       .map((second) =>
-        stock.map((other, index) => {
-          if (index === first) {
-            return stock[second];
-          }
-          return index === second ? stock[first] : other;
-        }),
+        restocked([
+          [first, stock[second]],
+          [second, stock[first]],
+        ]),
       ),
   );
-  return [...moved, ...swapped].map((restocked) => ({ bins, stock: restocked }));
+  return [...moved, ...swapped];
 }
 
 /**
  * Repeatedly puts the Parts of one Stock on a Stock of another entry, or swaps the Stock of two
  * layouts, while that lowers the `cost` of the Cutting Plan, until nothing does.
  */
-function restock(start: Candidate, { entries, settings, cost }: Search): Candidate {
+function restock(start: Candidate, search: Search): Candidate {
+  const { settings, cost } = search;
   let best = start;
   let bestCost = cost(best, settings);
   for (;;) {
-    const better = restockings(best, entries, settings.kerfMillimetres)
+    const better = restockings(best, search)
       .map((candidate) => ({ candidate, cost: cost(candidate, settings) }))
       .find((option) => compare(option.cost, bestCost) < 0);
     if (better === undefined) {
