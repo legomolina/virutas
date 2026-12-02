@@ -226,6 +226,36 @@ describe('InstallDialog', () => {
     expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
   });
 
+  it('keeps the Install button, and focus on it, while the browser shows its prompt', async () => {
+    TestBed.configureTestingModule({
+      imports: [translocoTesting()],
+      providers: [provideInstall()],
+    });
+    const fixture = TestBed.createComponent(Host);
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.append(root);
+    await fixture.whenStable();
+    fakeDialog(dialog(root));
+    window.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: async (): Promise<void> => Promise.resolve(),
+        // The woodworker has not answered yet.
+        userChoice: new Promise(() => undefined),
+      }),
+    );
+    fixture.componentInstance.open.set(true);
+    await fixture.whenStable();
+    const button = installButton(root);
+    button.focus();
+
+    button.click();
+    await answered(fixture);
+
+    expect(installButton(root)).toBe(button);
+    expect(document.activeElement).toBe(button);
+    expect(paragraphs(root)).toHaveLength(1);
+  });
+
   it('moves focus from the Install button that went away to the text that replaced it', async () => {
     const { fixture, root } = await renderOpen('dismissed');
     installButton(root).focus();

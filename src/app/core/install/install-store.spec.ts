@@ -117,7 +117,29 @@ describe('InstallStore', () => {
     expect(store.promptAvailable()).toBe(false);
   });
 
-  it('drops the prompt as soon as it is shown, so it is never shown twice', async () => {
+  it('keeps the prompt available while the browser shows it, until the woodworker answers', async () => {
+    const store = setUp();
+    let answer: (choice: { outcome: 'accepted' | 'dismissed'; platform: string }) => void = () =>
+      undefined;
+    window.dispatchEvent(
+      Object.assign(new Event('beforeinstallprompt', { cancelable: true }), {
+        prompt: async (): Promise<void> => Promise.resolve(),
+        userChoice: new Promise((resolve) => {
+          answer = resolve;
+        }),
+      }),
+    );
+
+    const outcome = store.prompt();
+    await Promise.resolve();
+    expect(store.promptAvailable()).toBe(true);
+
+    answer({ outcome: 'dismissed', platform: 'web' });
+    expect(await outcome).toBe('dismissed');
+    expect(store.promptAvailable()).toBe(false);
+  });
+
+  it('shows the prompt only once, even when asked again while it is showing', async () => {
     const store = setUp();
     const event = offerPrompt('dismissed');
 

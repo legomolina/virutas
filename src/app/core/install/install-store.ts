@@ -39,6 +39,9 @@ export class InstallStore {
 
   private readonly installedState = signal(false);
 
+  /** True while the browser shows the prompt, so it is never shown twice. */
+  private showing = false;
+
   /** Whether Virutas runs installed, or the browser has reported it installed. */
   readonly installed = this.installedState.asReadonly();
 
@@ -70,25 +73,33 @@ export class InstallStore {
   }
 
   /**
-   * Shows the browser's install prompt and drops it, as it cannot be shown
-   * again. Accepted, Virutas counts as installed.
+   * Shows the browser's install prompt. It stays available while the browser
+   * shows it, and is dropped once the woodworker answers, as it cannot be shown
+   * again. Accepted, Virutas counts as installed. Asked again while it shows,
+   * nothing more is shown.
    */
   async prompt(): Promise<InstallOutcome> {
     const event = this.promptEvent();
-    if (event === undefined) {
+    if (event === undefined || this.showing) {
       return 'unavailable';
     }
-    this.promptEvent.set(undefined);
+    this.showing = true;
     try {
       await event.prompt();
+      const { outcome } = await event.userChoice;
+      if (outcome === 'accepted') {
+        this.installedState.set(true);
+      }
+      return outcome;
     } catch {
       // The browser would not show it (such as a prompt it had already shown).
       return 'unavailable';
+    } finally {
+      this.showing = false;
+      // Unless the browser has offered a new prompt meanwhile.
+      if (this.promptEvent() === event) {
+        this.promptEvent.set(undefined);
+      }
     }
-    const { outcome } = await event.userChoice;
-    if (outcome === 'accepted') {
-      this.installedState.set(true);
-    }
-    return outcome;
   }
 }
