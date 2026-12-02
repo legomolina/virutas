@@ -14,6 +14,7 @@ Use `pnpm`, never `npm` or `yarn`.
 - `pnpm i18n:check`: fails when a translation key used in `src/app` is missing from any language file (Transloco keys manager), or a language file is missing. Part of `pnpm lint`; run it on its own while adding user-facing text.
 - `pnpm typecheck`: type-check app and spec sources
 - `pnpm specs:check`: fails when a component, directive or pipe in `src/app/shared/ui/` or `src/app/layout/` has no co-located `*.spec.ts` that imports it and has a `describe(` block. Part of `pnpm lint`.
+- `pnpm pr:review-comments <n>`: prints the inline review comments of PR `<n>` (the automatic review posts its findings there; `gh pr view --comments` does not show them).
 - `pnpm test:ci`: unit tests (Vitest), single run, then the tooling tests (`pnpm test:tooling`: token generator, translation check, component-spec check and lint rules, `node --test`). Prefer running a single spec file while iterating.
 - `pnpm build`: production build
 - `pnpm e2e`: end-to-end tests (Playwright, desktop + mobile), including the accessibility audit, plus the offline test. Starts the dev server itself on `E2E_PORT` (default 4200), and builds the app and serves it on `E2E_OFFLINE_PORT` (default `E2E_PORT` + 1000) for the offline test; set `E2E_BASE_URL` to test a deployed URL instead.

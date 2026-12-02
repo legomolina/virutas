@@ -22,11 +22,13 @@ Where the two differ, the step says so. Anything the request adds or changes win
    - The PR conflicts with `main` or is behind it: follow `/update-branch`.
    - A green e2e job can still hide retried failures. Search its log for `flaky`, and treat each one as a failure to fix. When it predates this branch, report it instead.
    - A red **Guardrail paths** check is not yours to fix: the PR changes a guardrail and waits for the owner's approval. Say so in the summary.
+   - The automatic review (`claude-code-review.yml`, the `claude-review` check, which the watch waits for) posts its findings as inline comments, which `gh pr view --comments` does not show. Once it has finished, read them with `pnpm pr:review-comments <pr>`, and any review summary with `gh pr view <pr> --comments`. Address every finding: fix it (test first, like any other change), or, when it is wrong or out of scope, say why in a PR comment (`gh pr comment`) that quotes it. Push the fixes and watch CI again. The review runs once per PR, so it does not review your fixes; the owner does.
 7. Finish with a summary:
    - what changed;
    - every acceptance criterion, ticked or explained;
    - the checks you ran and their results;
+   - each review finding, and whether you fixed it or answered it;
    - the PR link;
    - anything you decided that the issue left open.
 
-Done when the work is pushed, the PR is open with every check green (apart from a Guardrail paths check waiting for the owner) and no flaky test introduced by this branch, and every criterion and check is accounted for.
+Done when the work is pushed, the PR is open with every check green (apart from a Guardrail paths check waiting for the owner) and no flaky test introduced by this branch, every finding of the automatic review fixed or answered, and every criterion and check is accounted for.
