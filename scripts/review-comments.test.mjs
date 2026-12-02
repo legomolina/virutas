@@ -81,16 +81,16 @@ describe('review-comments', () => {
       ['227'],
       fakeGh({
         output: lines(
-          comment({ id: 1, body: 'First.' }),
-          comment({ id: 2, path: 'a.css', line: 3, body: 'Second.' }),
+          comment({ id: 2, body: 'First.' }),
+          comment({ id: 1, path: 'a.css', line: 3, body: 'Second.' }),
         ),
       }),
     );
 
     assert.equal(
       result.stdout,
-      '#1 src/app/shared/ui/nav-link/nav-link.spec.ts:147 (claude[bot], 2026-12-02T19:30:42Z)\nFirst.\n\n' +
-        '#2 a.css:3 (claude[bot], 2026-12-02T19:30:42Z)\nSecond.\n',
+      '#2 src/app/shared/ui/nav-link/nav-link.spec.ts:147 (claude[bot], 2026-12-02T19:30:42Z)\nFirst.\n\n' +
+        '#1 a.css:3 (claude[bot], 2026-12-02T19:30:42Z)\nSecond.\n',
     );
   });
 
@@ -115,6 +115,40 @@ describe('review-comments', () => {
     );
   });
 
+  it('prints a body over several lines, blank lines included, as it is', () => {
+    const result = run(
+      ['227'],
+      fakeGh({ output: lines(comment({ body: 'Gaps:\n\n- keyboard\n- ARIA' })) }),
+    );
+
+    assert.match(result.stdout, /\)\nGaps:\n\n- keyboard\n- ARIA\n$/);
+  });
+
+  it('notes both when a reply is also outdated, reply first', () => {
+    const result = run(
+      ['227'],
+      fakeGh({ output: lines(comment({ id: 2, in_reply_to_id: 1, line: null })) }),
+    );
+
+    assert.match(result.stdout, /^#2 \S+:147 \(claude\[bot\], \S+\), reply to #1, outdated\n/);
+  });
+
+  it('prints only the path of a comment on a whole file', () => {
+    const result = run(
+      ['227'],
+      fakeGh({ output: lines(comment({ line: null, original_line: null })) }),
+    );
+
+    assert.match(result.stdout, /^#2600001 src\/app\/shared\/ui\/nav-link\/nav-link\.spec\.ts \(/);
+  });
+
+  it('names the author of a deleted account as a ghost, as GitHub does', () => {
+    const result = run(['227'], fakeGh({ output: lines(comment({ user: null })) }));
+
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /^#2600001 \S+:147 \(ghost, /);
+  });
+
   it('says so when the PR has no inline review comments', () => {
     const result = run(['227'], fakeGh());
 
@@ -133,10 +167,30 @@ describe('review-comments', () => {
     }
   });
 
-  it('fails when gh fails', () => {
-    const result = run(['227'], fakeGh({ status: 1 }));
+  it("fails when gh fails, passing on gh's error", () => {
+    const gh = fakeGh({ status: 1 });
+    writeFileSync(join(gh.dir, 'gh'), '#!/bin/sh\necho "HTTP 404: Not Found" >&2\nexit 1\n');
+
+    const result = run(['227'], gh);
 
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /review-comments: gh/);
+    assert.match(result.stderr, /review-comments: gh .*\n.*HTTP 404: Not Found/);
+  });
+
+  it('fails with a message when gh is not installed', () => {
+    const result = spawnSync(process.execPath, [SCRIPT, '227'], {
+      encoding: 'utf8',
+      env: { PATH: '/nonexistent' },
+    });
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /review-comments: gh .*\n.*ENOENT/);
+  });
+
+  it('fails with a message when gh prints something that is not a comment', () => {
+    const result = run(['227'], fakeGh({ output: 'not json\n' }));
+
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /review-comments: gh printed something that is not JSON/);
   });
 });

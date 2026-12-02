@@ -27,7 +27,7 @@ Where the two differ, the step says so. Anything the request adds or changes win
    - what changed;
    - every acceptance criterion, ticked or explained;
    - the checks you ran and their results;
-   - each review finding, and whether you fixed it or answered it;
+   - each finding of the automatic review, one line each: fixed, or answered and why;
    - the PR link;
    - anything you decided that the issue left open.
 

@@ -182,11 +182,11 @@ jobs:
           # the action, a dispatched one only from this list, so without it a
           # dispatched run could not write a file), the Playwright browser
           # tools and the Angular dev server for the a11y-auditor, the
-          # package.json scripts (pr:review-comments reads the automatic
-          # review's inline comments, which gh pr view does not show, without
-          # allowing gh api, which can also write; never pnpm exec: a single
-          # spec runs with pnpm test --watch=false --include <file>), and git
-          # and gh to branch, commit and push. gh pr is limited to the
+          # package.json scripts (never pnpm exec: a single spec runs with
+          # pnpm test --watch=false --include <file>), and git and gh to
+          # branch, commit and push. pr:review-comments reads the automatic
+          # review's inline comments, which gh pr view does not show, so gh
+          # api, which can also write, stays denied. gh pr is limited to the
           # subcommands the agent needs and merging is denied: only the owner
           # merges. The Guardrails check (guardrails.yml) fails any change of
           # the agent's to a guardrail path until the owner approves it, and

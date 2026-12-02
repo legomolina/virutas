@@ -8,8 +8,8 @@
 // Usage: pnpm pr:review-comments <pr number>
 // Runs `gh api` against the repository of the current checkout and prints
 // each comment as a header line (`#<id> <path>:<line> (<author>, <date>)`,
-// plus `reply to #<id>` or `outdated` when they apply) followed by its body,
-// with a blank line between comments.
+// plus `reply to #<id>` or `outdated` when they apply; no line for a comment
+// on a whole file) followed by its body, with a blank line between comments.
 
 import { spawnSync } from 'node:child_process';
 
@@ -33,27 +33,36 @@ if (gh.error || gh.status !== 0) {
   fail(`gh could not read the review comments of PR #${pr}.\n${gh.stderr ?? gh.error.message}`);
 }
 
-const comments = gh.stdout
-  .split('\n')
-  .filter(Boolean)
-  .map((line) => JSON.parse(line));
+let comments;
+try {
+  comments = gh.stdout
+    .split('\n')
+    .filter(Boolean)
+    .map((line) => JSON.parse(line));
+} catch {
+  fail(`gh printed something that is not JSON:\n${gh.stdout}`);
+}
 
 if (comments.length === 0) {
   console.log(`PR #${pr} has no inline review comments.`);
   process.exit(0);
 }
 
+// A comment on a whole file has no line; one whose line the branch has since
+// changed keeps only its original line. GitHub shows a deleted account as
+// "ghost".
 const header = (comment) => {
-  const outdated = comment.line == null;
-  const notes = [
-    comment.in_reply_to_id ? `reply to #${comment.in_reply_to_id}` : '',
-    outdated ? 'outdated' : '',
-  ].filter(Boolean);
-  const line = outdated ? comment.original_line : comment.line;
-  return (
-    `#${comment.id} ${comment.path}:${line} (${comment.user.login}, ${comment.created_at})` +
-    notes.map((note) => `, ${note}`).join('')
-  );
+  const lineNumber = comment.line ?? comment.original_line;
+  const location = lineNumber == null ? comment.path : `${comment.path}:${lineNumber}`;
+  const author = comment.user?.login ?? 'ghost';
+  let text = `#${comment.id} ${location} (${author}, ${comment.created_at})`;
+  if (comment.in_reply_to_id) {
+    text += `, reply to #${comment.in_reply_to_id}`;
+  }
+  if (comment.line == null && comment.original_line != null) {
+    text += ', outdated';
+  }
+  return text;
 };
 
 console.log(comments.map((comment) => `${header(comment)}\n${comment.body}`).join('\n\n'));
