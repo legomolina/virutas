@@ -60,6 +60,13 @@ The colour scheme the site is shown in: System (follows the device's light or da
 _Avoid_: Mode, appearance, colour scheme, skin
 _Spanish_: Tema (System: Sistema, Light: Claro, Dark: Oscuro)
 
+### The site
+
+**Install**:
+To add Virutas to the woodworker's device so it opens in its own window, like any other app, and works without a connection.
+_Avoid_: PWA, download, add to home screen (except when quoting the browser's own wording)
+_Spanish_: Instalar
+
 ### Cut Optimizer
 
 **Cutting Type**:
