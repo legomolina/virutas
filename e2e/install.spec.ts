@@ -60,9 +60,12 @@ test.describe('on a wide screen', () => {
 
     await expect(installDialog(page)).toBeHidden();
     await expect(entry(page)).toHaveCount(0);
-    const notifications = page.getByRole('region', { name: 'Notifications' });
-    await expect(notifications.getByText('Virutas is installed')).toBeVisible();
-    await expect(notifications.getByText('Open it from your apps, like any other.')).toBeVisible();
+    // The toast on screen: the region also repeats its text for screen readers.
+    const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem');
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toBeVisible();
+    await expect(toast).toContainText('Virutas is installed');
+    await expect(toast).toContainText('Open it from your apps, like any other.');
     // The entry that had focus is gone: focus moves on to the GitHub link after it.
     await expect(page.getByRole('banner').getByRole('link', { name: /GitHub/ })).toBeFocused();
   });
