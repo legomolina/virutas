@@ -109,9 +109,15 @@
     },
     "strategy": {
       "label": "Strategy",
-      "hint": "Uses as few Stock as possible, then the least total Stock length, then keeps the longest Offcuts.",
-      "sheetHint": "Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts.",
-      "fewestStock": "Fewest Stock"
+      "fewestStock": {
+        "name": "Fewest Stock",
+        "hint": "Uses as few Stock as possible, then the least total Stock length, then keeps the longest Offcuts.",
+        "sheetHint": "Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts."
+      },
+      "largestOffcut": {
+        "name": "Largest Offcut",
+        "hint": "Uses as few Stock as possible, then keeps the single longest Offcut, even if that takes longer Stock."
+      }
     }
   },
   "generate": {

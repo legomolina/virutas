@@ -61,6 +61,8 @@
   (editsChange)="job.setJobSettingsEdits($event)"
   [strategy]="job.strategy()"
   (strategyChange)="job.setStrategy($event)"
+  [sheetStrategy]="job.sheetStrategy()"
+  (sheetStrategyChange)="job.setSheetStrategy($event)"
   [unitSystem]="settings.unitSystem()"
 />
 

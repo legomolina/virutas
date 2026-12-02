@@ -92,8 +92,8 @@ export interface CuttingPlan {
   readonly unplacedParts: readonly UnplacedPart[];
 }
 
-/** The Strategies a Cutting Plan can be built with. */
-export type StrategyId = 'fewest-stock';
+/** The Strategies a Linear Cutting Plan can be built with. */
+export type StrategyId = 'fewest-stock' | 'largest-offcut';
 
 /** Turns the input into a Cutting Plan following one optimization criterion. */
 export type Strategy = (input: CutOptimizerInput) => CuttingPlan;
@@ -273,26 +273,48 @@ function totalLength(stock: readonly Entry[]): number {
   return stock.reduce((total, entry) => total + entry.lengthMillimetres, 0);
 }
 
+/** What a Strategy minimizes, most important first; compared with `compare`. */
+type Cost = (candidate: Candidate, settings: JobSettings) => number[];
+
+/** The length of every Offcut of the candidate, longest first. */
+function offcutLengths(candidate: Candidate, settings: JobSettings): number[] {
+  return candidate.bins
+    .map((bin, position) => leftoverOf(bin, candidate.stock[position], settings))
+    .filter((end) => end.kind === 'offcut')
+    .map((end) => end.lengthMillimetres)
+    .sort((x, y) => y - x);
+}
+
 /**
  * What the fewest Stock Strategy minimizes, most important first: Stock to buy, length to buy,
  * Stock used, length used, then the Offcuts from longest to shortest, negated so that longer is
  * smaller.
  */
-function cost(candidate: Candidate, settings: JobSettings): number[] {
+const fewestStockCost: Cost = (candidate, settings) => {
   const bought = candidate.stock.filter(isUnlimited);
-  const offcuts = candidate.bins
-    .map((bin, position) => leftoverOf(bin, candidate.stock[position], settings))
-    .filter((end) => end.kind === 'offcut')
-    .map((end) => end.lengthMillimetres)
-    .sort((x, y) => y - x);
   return [
     bought.length,
     totalLength(bought),
     candidate.stock.length,
     totalLength(candidate.stock),
-    ...offcuts.map((length) => -length),
+    ...offcutLengths(candidate, settings).map((length) => -length),
   ];
-}
+};
+
+/**
+ * What the Largest Offcut Strategy minimizes, most important first: Stock to buy, Stock used, the
+ * Offcuts from longest to shortest (negated so that longer is smaller, one place per Stock so the
+ * length used always comes after them), then length used.
+ */
+const largestOffcutCost: Cost = (candidate, settings) => {
+  const offcuts = offcutLengths(candidate, settings);
+  return [
+    candidate.stock.filter(isUnlimited).length,
+    candidate.stock.length,
+    ...candidate.stock.map((_, position) => -(offcuts[position] ?? 0)),
+    totalLength(candidate.stock),
+  ];
+};
 
 /** Compares costs position by position, a missing Offcut counting as 0. Negative when `a` is better. */
 function compare(costA: readonly number[], costB: readonly number[]): number {
@@ -317,11 +339,18 @@ function move(bins: readonly Bin[], part: Part, to: number): Bin[] {
   });
 }
 
+/** What a search for a better Cutting Plan works with. */
+interface Search {
+  readonly entries: readonly Entry[];
+  readonly settings: JobSettings;
+  readonly cost: Cost;
+}
+
 /**
  * Repeatedly moves single Parts to another Stock while that lowers the `cost` of the Cutting Plan,
  * until no move does.
  */
-function improve(start: Candidate, entries: readonly Entry[], settings: JobSettings): Candidate {
+function improve(start: Candidate, { entries, settings, cost }: Search): Candidate {
   let best = start;
   let bestCost = cost(best, settings);
   const longestUsable = Math.max(...entries.map((entry) => entry.usableMillimetres));
@@ -349,6 +378,63 @@ function improve(start: Candidate, entries: readonly Entry[], settings: JobSetti
     }
   }
   return best;
+}
+
+/**
+ * The same Bins on other Stock: each Bin moved onto a Stock of another entry that has some left,
+ * and each two Bins swapping their Stock, wherever the Stock holds its new Bin.
+ */
+function restockings(
+  candidate: Candidate,
+  entries: readonly Entry[],
+  kerfMillimetres: number,
+): Candidate[] {
+  const { bins, stock } = candidate;
+  const fits = (entry: Entry, position: number): boolean =>
+    holds(entry.usableMillimetres, needed(bins[position], kerfMillimetres));
+  const moved = bins.flatMap((_, position) =>
+    entries
+      .filter(
+        (entry) =>
+          stock.filter((other) => other === entry).length < entry.quantity && fits(entry, position),
+      )
+      .map((entry) => stock.map((other, index) => (index === position ? entry : other))),
+  );
+  const swapped = bins.flatMap((_, first) =>
+    bins
+      .map((__, second) => second)
+      .filter(
+        (second) => second > first && fits(stock[second], first) && fits(stock[first], second),
+      )
+      .map((second) =>
+        stock.map((other, index) => {
+          if (index === first) {
+            return stock[second];
+          }
+          return index === second ? stock[first] : other;
+        }),
+      ),
+  );
+  return [...moved, ...swapped].map((restocked) => ({ bins, stock: restocked }));
+}
+
+/**
+ * Repeatedly puts the Parts of one Stock on a Stock of another entry, or swaps the Stock of two
+ * layouts, while that lowers the `cost` of the Cutting Plan, until nothing does.
+ */
+function restock(start: Candidate, { entries, settings, cost }: Search): Candidate {
+  let best = start;
+  let bestCost = cost(best, settings);
+  for (;;) {
+    const better = restockings(best, entries, settings.kerfMillimetres)
+      .map((candidate) => ({ candidate, cost: cost(candidate, settings) }))
+      .find((option) => compare(option.cost, bestCost) < 0);
+    if (better === undefined) {
+      return best;
+    }
+    best = better.candidate;
+    bestCost = better.cost;
+  }
 }
 
 /** The Stock entries: on hand (limited) before to buy (unlimited), each shortest usable length first. */
@@ -427,36 +513,50 @@ function firstFitDecreasing(
 }
 
 /**
- * The fewest Stock Strategy: Stock on hand before Stock to buy, then as few Stock and as little
- * length as possible, then the longest Offcuts (see `cost`). First-fit decreasing into the longest
- * Stock available, then the shortest Stock that holds each layout, then single-Part moves that
- * lower the cost. Deterministic; not guaranteed optimal.
+ * Builds a Strategy from what it minimizes. First-fit decreasing into the longest Stock available,
+ * then the shortest Stock that holds each layout, then single-Part moves that lower the `cost`, then
+ * moves of whole layouts onto other Stock that lower it. Every Part that fits a Stock is placed,
+ * whatever the `cost`. Deterministic; not guaranteed optimal.
  */
-const fewestStock: Strategy = (input) => {
-  const { settings } = input;
-  const entries = toEntries(input.stock, settings);
-  const parts = toParts(input.cutList);
-  const { bins, unplaced } = firstFitDecreasing(parts, entries, settings.kerfMillimetres);
-  // First-fit reserved a Stock that holds every Bin, so a shortest-first assignment exists.
-  const best = improve(assignStock(bins, entries, settings.kerfMillimetres)!, entries, settings);
-  const layouts = best.bins.map((bin, position) => toLayout(bin, best.stock[position], settings));
-  return {
-    layouts,
-    groups: groupLayouts(layouts),
-    totals: totalLayouts(layouts),
-    unplacedParts: parts
-      .filter((part) => unplaced.has(part.order))
-      .sort((a, b) => a.order - b.order)
-      .map((part) =>
-        withName(
-          { lengthMillimetres: part.lengthMillimetres, reason: unplaced.get(part.order)! },
-          part.name,
+function strategy(cost: Cost): Strategy {
+  return (input) => {
+    const { settings } = input;
+    const search = { entries: toEntries(input.stock, settings), settings, cost };
+    const parts = toParts(input.cutList);
+    const { bins, unplaced } = firstFitDecreasing(parts, search.entries, settings.kerfMillimetres);
+    // First-fit reserved a Stock that holds every Bin, so a shortest-first assignment exists.
+    const best = restock(
+      improve(assignStock(bins, search.entries, settings.kerfMillimetres)!, search),
+      search,
+    );
+    const layouts = best.bins.map((bin, position) => toLayout(bin, best.stock[position], settings));
+    return {
+      layouts,
+      groups: groupLayouts(layouts),
+      totals: totalLayouts(layouts),
+      unplacedParts: parts
+        .filter((part) => unplaced.has(part.order))
+        .sort((a, b) => a.order - b.order)
+        .map((part) =>
+          withName(
+            { lengthMillimetres: part.lengthMillimetres, reason: unplaced.get(part.order)! },
+            part.name,
+          ),
         ),
-      ),
+    };
   };
-};
+}
 
-const STRATEGIES: Readonly<Record<StrategyId, Strategy>> = { 'fewest-stock': fewestStock };
+/**
+ * The Strategies of a Linear Job (ADR 0008). Fewest Stock: Stock on hand before Stock to buy, then
+ * as few Stock and as little length as possible, then the longest Offcuts. Largest Offcut: Stock on
+ * hand before Stock to buy, then as few Stock, counted, then the longest Offcuts, then as little
+ * length.
+ */
+const STRATEGIES: Readonly<Record<StrategyId, Strategy>> = {
+  'fewest-stock': strategy(fewestStockCost),
+  'largest-offcut': strategy(largestOffcutCost),
+};
 
 /** Whether `value` names one of the Strategies, such as the value of a Strategy selector. */
 export function isStrategyId(value: string): value is StrategyId {

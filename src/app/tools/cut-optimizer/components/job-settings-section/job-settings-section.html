@@ -80,21 +80,29 @@
     }
   </div>
 
+  @let fewestStock =
+    {
+      value: 'fewest-stock',
+      label: 'cutOptimizer.jobSettings.strategy.fewestStock.name' | transloco,
+    };
+  @let largestOffcut =
+    {
+      value: 'largest-offcut',
+      label: 'cutOptimizer.jobSettings.strategy.largestOffcut.name' | transloco,
+    };
+  @let strategy = this.strategy();
   <wt-select-field
     name="job-strategy"
     [label]="'cutOptimizer.jobSettings.strategy.label' | transloco"
     [hint]="
       sheet
-        ? ('cutOptimizer.jobSettings.strategy.sheetHint' | transloco)
-        : ('cutOptimizer.jobSettings.strategy.hint' | transloco)
+        ? ('cutOptimizer.jobSettings.strategy.fewestStock.sheetHint' | transloco)
+        : strategy === 'largest-offcut'
+          ? ('cutOptimizer.jobSettings.strategy.largestOffcut.hint' | transloco)
+          : ('cutOptimizer.jobSettings.strategy.fewestStock.hint' | transloco)
     "
-    [options]="[
-      {
-        value: 'fewest-stock',
-        label: 'cutOptimizer.jobSettings.strategy.fewestStock' | transloco,
-      },
-    ]"
-    [value]="strategy()"
+    [options]="sheet ? [fewestStock] : [fewestStock, largestOffcut]"
+    [value]="sheet ? sheetStrategy() : strategy"
     (valueChange)="choose($event)"
   />
 </section>

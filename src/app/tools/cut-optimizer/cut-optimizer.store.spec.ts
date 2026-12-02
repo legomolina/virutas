@@ -113,6 +113,12 @@ describe('CutOptimizerStore', () => {
         },
       ],
       [
+        'the Strategy',
+        (store): void => {
+          store.setStrategy('largest-offcut');
+        },
+      ],
+      [
         'a default',
         (): void => {
           TestBed.inject(SettingsStore).setCutOptimizerKerf(2);
@@ -288,6 +294,7 @@ describe('CutOptimizerStore', () => {
       store.setStock([{ id: 1, length: '2400', quantity: '' }]);
       store.setCutList([{ id: 2, name: 'leg', length: '720', quantity: '2' }]);
       store.setJobSettingsEdits({ kerf: '2' });
+      store.setStrategy('largest-offcut');
       store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
 
       store.startJob('sheet');
@@ -298,6 +305,7 @@ describe('CutOptimizerStore', () => {
         cutList: store.cutList(),
         jobSettingsEdits: store.jobSettingsEdits(),
         strategy: store.strategy(),
+        sheetStrategy: store.sheetStrategy(),
         generated: store.generated(),
       }).toEqual({
         cuttingType: 'sheet',
@@ -305,6 +313,7 @@ describe('CutOptimizerStore', () => {
         cutList: [{ id: 1, name: '', length: '', quantity: '' }],
         jobSettingsEdits: {},
         strategy: 'fewest-stock',
+        sheetStrategy: 'fewest-stock',
         generated: undefined,
       });
       expect(store.generated()).toBeUndefined();

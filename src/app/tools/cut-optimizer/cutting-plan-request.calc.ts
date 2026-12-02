@@ -6,7 +6,7 @@ import type { JobSettingsTexts, SheetJobSettingsTexts } from './job-settings.cal
 import { readJobSettings, readSheetJobSettings } from './job-settings.calc';
 import type { SheetCutListEntryTexts } from './sheet-cut-list-entry.calc';
 import { readSheetCutListEntry } from './sheet-cut-list-entry.calc';
-import type { SheetCutOptimizerInput } from './sheet-cutting.calc';
+import type { SheetCutOptimizerInput, SheetStrategyId } from './sheet-cutting.calc';
 import type { SheetStockEntryTexts } from './sheet-stock-entry.calc';
 import { readSheetStockEntry } from './sheet-stock-entry.calc';
 import type { StockEntryTexts } from './stock-entry.calc';
@@ -26,7 +26,7 @@ export interface SheetCuttingPlanRequestTexts {
   readonly stock: readonly SheetStockEntryTexts[];
   readonly cutList: readonly SheetCutListEntryTexts[];
   readonly jobSettings: SheetJobSettingsTexts;
-  readonly strategy: StrategyId;
+  readonly strategy: SheetStrategyId;
 }
 
 /**
@@ -72,19 +72,20 @@ function readRequest<
   Stock,
   Part,
   Settings,
+  Strategy extends StrategyId | SheetStrategyId,
 >(
   texts: {
     readonly stock: readonly StockTexts[];
     readonly cutList: readonly PartTexts[];
     readonly jobSettings: SettingsTexts;
-    readonly strategy: StrategyId;
+    readonly strategy: Strategy;
   },
   unitSystem: UnitSystem,
   read: Readers<StockTexts, PartTexts, SettingsTexts, Stock, Part, Settings>,
 ): Request<{
   stock: Stock[];
   cutList: Part[];
-  settings: Settings & { strategy: StrategyId };
+  settings: Settings & { strategy: Strategy };
 }> {
   const stock = texts.stock
     .filter((entry) => !isBlank(entry))

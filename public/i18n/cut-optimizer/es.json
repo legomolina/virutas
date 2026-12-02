@@ -109,9 +109,15 @@
     },
     "strategy": {
       "label": "Estrategia",
-      "hint": "Usa el menor número de materiales posible, después la menor longitud total de material y después conserva los retales más largos.",
-      "sheetHint": "Usa el menor número de materiales posible, después la menor superficie total de material y después conserva los retales más grandes.",
-      "fewestStock": "Menos material"
+      "fewestStock": {
+        "name": "Menos material",
+        "hint": "Usa el menor número de materiales posible, después la menor longitud total de material y después conserva los retales más largos.",
+        "sheetHint": "Usa el menor número de materiales posible, después la menor superficie total de material y después conserva los retales más grandes."
+      },
+      "largestOffcut": {
+        "name": "Retal más grande",
+        "hint": "Usa el menor número de materiales posible y después conserva el retal más largo, aunque sea de un material más largo."
+      }
     }
   },
   "generate": {
