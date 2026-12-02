@@ -12,7 +12,11 @@ import type { CutOptimizerInput, CuttingPlan, StrategyId } from './cut-optimizer
 import type { SheetJobSettingsTexts } from './job-settings.calc';
 import type { TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
 import { emptySheetCutListEntry } from './sheet-cut-list-entry.calc';
-import type { SheetCutOptimizerInput, SheetCuttingPlan } from './sheet-cutting.calc';
+import type {
+  SheetCutOptimizerInput,
+  SheetCuttingPlan,
+  SheetStrategyId,
+} from './sheet-cutting.calc';
 import type { TypedSheetStockEntry } from './sheet-stock-entry.calc';
 import { emptySheetStockEntry } from './sheet-stock-entry.calc';
 import type { TypedStockEntry } from './stock-entry.calc';
@@ -33,6 +37,7 @@ export interface InputSnapshot {
   readonly sheetCutList: readonly TypedSheetCutListEntry[];
   readonly jobSettingsEdits: JobSettingsEdits;
   readonly strategy: StrategyId;
+  readonly sheetStrategy: SheetStrategyId;
   /** The defaults of the job's Cutting Type. */
   readonly defaults: CutOptimizerDefaults | SheetCutOptimizerDefaults;
   readonly unitSystem: UnitSystem;
@@ -77,6 +82,7 @@ export class CutOptimizerStore {
   ]);
   private readonly jobSettingsEditsState = signal<JobSettingsEdits>({});
   private readonly strategyState = signal<StrategyId>('fewest-stock');
+  private readonly sheetStrategyState = signal<SheetStrategyId>('fewest-stock');
   private readonly generatedState = signal<GeneratedPlan | undefined>(undefined);
 
   /** Whether this job cuts boards and battens (Linear) or sheet goods (Sheet). */
@@ -97,8 +103,11 @@ export class CutOptimizerStore {
   /** The job settings changed in this job, as typed; the others follow the defaults. */
   readonly jobSettingsEdits = this.jobSettingsEditsState.asReadonly();
 
-  /** The Strategy the Cutting Plan is built with. */
+  /** The Strategy a Linear job's Cutting Plan is built with; a new job starts on Fewest Stock. */
   readonly strategy = this.strategyState.asReadonly();
+
+  /** The Strategy a Sheet job's Cutting Plan is built with; a new job starts on Fewest Stock. */
+  readonly sheetStrategy = this.sheetStrategyState.asReadonly();
 
   /** The last Cutting Plan generated, with its input, if any. */
   readonly generated = this.generatedState.asReadonly();
@@ -126,6 +135,7 @@ export class CutOptimizerStore {
     sheetCutList: this.sheetCutListState(),
     jobSettingsEdits: this.jobSettingsEditsState(),
     strategy: this.strategyState(),
+    sheetStrategy: this.sheetStrategyState(),
     defaults:
       this.cuttingTypeState() === 'sheet'
         ? this.settings.sheetCutOptimizerDefaults()
@@ -153,6 +163,7 @@ export class CutOptimizerStore {
     this.sheetCutListState.set([emptySheetCutListEntry([])]);
     this.jobSettingsEditsState.set({});
     this.strategyState.set('fewest-stock');
+    this.sheetStrategyState.set('fewest-stock');
     this.generatedState.set(undefined);
   }
 
@@ -178,6 +189,10 @@ export class CutOptimizerStore {
 
   setStrategy(strategy: StrategyId): void {
     this.strategyState.set(strategy);
+  }
+
+  setSheetStrategy(strategy: SheetStrategyId): void {
+    this.sheetStrategyState.set(strategy);
   }
 
   /**

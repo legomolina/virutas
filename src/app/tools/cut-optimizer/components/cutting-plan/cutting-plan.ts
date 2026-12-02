@@ -61,7 +61,8 @@ type ListedLayout =
 
 /** The translation key of each Strategy's name. */
 const STRATEGY_NAMES: Readonly<Record<StrategyId, string>> = {
-  'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock',
+  'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.name',
+  'largest-offcut': 'cutOptimizer.jobSettings.strategy.largestOffcut.name',
 };
 
 /**

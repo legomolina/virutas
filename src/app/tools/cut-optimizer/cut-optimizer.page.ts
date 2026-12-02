@@ -107,7 +107,6 @@ export default class CutOptimizerPage {
           request: SheetCuttingPlanRequest;
         } => {
       const jobSettings = { ...this.jobSettingsDefaults(), ...this.job.jobSettingsEdits() };
-      const strategy = this.job.strategy();
       const unitSystem = this.settings.unitSystem();
       return this.job.cuttingType() === 'sheet'
         ? {
@@ -117,7 +116,7 @@ export default class CutOptimizerPage {
                 stock: this.job.sheetStock(),
                 cutList: this.job.sheetCutList(),
                 jobSettings,
-                strategy,
+                strategy: this.job.sheetStrategy(),
               },
               unitSystem,
             ),
@@ -125,7 +124,12 @@ export default class CutOptimizerPage {
         : {
             cuttingType: 'linear',
             request: readCuttingPlanRequest(
-              { stock: this.job.stock(), cutList: this.job.cutList(), jobSettings, strategy },
+              {
+                stock: this.job.stock(),
+                cutList: this.job.cutList(),
+                jobSettings,
+                strategy: this.job.strategy(),
+              },
               unitSystem,
             ),
           };

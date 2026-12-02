@@ -7,7 +7,7 @@
  * Positions on a Stock are measured from the corner where its Length and Width start: `x` along its
  * Length (its grain), `y` across it.
  */
-import type { JobSettings, StrategyId } from './cut-optimizer.calc';
+import type { JobSettings } from './cut-optimizer.calc';
 
 export interface SheetStockEntry {
   readonly lengthMillimetres: number;
@@ -26,7 +26,11 @@ export interface SheetCutListEntry {
   readonly followsGrain: boolean;
 }
 
-export interface SheetJobSettings extends JobSettings {
+/** The Strategies a Sheet Cutting Plan can be built with. */
+export type SheetStrategyId = 'fewest-stock';
+
+export interface SheetJobSettings extends Omit<JobSettings, 'strategy'> {
+  readonly strategy: SheetStrategyId;
   /** The shorter side of a leftover must reach it, as its longer side the Minimum Offcut Length. */
   readonly minimumOffcutWidthMillimetres: number;
 }
@@ -671,7 +675,15 @@ const fewestStock: SheetStrategy = (input) => {
   };
 };
 
-const STRATEGIES: Readonly<Record<StrategyId, SheetStrategy>> = { 'fewest-stock': fewestStock };
+/** The Strategies of a Sheet Job (ADR 0008). */
+const STRATEGIES: Readonly<Record<SheetStrategyId, SheetStrategy>> = {
+  'fewest-stock': fewestStock,
+};
+
+/** Whether `value` names one of the Sheet Strategies, such as the value of a Strategy selector. */
+export function isSheetStrategyId(value: string): value is SheetStrategyId {
+  return Object.hasOwn(STRATEGIES, value);
+}
 
 /** Builds a Sheet Cutting Plan with the Strategy named in the job settings. */
 export function planSheetCuts(input: SheetCutOptimizerInput): SheetCuttingPlan {

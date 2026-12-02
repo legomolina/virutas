@@ -1,4 +1,5 @@
 import {
+  isSheetStrategyId,
   planSheetCuts,
   type SheetCutListEntry,
   type SheetCuttingPlan,
@@ -780,5 +781,15 @@ describe('planSheetCuts', () => {
     );
 
     expect(plan(stock, cutList)).toEqual(plan(stock, cutList));
+  });
+});
+
+describe('isSheetStrategyId', () => {
+  it('accepts the fewest Stock Strategy', () => {
+    expect(isSheetStrategyId('fewest-stock')).toBe(true);
+  });
+
+  it.each(['largest-offcut', '', 'toString', 'constructor'])('rejects %j', (value) => {
+    expect(isSheetStrategyId(value)).toBe(false);
   });
 });

@@ -6,32 +6,35 @@ import { planCuts } from './cut-optimizer.calc';
 import { planSheetCuts } from './sheet-cutting.calc';
 
 describe('planCuts performance', () => {
-  it('plans about 100 Parts with the fewest Stock Strategy well under a second', () => {
-    const cutList = Array.from({ length: 20 }, (_, index) => ({
-      lengthMillimetres: 150 + index * 47,
-      quantity: 5,
-    }));
+  it.each(['fewest-stock', 'largest-offcut'] as const)(
+    'plans about 100 Parts with the %s Strategy well under a second',
+    (strategy) => {
+      const cutList = Array.from({ length: 20 }, (_, index) => ({
+        lengthMillimetres: 150 + index * 47,
+        quantity: 5,
+      }));
 
-    const started = performance.now();
-    const result = planCuts({
-      settings: {
-        kerfMillimetres: 3,
-        trimMillimetres: 0,
-        minimumOffcutLengthMillimetres: 300,
-        strategy: 'fewest-stock',
-      },
-      stock: [
-        { lengthMillimetres: 2400 },
-        { lengthMillimetres: 3000 },
-        { lengthMillimetres: 1200, quantity: 4 },
-      ],
-      cutList,
-    });
-    const elapsed = performance.now() - started;
+      const started = performance.now();
+      const result = planCuts({
+        settings: {
+          kerfMillimetres: 3,
+          trimMillimetres: 0,
+          minimumOffcutLengthMillimetres: 300,
+          strategy,
+        },
+        stock: [
+          { lengthMillimetres: 2400 },
+          { lengthMillimetres: 3000 },
+          { lengthMillimetres: 1200, quantity: 4 },
+        ],
+        cutList,
+      });
+      const elapsed = performance.now() - started;
 
-    expect(result.unplacedParts).toEqual([]);
-    expect(elapsed).toBeLessThan(500);
-  });
+      expect(result.unplacedParts).toEqual([]);
+      expect(elapsed).toBeLessThan(500);
+    },
+  );
 });
 
 describe('planSheetCuts performance', () => {

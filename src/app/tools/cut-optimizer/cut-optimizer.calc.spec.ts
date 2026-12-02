@@ -752,6 +752,233 @@ describe('planCuts', () => {
     });
   });
 
+  describe('the Largest Offcut Strategy', () => {
+    const largestOffcut: JobSettings = {
+      ...SETTINGS,
+      kerfMillimetres: 0,
+      minimumOffcutLengthMillimetres: 300,
+      strategy: 'largest-offcut',
+    };
+
+    function stockLengths(result: CuttingPlan): number[] {
+      return result.layouts.map((layout) => layout.stockLengthMillimetres);
+    }
+
+    it('keeps a longer Offcut than the fewest Stock Strategy, with as many Stock', () => {
+      // Two 2000 mm Parts need two Stock. Fewest Stock buys two 2400s and keeps two 400 mm Offcuts;
+      // two 3000s keep two 1000 mm Offcuts.
+      const input: CutOptimizerInput = {
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 2400 }, { lengthMillimetres: 3000 }],
+        cutList: [{ lengthMillimetres: 2000, quantity: 2 }],
+      };
+
+      const fewest = planCuts({
+        ...input,
+        settings: { ...largestOffcut, strategy: 'fewest-stock' },
+      });
+      const largest = planCuts(input);
+
+      expect(fewest.totals.offcutLengthsMillimetres).toEqual([400, 400]);
+      expect(largest.totals.offcutLengthsMillimetres).toEqual([1000, 1000]);
+      expect(stockLengths(largest)).toEqual([3000, 3000]);
+    });
+
+    it('moves Parts between the Stock on hand to keep a longer Offcut, with as many Stock', () => {
+      // 3900 mm of Parts need two of the Stock on hand. Fewest Stock cuts 1900 + 500 from the 3000
+      // and 1500 from the 1500, the least length, keeping 600 mm. 1500 + 500 fill the 2000 exactly,
+      // and 1900 alone on the 3000 keeps 1100 mm.
+      const input: CutOptimizerInput = {
+        settings: largestOffcut,
+        stock: [
+          { lengthMillimetres: 3000, quantity: 1 },
+          { lengthMillimetres: 2000, quantity: 1 },
+          { lengthMillimetres: 1500, quantity: 1 },
+        ],
+        cutList: [
+          { lengthMillimetres: 1900, quantity: 1 },
+          { lengthMillimetres: 1500, quantity: 1 },
+          { lengthMillimetres: 500, quantity: 1 },
+        ],
+      };
+
+      const fewest = planCuts({
+        ...input,
+        settings: { ...largestOffcut, strategy: 'fewest-stock' },
+      });
+      const largest = planCuts(input);
+
+      expect(describeLayouts(fewest)).toEqual(['3000: 1900 + 500', '1500: 1500']);
+      expect(fewest.totals.offcutLengthsMillimetres).toEqual([600]);
+      expect(describeLayouts(largest)).toEqual(['3000: 1900', '2000: 1500 + 500']);
+      expect(largest.totals.offcutLengthsMillimetres).toEqual([1100]);
+    });
+
+    it('cuts a Part from the longer of two Stock on hand to keep a longer Offcut', () => {
+      // The 2400 leaves 400 mm, the 3000 leaves 1000 mm.
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [
+          { lengthMillimetres: 2400, quantity: 1 },
+          { lengthMillimetres: 3000, quantity: 1 },
+        ],
+        cutList: [{ lengthMillimetres: 2000, quantity: 1 }],
+      });
+
+      expect(stockLengths(result)).toEqual([3000]);
+    });
+
+    it('swaps the Stock of two layouts to keep a longer Offcut', () => {
+      // 2500 on the 3000 on hand and 2000 on a bought 2600 keep 500 and 600 mm; swapped, the 2000
+      // keeps 1000 mm and the 2500 leaves 100 mm of Waste.
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 3000, quantity: 1 }, { lengthMillimetres: 2600 }],
+        cutList: [
+          { lengthMillimetres: 2000, quantity: 1 },
+          { lengthMillimetres: 2500, quantity: 1 },
+        ],
+      });
+
+      expect(describeLayouts(result)).toEqual(['2600: 2500', '3000: 2000']);
+      expect(result.totals.offcutLengthsMillimetres).toEqual([1000]);
+    });
+
+    it('cuts from a Stock on hand only as many times as there are', () => {
+      // Two 3000s on hand for three 2000 mm Parts: the third is cut from a bought 2400.
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 3000, quantity: 2 }, { lengthMillimetres: 2400 }],
+        cutList: [{ lengthMillimetres: 2000, quantity: 3 }],
+      });
+
+      expect(stockLengths(result)).toEqual([3000, 3000, 2400]);
+    });
+
+    it('never uses one more Stock to keep a longer Offcut', () => {
+      // 1200 + 1100 fit one 2400 mm Stock and leave 100 mm of Waste; on two Stock they would leave
+      // Offcuts of 1200 and 1300 mm.
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 2400 }],
+        cutList: [
+          { lengthMillimetres: 1200, quantity: 1 },
+          { lengthMillimetres: 1100, quantity: 1 },
+        ],
+      });
+
+      expect(describeLayouts(result)).toEqual(['2400: 1200 + 1100']);
+      expect(result.totals.offcutLengthsMillimetres).toEqual([]);
+    });
+
+    it('uses two Stock on hand rather than buy one that keeps a longer Offcut', () => {
+      // The two 1000s on hand leave 100 mm each; one bought 2400 would hold both and keep 600 mm.
+      const result = planCuts({
+        settings: { ...largestOffcut, minimumOffcutLengthMillimetres: 100 },
+        stock: [{ lengthMillimetres: 2400 }, { lengthMillimetres: 1000, quantity: 2 }],
+        cutList: [{ lengthMillimetres: 900, quantity: 2 }],
+      });
+
+      expect(describeLayouts(result)).toEqual(['1000: 900', '1000: 900']);
+    });
+
+    it('compares the next-longest Offcuts when the longest are equal', () => {
+      // Five 1500 mm Stock at least. The 500 alone keeps the longest Offcut, 1000 mm; then the 100
+      // joins the two 700s (leaving 400 and 400 after the 1100s) rather than an 1100 (300 and 100).
+      const result = planCuts({
+        settings: { ...largestOffcut, minimumOffcutLengthMillimetres: 100 },
+        stock: [{ lengthMillimetres: 1500 }],
+        cutList: [
+          { lengthMillimetres: 700, quantity: 2 },
+          { lengthMillimetres: 1100, quantity: 2 },
+          { lengthMillimetres: 600, quantity: 1 },
+          { lengthMillimetres: 100, quantity: 1 },
+          { lengthMillimetres: 900, quantity: 1 },
+          { lengthMillimetres: 500, quantity: 1 },
+        ],
+      });
+
+      expect(describeLayouts(result)).toEqual([
+        '1500: 1100',
+        '1500: 1100',
+        '1500: 900 + 600',
+        '1500: 700 + 700 + 100',
+        '1500: 500',
+      ]);
+    });
+
+    it('never buys a Stock to keep a longer Offcut than the Stock on hand leaves', () => {
+      // The 2400 on hand leaves 400 mm; a bought 3000 would leave 1000 mm.
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 3000 }, { lengthMillimetres: 2400, quantity: 1 }],
+        cutList: [{ lengthMillimetres: 2000, quantity: 1 }],
+      });
+
+      expect(stockLengths(result)).toEqual([2400]);
+      expect(result.layouts[0]?.stockEntryIndex).toBe(1);
+    });
+
+    it('does not count a leftover shorter than the Minimum Offcut Length as an Offcut', () => {
+      // On a 2600 the leftover is 300 mm, Waste below a 400 mm minimum: no Offcut either way, so
+      // the shorter Stock is used.
+      const result = planCuts({
+        settings: { ...largestOffcut, minimumOffcutLengthMillimetres: 400 },
+        stock: [{ lengthMillimetres: 2600 }, { lengthMillimetres: 2400 }],
+        cutList: [{ lengthMillimetres: 2300, quantity: 1 }],
+      });
+
+      expect(stockLengths(result)).toEqual([2400]);
+    });
+
+    it('takes the longer Stock when its leftover reaches the Minimum Offcut Length', () => {
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 2600 }, { lengthMillimetres: 2400 }],
+        cutList: [{ lengthMillimetres: 2300, quantity: 1 }],
+      });
+
+      expect(stockLengths(result)).toEqual([2600]);
+      expect(result.totals.offcutLengthsMillimetres).toEqual([300]);
+    });
+
+    it('places every Part that fits a Stock, and reports only the one too long', () => {
+      const result = planCuts({
+        settings: largestOffcut,
+        stock: [{ lengthMillimetres: 2400 }],
+        cutList: [
+          { lengthMillimetres: 3000, quantity: 1 },
+          { lengthMillimetres: 1000, quantity: 3 },
+        ],
+      });
+
+      expect(partLengths(result).flat()).toEqual([1000, 1000, 1000]);
+      expect(result.unplacedParts).toStrictEqual([{ lengthMillimetres: 3000, reason: 'too-long' }]);
+    });
+
+    it('builds the same Cutting Plan twice from the same mixed input', () => {
+      const input: CutOptimizerInput = {
+        settings: { ...SETTINGS, trimMillimetres: 5, strategy: 'largest-offcut' },
+        stock: [
+          { lengthMillimetres: 2400 },
+          { lengthMillimetres: 1800, quantity: 2 },
+          { lengthMillimetres: 900, quantity: 3 },
+        ],
+        cutList: [
+          { name: 'leg', lengthMillimetres: 720, quantity: 4 },
+          { name: 'rail', lengthMillimetres: 560, quantity: 6 },
+          { name: 'shelf', lengthMillimetres: 1100, quantity: 2 },
+        ],
+      };
+
+      const before = structuredClone(input);
+      const first = planCuts(input);
+
+      expect(planCuts(input)).toStrictEqual(first);
+      expect(input).toStrictEqual(before);
+    });
+  });
+
   describe('groups', () => {
     const job = {
       settings: { ...SETTINGS, trimMillimetres: 10 },
@@ -919,8 +1146,8 @@ describe('planCuts', () => {
 });
 
 describe('isStrategyId', () => {
-  it('accepts the fewest Stock Strategy', () => {
-    expect(isStrategyId('fewest-stock')).toBe(true);
+  it.each(['fewest-stock', 'largest-offcut'])('accepts the Linear Strategy %j', (value) => {
+    expect(isStrategyId(value)).toBe(true);
   });
 
   it.each(['fewer-cuts', '', 'toString', 'constructor'])('rejects %j', (value) => {

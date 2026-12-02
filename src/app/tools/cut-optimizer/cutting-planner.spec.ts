@@ -46,7 +46,7 @@ const plan = planCuts(input);
 const sheetInput: SheetCutOptimizerInput = {
   stock: [{ lengthMillimetres: 2440, widthMillimetres: 1220 }],
   cutList: [{ lengthMillimetres: 720, widthMillimetres: 560, quantity: 1, followsGrain: false }],
-  settings: { ...input.settings, minimumOffcutWidthMillimetres: 100 },
+  settings: { ...input.settings, strategy: 'fewest-stock', minimumOffcutWidthMillimetres: 100 },
 };
 
 const sheetPlan = planSheetCuts(sheetInput);

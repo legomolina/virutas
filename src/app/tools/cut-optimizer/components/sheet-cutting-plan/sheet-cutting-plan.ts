@@ -14,12 +14,12 @@ import type {
 } from '../../../../shared/ui/sheet-diagram/sheet-diagram';
 import { SheetDiagram } from '../../../../shared/ui/sheet-diagram/sheet-diagram';
 import { SheetDiagramLegend } from '../../../../shared/ui/sheet-diagram-legend/sheet-diagram-legend';
-import type { StrategyId } from '../../cut-optimizer.calc';
 import { expandGroups } from '../../cutting-plan-view.calc';
 import type {
   SheetCutOptimizerInput,
   SheetCuttingPlan,
   SheetLayout,
+  SheetStrategyId,
 } from '../../sheet-cutting.calc';
 import {
   cutSteps,
@@ -100,8 +100,8 @@ function partLine(count: number, turned: number): PartLine {
 }
 
 /** The translation key of each Strategy's name. */
-const STRATEGY_NAMES: Readonly<Record<StrategyId, string>> = {
-  'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock',
+const STRATEGY_NAMES: Readonly<Record<SheetStrategyId, string>> = {
+  'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.name',
 };
 
 /**

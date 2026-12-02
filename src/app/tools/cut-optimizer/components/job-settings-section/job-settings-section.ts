@@ -8,12 +8,15 @@ import { TextField } from '../../../../shared/ui/text-field/text-field';
 import type { StrategyId } from '../../cut-optimizer.calc';
 import { isStrategyId } from '../../cut-optimizer.calc';
 import type { JobSettingsEdits } from '../../cut-optimizer.store';
+import type { SheetStrategyId } from '../../sheet-cutting.calc';
+import { isSheetStrategyId } from '../../sheet-cutting.calc';
 import type { SheetJobSetting, SheetJobSettingsTexts } from '../../job-settings.calc';
 import { readJobSettings, readSheetJobSettings } from '../../job-settings.calc';
 
 /**
  * The job settings of the Cut Optimizer: the Kerf, Trim and minimum Offcut Length of this job,
- * and its minimum Offcut Width in a Sheet job. Each shows its default until the woodworker changes
+ * its minimum Offcut Width in a Sheet job, and its Strategy, chosen among those of its Cutting Type
+ * with a hint on what the chosen one optimizes. Each shows its default until the woodworker changes
  * it here, which never changes the default. Each value that cannot be used shows a message on its
  * own field.
  */
@@ -50,15 +53,23 @@ export class JobSettingsSection {
       : readJobSettings(this.texts(), this.unitSystem()).errors,
   );
 
-  /** The Strategy the Cutting Plan is built with. */
+  /** The Strategy a Linear job's Cutting Plan is built with. */
   readonly strategy = model.required<StrategyId>();
+
+  /** The Strategy a Sheet job's Cutting Plan is built with. */
+  readonly sheetStrategy = model.required<SheetStrategyId>();
 
   protected edit(setting: SheetJobSetting, text: string): void {
     this.edits.update((edits) => ({ ...edits, [setting]: text }));
   }
 
+  /** Sets the Strategy of the job's Cutting Type, when `strategy` is one of its own. */
   protected choose(strategy: string): void {
-    if (isStrategyId(strategy)) {
+    if (this.cuttingType() === 'sheet') {
+      if (isSheetStrategyId(strategy)) {
+        this.sheetStrategy.set(strategy);
+      }
+    } else if (isStrategyId(strategy)) {
       this.strategy.set(strategy);
     }
   }

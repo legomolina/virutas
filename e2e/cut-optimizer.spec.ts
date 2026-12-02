@@ -770,6 +770,40 @@ test.describe('a Sheet Cutting Plan', () => {
   });
 });
 
+test.describe('the Strategy', () => {
+  // Metric, so the Stock lengths read in millimetres.
+  test.use({ locale: 'en-GB' });
+
+  test('Largest Offcut builds a Linear Cutting Plan that keeps the longest Offcuts, and names it', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    const stock = page.getByRole('region', { name: 'Stock', exact: true });
+    await stock.getByRole('group', { name: 'Stock 1' }).getByLabel('Length').fill('2400 mm');
+    await stock.getByRole('button', { name: 'Add Stock' }).click();
+    await stock.getByRole('group', { name: 'Stock 2' }).getByLabel('Length').fill('3000 mm');
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    await part1.getByLabel('Length').fill('2000 mm');
+    await part1.getByLabel('Quantity').fill('2');
+    const strategy = page.getByRole('region', { name: 'Job settings' }).getByLabel('Strategy');
+
+    await strategy.selectOption({ label: 'Largest Offcut' });
+
+    await expect(strategy).toHaveAccessibleDescription(
+      'Uses as few Stock as possible, then keeps the single longest Offcut, even if that takes longer Stock.',
+    );
+    await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+    // Two 2000 mm Parts need two Stock: two 3000s keep longer Offcuts than two 2400s.
+    const summary = page.getByRole('group', { name: 'Cutting Plan' });
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText('2 × 3000 mm');
+    await expect(summary).toContainText('997 mm, 997 mm');
+    await expect(summary).toContainText('Strategy: Largest Offcut');
+  });
+});
+
 test.describe('from the keyboard alone', () => {
   // Metric, so the Stock lengths read in millimetres.
   test.use({ locale: 'en-GB' });
