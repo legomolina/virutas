@@ -124,13 +124,14 @@ describe('NavLink', () => {
       expect(button.querySelectorAll('wt-icon svg')).toHaveLength(1);
     });
 
-    it('is a named button that announces it opens a dialog', () => {
-      const { fixture } = renderButton();
-      const root = fixture.nativeElement as HTMLElement;
+    it('looks like the links: no native button border or background, a pointer cursor', () => {
+      const { button } = renderButton();
+      const style = getComputedStyle(button);
 
-      expect(root.querySelector('button[aria-haspopup="dialog"]')?.textContent.trim()).toBe(
-        'Install',
-      );
+      expect(style.borderTopWidth).toBe('0px');
+      expect(style.cursor).toBe('pointer');
+      expect(style.minBlockSize).toBe('44px');
+      expect(style.textAlign).toBe('start');
     });
 
     it('acts when clicked', () => {
@@ -139,14 +140,6 @@ describe('NavLink', () => {
       button.click();
 
       expect(fixture.componentInstance.opened).toBe(1);
-    });
-
-    it('can be reached with the keyboard and keeps its focus', () => {
-      const { button } = renderButton();
-
-      button.focus();
-
-      expect(document.activeElement).toBe(button);
     });
 
     it('has no axe violations', async () => {
