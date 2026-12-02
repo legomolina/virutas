@@ -5,8 +5,8 @@ import { appRoutes } from './routes';
 test.use({ locale: 'en-US' });
 
 /**
- * How many rows the visible header controls (brand, Tools, Settings, GitHub,
- * Menu) take up, and how far the header and the page scroll sideways.
+ * How many rows the visible header controls (brand, Tools, Settings, Install,
+ * GitHub, Menu) take up, and how far the header and the page scroll sideways.
  */
 async function headerLayout(page: Page): Promise<{ rows: number; overflow: number }> {
   return page.evaluate(() => {
@@ -32,12 +32,12 @@ async function headerLayout(page: Page): Promise<{ rows: number; overflow: numbe
   });
 }
 
-// From 37.5rem up the header is one row. X, where the Tools go inline, is 72rem
-// (1152px), set in site-header.css. When this fails at 1152 or 1280px after adding
+// From 44rem (704px) up the header is one row. X, where the Tools go inline, is 77rem
+// (1232px), set in site-header.css. When this fails at 1232 or 1280px after adding
 // a Tool, raise X there: the inline Tools no longer fit. Spanish has the longer copy,
 // and a Tool's page shows its link in bold, so every page is checked.
 test.describe('the site header fits on one row', () => {
-  for (const width of [600, 768, 1024, 1152, 1280]) {
+  for (const width of [704, 768, 1024, 1232, 1280]) {
     // The settings link's text proves the language under test is the one shown.
     for (const { locale, settings } of [
       { locale: 'en-US', settings: 'Settings' },
@@ -66,9 +66,9 @@ test.describe('the site header fits on one row', () => {
 
 test.describe('the Tools navigation', () => {
   for (const { width, inline } of [
-    { width: 600, inline: false },
-    { width: 1151, inline: false },
-    { width: 1152, inline: true },
+    { width: 704, inline: false },
+    { width: 1231, inline: false },
+    { width: 1232, inline: true },
     { width: 1280, inline: true },
   ]) {
     test.describe(`at ${width}px`, () => {
@@ -89,6 +89,20 @@ test.describe('the Tools navigation', () => {
       });
     });
   }
+});
+
+test.describe('just below 44rem', () => {
+  test.use({ viewport: { width: 703, height: 720 } });
+
+  test('every control is in the Menu', async ({ page }) => {
+    await page.goto('/settings');
+    const banner = page.getByRole('banner');
+
+    await expect(banner.getByRole('button', { name: 'Menu' })).toBeVisible();
+    await expect(banner.getByRole('link', { name: 'Settings' })).toBeHidden();
+    await expect(banner.getByRole('button', { name: 'Install' })).toBeHidden();
+    await expect(banner.getByRole('button', { name: 'Tools' })).toBeHidden();
+  });
 });
 
 test.describe('the Tools dropdown', () => {
@@ -313,6 +327,8 @@ test.describe('on a narrow screen', () => {
     await expect(page.getByRole('link', { name: 'Cut Optimizer' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Settings' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#site-menu').getByRole('button', { name: 'Install' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'GitHub' })).toBeFocused();
 

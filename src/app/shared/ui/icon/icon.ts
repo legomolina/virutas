@@ -3,6 +3,7 @@ import {
   LucideArrowRight,
   LucideChevronDown,
   LucideCircleCheck,
+  LucideDownload,
   LucideInfo,
   LucideMenu,
   LucideMoveHorizontal,
@@ -20,6 +21,7 @@ export type IconName =
   | 'arrow-right'
   | 'chevron-down'
   | 'circle-check'
+  | 'download'
   | 'github'
   | 'info'
   | 'menu'
@@ -45,6 +47,7 @@ export type IconName =
     LucideArrowRight,
     LucideChevronDown,
     LucideCircleCheck,
+    LucideDownload,
     LucideInfo,
     LucideMenu,
     LucideMoveHorizontal,

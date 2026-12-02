@@ -1,15 +1,27 @@
 import { Icon } from '../../shared/ui/icon/icon';
 import { NgOptimizedImage } from '@angular/common';
-import type { ElementRef } from '@angular/core';
-import { Component, inject, signal, viewChild } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  ElementRef,
+  inject,
+  Injector,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { filter } from 'rxjs';
+import { InstallStore } from '../../core/install/install-store';
 import { TOOL_REGISTRY } from '../../core/tool-registry/tool-registry';
 import { NavLink } from '../../shared/ui/nav-link/nav-link';
+import { InstallDialog } from '../install-dialog/install-dialog';
 
 const GITHUB_URL = 'https://github.com/legomolina/virutas';
+
+/** Which Install entry opened the Install dialog: the header's, or the Menu's. */
+type InstallEntry = 'header' | 'menu';
 
 /** Hides `popover` when it is open. */
 function hide(popover: HTMLElement): void {
@@ -29,19 +41,32 @@ function stillWithin(
 
 /**
  * The top bar on every page: the brand linking home, a link to each Tool and
- * to the settings. On wide screens the Tools are inline; on middling ones they
+ * to the settings, and the Install entry, which opens the Install dialog and is
+ * hidden while Virutas is installed (ADR 0009). On wide screens the Tools are inline; on middling ones they
  * sit in the Tools dropdown, a disclosure; on narrow ones every link moves into
  * the Menu. Both are built on the native Popover API, which handles opening,
  * closing, Escape and light dismiss.
  */
 @Component({
   selector: 'wt-site-header',
-  imports: [Icon, NavLink, NgOptimizedImage, RouterLink, RouterLinkActive, TranslocoPipe],
+  imports: [
+    Icon,
+    InstallDialog,
+    NavLink,
+    NgOptimizedImage,
+    RouterLink,
+    RouterLinkActive,
+    TranslocoPipe,
+  ],
   templateUrl: './site-header.html',
   styleUrl: './site-header.css',
 })
 export class SiteHeader {
   protected readonly tools = inject(TOOL_REGISTRY);
+
+  protected readonly installStore = inject(InstallStore);
+
+  private readonly injector = inject(Injector);
 
   protected readonly githubUrl = GITHUB_URL;
 
@@ -62,6 +87,17 @@ export class SiteHeader {
   private readonly toolsList = viewChild<ElementRef<HTMLElement>>('toolsList');
 
   private readonly toolsButton = viewChild<ElementRef<HTMLElement>>('toolsButton');
+
+  /** Whether the Install dialog is open: only when the woodworker asks for it. */
+  protected readonly installOpen = signal(false);
+
+  // The link carries `wt-nav-link`, a component: read the element, not the component.
+  private readonly githubLink = viewChild.required('githubLink', {
+    read: ElementRef<HTMLElement>,
+  });
+
+  /** Where the Install dialog was last opened from, to know where focus goes once installed. */
+  private installOpenedFrom: InstallEntry = 'header';
 
   constructor() {
     // A link in the Menu changes the page without reloading it: close the Menu as the
@@ -122,6 +158,40 @@ export class SiteHeader {
   protected escapeTools(): void {
     this.closeTools();
     this.toolsButton()?.nativeElement.focus();
+  }
+
+  /**
+   * Opens the Install dialog. From the Menu, the Menu closes first and focus
+   * goes to the Menu button, so the dialog gives focus back there.
+   */
+  protected openInstall(from: InstallEntry): void {
+    this.installOpenedFrom = from;
+    if (from === 'menu') {
+      this.menuButton().nativeElement.focus();
+      this.closeMenu();
+    }
+    this.installOpen.set(true);
+  }
+
+  /**
+   * Virutas is installed, so the Install entry that opened the dialog is gone:
+   * give focus to the GitHub link that came after it, once the dialog has closed.
+   * From the Menu, the dialog gives it back to the Menu button itself.
+   */
+  protected onInstalled(): void {
+    if (this.installOpenedFrom === 'header') {
+      afterNextRender(
+        {
+          read: () => {
+            const link: unknown = this.githubLink().nativeElement;
+            if (link instanceof HTMLElement) {
+              link.focus();
+            }
+          },
+        },
+        { injector: this.injector },
+      );
+    }
   }
 
   private closeMenu(): void {

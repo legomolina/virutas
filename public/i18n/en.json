@@ -39,7 +39,22 @@
     "opensInNewTab": "{{ name }} (opens in a new tab)",
     "privacy": "Runs entirely in your browser. Nothing you type is sent anywhere.",
     "language": "Language",
-    "theme": "Theme"
+    "theme": "Theme",
+    "install": "Install"
+  },
+  "install": {
+    "heading": "Install Virutas",
+    "benefit": "Virutas opens in its own window, like any other app, and works offline in the shop.",
+    "button": "Install",
+    "unsupported": {
+      "title": "This browser cannot install apps.",
+      "offline": "Virutas still works offline in it, in an ordinary tab.",
+      "otherBrowser": "To install Virutas, open it in Chrome or Edge."
+    },
+    "installed": {
+      "title": "Virutas is installed",
+      "description": "Open it from your apps, like any other."
+    }
   },
   "settings": {
     "title": "Settings",

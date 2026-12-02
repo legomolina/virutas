@@ -27,7 +27,7 @@ header {
   min-inline-size: 0;
 }
 
-/* The links at the end of the header: Settings, then GitHub. */
+/* The end of the header: Settings, the Install entry, then GitHub. */
 .end {
   display: flex;
   gap: var(--space-1);
@@ -201,7 +201,8 @@ div[popover] ul {
   gap: var(--space-1);
 }
 
-div[popover] a {
+/* The Menu's entries: its links and the Install entry, a button. */
+div[popover] [wt-nav-link] {
   display: flex;
   min-block-size: var(--control-height);
   font: var(--text-body);
@@ -218,7 +219,12 @@ hr {
   border-block-start: 1px solid var(--line);
 }
 
-@media (width < 37.5rem) {
+/*
+ * Below 44rem every control moves into the Menu. It is the narrowest width at which
+ * the brand, the Tools button, Settings, Install and GitHub fit on one row in the
+ * longest language (Spanish), with about 30px to spare: e2e/shell.spec.ts checks it.
+ */
+@media (width < 44rem) {
   header {
     padding-block: var(--space-2);
     padding-inline: var(--space-4) var(--space-2);
@@ -240,7 +246,7 @@ hr {
 }
 
 /* The Menu is only for narrow screens: never leave it open on a wide one. */
-@media (width >= 37.5rem) {
+@media (width >= 44rem) {
   div[popover]:popover-open {
     display: none;
   }
@@ -248,11 +254,11 @@ hr {
 
 /*
  * X: from here up the Tools are inline; below it they sit in the Tools dropdown.
- * It is the narrowest width at which the brand, every Tool, Settings and GitHub fit
- * on one row in the longest language (Spanish). Raise it when a new Tool no longer
- * fits: e2e/shell.spec.ts fails then.
+ * It is the narrowest width at which the brand, every Tool, Settings, Install and
+ * GitHub fit on one row in the longest language (Spanish). Raise it when a new Tool
+ * no longer fits: e2e/shell.spec.ts fails then.
  */
-@media (width >= 72rem) {
+@media (width >= 77rem) {
   header,
   .start {
     column-gap: var(--space-8);

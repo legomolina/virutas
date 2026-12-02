@@ -28,6 +28,7 @@ describe('Icon', () => {
       'arrow-right',
       'chevron-down',
       'circle-check',
+      'download',
       'github',
       'info',
       'menu',
