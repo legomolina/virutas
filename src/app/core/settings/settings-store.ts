@@ -11,12 +11,19 @@ import { isLang } from '../i18n/langs';
 import type {
   CutOptimizerDefaults,
   CuttingType,
+  LinearStrategy,
   SheetCutOptimizerDefaults,
+  SheetStrategy,
 } from './cut-optimizer-defaults.calc';
 import {
   cutOptimizerDefaults,
   DEFAULT_CUTTING_TYPE,
+  DEFAULT_STRATEGY,
   isCuttingType,
+  isLinearStrategy,
+  isSheetStrategy,
+  LINEAR_STRATEGIES,
+  SHEET_STRATEGIES,
   sheetCutOptimizerDefaults,
 } from './cut-optimizer-defaults.calc';
 import type { ChosenSettings, ChosenTheme } from './settings-document.calc';
@@ -105,6 +112,10 @@ export class SettingsStore {
   /** The Sheet defaults the woodworker chose. */
   private readonly sheetState = signal<Partial<SheetCutOptimizerDefaults>>({});
 
+  private readonly linearStrategyState = signal<LinearStrategy | undefined>(undefined);
+
+  private readonly sheetStrategyState = signal<SheetStrategy | undefined>(undefined);
+
   /** The language the woodworker chose, or `undefined` while it follows the browser. */
   private chosenLanguage: Lang | undefined;
 
@@ -137,6 +148,16 @@ export class SettingsStore {
   /** The Cutting Type last chosen in the Cut Optimizer: Linear until one is chosen. */
   readonly cuttingType = computed<CuttingType>(
     () => this.cuttingTypeState() ?? DEFAULT_CUTTING_TYPE,
+  );
+
+  /** The Strategy last chosen for Linear Jobs: Fewest Stock until one is chosen. */
+  readonly linearStrategy = computed<LinearStrategy>(
+    () => this.linearStrategyState() ?? DEFAULT_STRATEGY,
+  );
+
+  /** The Strategy last chosen for Sheet Jobs: Fewest Stock until one is chosen. */
+  readonly sheetStrategy = computed<SheetStrategy>(
+    () => this.sheetStrategyState() ?? DEFAULT_STRATEGY,
   );
 
   /** The Kerf, Trim and minimum Offcut Length and Width new Sheet jobs start from, in millimetres. */
@@ -229,6 +250,24 @@ export class SettingsStore {
     this.save();
   }
 
+  /** @throws RangeError when `strategy` is not one a Linear Job offers. */
+  setLinearStrategy(strategy: LinearStrategy): void {
+    if (!isLinearStrategy(strategy)) {
+      throw new RangeError(`A Linear Strategy must be one of ${LINEAR_STRATEGIES.join(', ')}`);
+    }
+    this.linearStrategyState.set(strategy);
+    this.save();
+  }
+
+  /** @throws RangeError when `strategy` is not one a Sheet Job offers. */
+  setSheetStrategy(strategy: SheetStrategy): void {
+    if (!isSheetStrategy(strategy)) {
+      throw new RangeError(`A Sheet Strategy must be one of ${SHEET_STRATEGIES.join(', ')}`);
+    }
+    this.sheetStrategyState.set(strategy);
+    this.save();
+  }
+
   /** Switches Transloco, which this store follows and saves. */
   setLanguage(language: Lang): void {
     this.transloco.setActiveLang(language);
@@ -315,6 +354,8 @@ export class SettingsStore {
     this.minimumOffcutLengthState.set(chosen.linear?.minimumOffcutLengthMillimetres);
     this.sheetState.set(chosen.sheet ?? {});
     this.cuttingTypeState.set(chosen.cuttingType);
+    this.linearStrategyState.set(chosen.linearStrategy);
+    this.sheetStrategyState.set(chosen.sheetStrategy);
     this.themeState.set(chosen.theme);
     this.chosenLanguage = chosen.language;
     const language = chosen.language ?? languageFallback;
@@ -353,6 +394,8 @@ export class SettingsStore {
             minimumOffcutLengthMillimetres: this.minimumOffcutLengthState(),
           },
           sheet: this.sheetState(),
+          linearStrategy: this.linearStrategyState(),
+          sheetStrategy: this.sheetStrategyState(),
         }),
       );
     } catch {

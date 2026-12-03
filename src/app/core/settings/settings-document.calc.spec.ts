@@ -332,6 +332,73 @@ describe('Theme in the settings document', () => {
   });
 });
 
+describe('Strategy in the settings document', () => {
+  it("saves each Cutting Type's Strategy beside its other defaults, and reads it back", () => {
+    const document = {
+      version: 2,
+      cutOptimizer: {
+        linear: { kerfMillimetres: 2, strategy: 'largest-offcut' },
+        sheet: { strategy: 'fewest-stock' },
+      },
+    };
+
+    expect(
+      settingsDocument({
+        linear: { kerfMillimetres: 2 },
+        linearStrategy: 'largest-offcut',
+        sheetStrategy: 'fewest-stock',
+      }),
+    ).toStrictEqual(document);
+    expect(chosenSettings(document)).toStrictEqual({
+      linear: { kerfMillimetres: 2 },
+      linearStrategy: 'largest-offcut',
+      sheetStrategy: 'fewest-stock',
+    });
+  });
+
+  it('keeps the Linear and Sheet Strategies apart', () => {
+    expect(settingsDocument({ linearStrategy: 'largest-offcut' })).toStrictEqual({
+      version: 2,
+      cutOptimizer: { linear: { strategy: 'largest-offcut' } },
+    });
+    expect(
+      chosenSettings({ version: 2, cutOptimizer: { linear: { strategy: 'largest-offcut' } } }),
+    ).toStrictEqual({ linearStrategy: 'largest-offcut' });
+  });
+
+  it.each([
+    ['unknown', 'cheapest'],
+    ['not offered for Sheet', 'largest-offcut'],
+    ['a number', 1],
+    ['null', null],
+  ])('ignores a saved Sheet Strategy that is %s', (_description, strategy) => {
+    expect(
+      chosenSettings({ version: 2, cutOptimizer: { sheet: { strategy, trimMillimetres: 4 } } }),
+    ).toStrictEqual({ sheet: { trimMillimetres: 4 } });
+  });
+
+  it('ignores a saved Linear Strategy that is not offered for Linear', () => {
+    expect(
+      chosenSettings({ version: 2, cutOptimizer: { linear: { strategy: 'simplest-cutting' } } }),
+    ).toStrictEqual({});
+  });
+
+  it('does not save a Strategy that is not offered for the Cutting Type', () => {
+    expect(
+      settingsDocument({
+        linearStrategy: 'simplest-cutting' as never,
+        sheetStrategy: 'largest-offcut' as never,
+      }),
+    ).toStrictEqual({ version: 2 });
+  });
+
+  it('still reads a document saved without Strategies', () => {
+    expect(
+      chosenSettings({ version: 2, cutOptimizer: { linear: { kerfMillimetres: 2 } } }),
+    ).toStrictEqual({ linear: { kerfMillimetres: 2 } });
+  });
+});
+
 describe('isUnitSystem', () => {
   it.each(['metric', 'imperial'])('accepts %s', (value) => {
     expect(isUnitSystem(value)).toBe(true);
