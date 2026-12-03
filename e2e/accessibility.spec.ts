@@ -107,6 +107,20 @@ const PAGE_STATES: readonly {
     },
   },
   {
+    name: 'the home page in Firefox for Android with the Install dialog open, showing its steps',
+    path: '/',
+    heading: 'Virutas',
+    userAgent: USER_AGENTS.androidFirefox,
+    prepare: async (page) => {
+      await openInstallDialog(page);
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Install Virutas' })
+          .getByText('Tap Install or Add to Home screen.'),
+      ).toBeVisible();
+    },
+  },
+  {
     name: 'the home page in Firefox with the Install dialog open, saying this browser cannot install apps',
     path: '/',
     heading: 'Virutas',

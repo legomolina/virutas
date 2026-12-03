@@ -48,6 +48,9 @@
     "button": "Install",
     "done": "Done",
     "or": "or",
+    "controls": {
+      "menu": "Menu"
+    },
     "ios": {
       "share": "In the browser's toolbar, tap",
       "addToHomeScreen": "Scroll down and tap",
@@ -69,7 +72,7 @@
       }
     },
     "firefoxAndroid": {
-      "menu": "In the browser's toolbar, tap the menu button",
+      "menu": "In the browser's toolbar, tap the menu button:",
       "install": "Tap",
       "controls": {
         "install": "Install",
@@ -77,7 +80,7 @@
       }
     },
     "browserMenu": {
-      "menu": "At the end of the address bar, open the browser menu",
+      "menu": "At the end of the address bar, open the browser menu:",
       "install": "Choose",
       "computer": "On a computer, it is under",
       "inChrome": "in Chrome and under",

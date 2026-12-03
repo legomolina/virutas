@@ -121,7 +121,11 @@ function methodIn(browser: Browser, promptAvailable = false): InstallMethod {
 
 describe('installMethod', () => {
   describe('with the browser prompt available', () => {
+    // Whatever else the browser is, as no other method can install in one step.
     it.each<Browser>([
+      'iPhoneSafari',
+      'macSafari17',
+      'androidFirefox',
       'androidChrome',
       'windowsChrome',
       'windowsEdgeTouch',

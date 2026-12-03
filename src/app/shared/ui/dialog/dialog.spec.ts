@@ -251,6 +251,18 @@ describe('Dialog', () => {
     expect(heading?.tabIndex).toBe(-1);
   });
 
+  it('keeps its heading out of focus until asked, so opening still focuses the close button', async () => {
+    const { fixture, root } = await render();
+    // The browser focuses the first focusable element on `showModal()`: the heading must not be one.
+    expect(dialog(root).querySelector('h2')?.hasAttribute('tabindex')).toBe(false);
+    await openFromTrigger(fixture, root);
+    fixture.componentInstance.dialog().focusHeading();
+
+    button(root, 'Close').focus();
+
+    expect(dialog(root).querySelector('h2')?.hasAttribute('tabindex')).toBe(false);
+  });
+
   it('renders its projected body and actions in place', async () => {
     const { root } = await render();
 

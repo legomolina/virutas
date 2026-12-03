@@ -22,7 +22,7 @@ const cannotInstall = (page: Page): Locator =>
 const steps = (page: Page): Locator => installDialog(page).getByRole('list').getByRole('listitem');
 
 const BROWSER_MENU_STEPS = [
-  'At the end of the address bar, open the browser menu .',
+  'At the end of the address bar, open the browser menu: Menu.',
   'Choose Install Virutas… or Add to Home screen.',
 ];
 

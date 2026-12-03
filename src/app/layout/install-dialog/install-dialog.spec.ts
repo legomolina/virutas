@@ -191,7 +191,7 @@ const CANNOT_INSTALL = [
 ];
 
 const BROWSER_MENU_STEPS = [
-  'At the end of the address bar, open the browser menu .',
+  'At the end of the address bar, open the browser menu: Menu.',
   'Choose Install Virutas… or Add to Home screen.',
 ];
 
@@ -437,11 +437,11 @@ describe('InstallDialog', () => {
       const { root } = await renderOpen('androidFirefox');
 
       expect(steps(root)).toEqual([
-        "In the browser's toolbar, tap the menu button .",
+        "In the browser's toolbar, tap the menu button: Menu.",
         'Tap Install or Add to Home screen.',
       ]);
       expect(chips(root)).toEqual([
-        { label: '', icon: 'ellipsis-vertical' },
+        { label: 'Menu', icon: 'ellipsis-vertical' },
         { label: 'Install', icon: null },
         { label: 'Add to Home screen', icon: null },
       ]);
@@ -453,7 +453,7 @@ describe('InstallDialog', () => {
       await fixture.whenStable();
 
       expect(steps(root)).toEqual([
-        'En la barra del navegador, toca el botón de menú .',
+        'En la barra del navegador, toca el botón de menú: Menú.',
         'Toca Instalar o Añadir a la pantalla de inicio.',
       ]);
     });
@@ -475,7 +475,7 @@ describe('InstallDialog', () => {
         'On a computer, it is under Cast, save, and share in Chrome and under Apps in Edge.',
       ]);
       expect(chips(root)).toEqual([
-        { label: '', icon: 'ellipsis-vertical' },
+        { label: 'Menu', icon: 'ellipsis-vertical' },
         { label: 'Install Virutas…', icon: null },
         { label: 'Add to Home screen', icon: null },
         { label: 'Cast, save, and share', icon: null },
@@ -489,7 +489,7 @@ describe('InstallDialog', () => {
       await fixture.whenStable();
 
       expect(steps(root)).toEqual([
-        'Al final de la barra de direcciones, abre el menú del navegador .',
+        'Al final de la barra de direcciones, abre el menú del navegador: Menú.',
         'Elige Instalar Virutas… o Añadir a pantalla de inicio.',
       ]);
       expect(paragraphs(root).at(-1)).toBe(
@@ -562,5 +562,17 @@ describe('InstallDialog', () => {
       expect(dialog(root).open).toBe(false);
       expect(fixture.componentInstance.installs()).toBe(0);
     });
+
+    // The role keeps the list announced in Safari once `list-style` is none.
+    it.each<Browser>(['iPhoneSafari', 'macSafari', 'androidFirefox', 'androidChrome'])(
+      'keeps its steps a list in %s',
+      async (browser) => {
+        const { root } = await renderOpen(browser);
+
+        const lists = [...dialog(root).querySelectorAll('ol')];
+        expect(lists).toHaveLength(1);
+        expect(lists.map((list) => list.getAttribute('role'))).toEqual(['list']);
+      },
+    );
   });
 });

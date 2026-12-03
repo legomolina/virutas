@@ -82,7 +82,17 @@ export class Dialog {
    * that had focus: from there a screen reader reads the dialog on.
    */
   focusHeading(): void {
-    this.headingElement().nativeElement.focus();
+    const heading = this.headingElement().nativeElement;
+    // Focusable only while it has focus, so `showModal()` never lands on it.
+    heading.tabIndex = -1;
+    heading.addEventListener(
+      'blur',
+      () => {
+        heading.removeAttribute('tabindex');
+      },
+      { once: true },
+    );
+    heading.focus();
   }
 
   protected close(): void {
