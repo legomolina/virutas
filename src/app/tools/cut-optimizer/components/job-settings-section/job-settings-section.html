@@ -95,12 +95,22 @@
       value: 'simplest-cutting',
       label: 'cutOptimizer.jobSettings.strategy.simplestCutting.name' | transloco,
     };
+  @let linearHints =
+    {
+      'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.hint' | transloco,
+      'largest-offcut': 'cutOptimizer.jobSettings.strategy.largestOffcut.hint' | transloco,
+    };
+  @let sheetHints =
+    {
+      'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.sheetHint' | transloco,
+      'simplest-cutting': 'cutOptimizer.jobSettings.strategy.simplestCutting.hint' | transloco,
+    };
   @let strategy = this.strategy();
   @let sheetStrategy = this.sheetStrategy();
   <wt-select-field
     name="job-strategy"
     [label]="'cutOptimizer.jobSettings.strategy.label' | transloco"
-    [hint]="strategyHint() | transloco"
+    [hint]="sheet ? sheetHints[sheetStrategy] : linearHints[strategy]"
     [options]="sheet ? [fewestStock, simplestCutting] : [fewestStock, largestOffcut]"
     [value]="sheet ? sheetStrategy : strategy"
     (valueChange)="choose($event)"
