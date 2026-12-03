@@ -590,7 +590,7 @@ function boughtCount(candidate: Candidate): number {
 }
 
 /**
- * What the fewest Stock Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
+ * What the Fewest Stock Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
  * Stock used, area used, then the Offcuts from largest to smallest, negated so that larger is
  * smaller.
  */
@@ -605,18 +605,18 @@ const fewestStockCost: Cost = (candidate, layouts) => [
 /**
  * What the Largest Offcut Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
  * Stock used, the Offcuts from largest to smallest (negated so that larger is smaller), then area
- * used. Each Part placed leaves at most one more leftover on its Stock, so the Offcuts get one place
+ * used. Each Part placed leaves at most one more leftover on its Stock, so the Offcuts get one slot
  * per Stock and per Part placed: as many in every plan they decide between, so the area used always
  * comes after them.
  */
 const largestOffcutCost: Cost = (candidate, layouts) => {
   const offcuts = offcutAreas(layouts);
-  const places = candidate.bins.reduce((total, bin) => total + 1 + bin.parts.length, 0);
+  const offcutSlots = candidate.bins.reduce((total, bin) => total + 1 + bin.parts.length, 0);
   return [
     candidate.unplaced.size,
     boughtCount(candidate),
     layouts.length,
-    ...Array.from({ length: places }, (_, position) => -(offcuts[position] ?? 0)),
+    ...Array.from({ length: offcutSlots }, (_, slot) => -(offcuts[slot] ?? 0)),
     layouts.map(stockArea).reduce(sum, 0),
   ];
 };

@@ -861,9 +861,10 @@ describe('planSheetCuts', () => {
       expect(largestOffcutArea(result)).toBe(1_100_000);
     });
 
-    it('keeps to the quantity on hand, even when one Stock would keep a larger Offcut', () => {
-      // Only the 2000 × 1000 Stock holds the 1600 × 900 Part, so the 900 × 900 one stays on the
-      // 1500 × 1000 Stock, though it would keep more on a second 2000 × 1000 one.
+    it('swaps no Stock when one of the two layouts would not fit, keeping to the quantity on hand', () => {
+      // Only the 2000 × 1000 Stock holds the 1600 × 900 Part, so the two layouts cannot swap, and
+      // the 900 × 900 Part stays on the 1500 × 1000 Stock, though it would keep more on a second
+      // 2000 × 1000 one.
       const result = plan(
         [sheet(1500, 1000, 1), sheet(2000, 1000, 1)],
         [part(1600, 900), part(900, 900)],
@@ -874,24 +875,30 @@ describe('planSheetCuts', () => {
       expect(stockEntries(result)).toEqual([1, 0]);
     });
 
-    it('cuts the Parts of each Stock free in the order that keeps the larger Offcuts', () => {
-      // Each Part needs a Stock of its own. The 600 × 900 Part keeps 400 × 1000 cut free across
-      // first (else 400 × 900); the 900 × 650 one keeps 1000 × 350 cut free along first (else
-      // 900 × 350). Cutting both the same way gives up one of those.
-      const result = plan([sheet(1000, 1000, 2)], [part(600, 900), part(900, 650)], largestOffcut);
+    it.each(['largest-offcut', 'fewest-stock'] as const)(
+      'cuts the Parts of each Stock free in the order that keeps the larger Offcuts, with %s',
+      (strategy) => {
+        // Each Part needs a Stock of its own, so both Strategies use the same Stock. The 600 × 900
+        // Part keeps 400 × 1000 cut free across first (else 400 × 900); the 900 × 650 one keeps
+        // 1000 × 350 cut free along first (else 900 × 350). Cutting both the same way gives up one.
+        const result = plan([sheet(1000, 1000, 2)], [part(600, 900), part(900, 650)], {
+          ...largestOffcut,
+          strategy,
+        });
 
-      expect(result.layouts.map(describeParts)).toEqual([['0,0 900x650'], ['0,0 600x900']]);
-      expect(result.layouts.map((layout) => layout.cutSequence[0].direction)).toEqual([
-        'along',
-        'across',
-      ]);
-      expect(result.totals.offcuts).toEqual([
-        { lengthMillimetres: 100, widthMillimetres: 650 },
-        { lengthMillimetres: 1000, widthMillimetres: 350 },
-        { lengthMillimetres: 600, widthMillimetres: 100 },
-        { lengthMillimetres: 400, widthMillimetres: 1000 },
-      ]);
-    });
+        expect(result.layouts.map(describeParts)).toEqual([['0,0 900x650'], ['0,0 600x900']]);
+        expect(result.layouts.map((layout) => layout.cutSequence[0].direction)).toEqual([
+          'along',
+          'across',
+        ]);
+        expect(result.totals.offcuts).toEqual([
+          { lengthMillimetres: 100, widthMillimetres: 650 },
+          { lengthMillimetres: 1000, widthMillimetres: 350 },
+          { lengthMillimetres: 600, widthMillimetres: 100 },
+          { lengthMillimetres: 400, widthMillimetres: 1000 },
+        ]);
+      },
+    );
 
     it.each([
       // 250 × 200 left: shorter than the 300 mm Minimum Offcut Length.
