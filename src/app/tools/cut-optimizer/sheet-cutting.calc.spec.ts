@@ -89,20 +89,44 @@ function byPosition(a: SheetRectangle, b: SheetRectangle): number {
   return a.xMillimetres - b.xMillimetres || a.yMillimetres - b.yMillimetres;
 }
 
+/** The Stock of a layout less its Trim. */
+function usableStock(layout: SheetLayout, trim: number): SheetRectangle {
+  return rectangle([
+    trim,
+    trim,
+    layout.stockLengthMillimetres - 2 * trim,
+    layout.stockWidthMillimetres - 2 * trim,
+  ]);
+}
+
+type SheetCut = SheetLayout['cutSequence'][number];
+
+/** The pieces `cut` divides `piece` into: before it, then after its Kerf when anything is left. */
+function split(piece: SheetRectangle, cut: SheetCut, kerf: number): SheetRectangle[] {
+  const across = cut.direction === 'across';
+  const start = across ? piece.xMillimetres : piece.yMillimetres;
+  const end = start + (across ? piece.lengthMillimetres : piece.widthMillimetres);
+  const first = cut.positionMillimetres - start;
+  const rest = end - cut.positionMillimetres - kerf;
+  const next = across
+    ? [
+        { ...piece, lengthMillimetres: first },
+        { ...piece, xMillimetres: cut.positionMillimetres + kerf, lengthMillimetres: rest },
+      ]
+    : [
+        { ...piece, widthMillimetres: first },
+        { ...piece, yMillimetres: cut.positionMillimetres + kerf, widthMillimetres: rest },
+      ];
+  return next.filter((_, position) => position === 0 || rest > 0);
+}
+
 /**
  * Makes the Cuts of a layout one by one on the Stock less its Trim, as a woodworker would: each Cut
  * must divide a whole piece there is at that moment, from edge to edge, losing one Kerf after its
  * position. Returns the pieces there are at the end.
  */
 function replay(layout: SheetLayout, kerf: number, trim: number): SheetRectangle[] {
-  const pieces = [
-    rectangle([
-      trim,
-      trim,
-      layout.stockLengthMillimetres - 2 * trim,
-      layout.stockWidthMillimetres - 2 * trim,
-    ]),
-  ];
+  const pieces = [usableStock(layout, trim)];
   for (const cut of layout.cutSequence) {
     expect(pieces).toContainEqual(cut.piece);
     const index = pieces.findIndex((piece) => sameRectangle(piece, cut.piece));
@@ -112,20 +136,59 @@ function replay(layout: SheetLayout, kerf: number, trim: number): SheetRectangle
     const end = start + (across ? piece.lengthMillimetres : piece.widthMillimetres);
     expect(cut.positionMillimetres).toBeGreaterThan(start);
     expect(cut.positionMillimetres).toBeLessThan(end);
-    const first = cut.positionMillimetres - start;
-    const rest = end - cut.positionMillimetres - kerf;
-    const next = across
-      ? [
-          { ...piece, lengthMillimetres: first },
-          { ...piece, xMillimetres: cut.positionMillimetres + kerf, lengthMillimetres: rest },
-        ]
-      : [
-          { ...piece, widthMillimetres: first },
-          { ...piece, yMillimetres: cut.positionMillimetres + kerf, widthMillimetres: rest },
-        ];
-    pieces.splice(index, 1, ...next.filter((_, position) => position === 0 || rest > 0));
+    pieces.splice(index, 1, ...split(piece, cut, kerf));
   }
   return pieces;
+}
+
+interface KerfAndTrim {
+  readonly kerf: number;
+  readonly trim: number;
+}
+
+/**
+ * Whether the Cut Sequence of a layout cuts its Stock in at most three stages with Strips running
+ * `strips`: a Cut on the Stock, or on what is left of it, runs `strips` and makes Strips; a Cut on
+ * a Strip runs the other way and makes pieces; a piece takes at most one more Cut, running
+ * `strips`, and then holds at most one Part.
+ */
+function cutInStages(
+  layout: SheetLayout,
+  strips: SheetCut['direction'],
+  { kerf, trim }: KerfAndTrim,
+): boolean {
+  // 0: the Stock or what is left of it; 1: a Strip or a piece of it; 2: what a freeing Cut left.
+  const pieces: { rectangle: SheetRectangle; stage: number; freedBy?: number }[] = [
+    { rectangle: usableStock(layout, trim), stage: 0 },
+  ];
+  for (const [number, cut] of layout.cutSequence.entries()) {
+    const index = pieces.findIndex((piece) => sameRectangle(piece.rectangle, cut.piece));
+    const stage = index === -1 ? 2 : pieces[index].stage;
+    if (stage === 2) {
+      return false;
+    }
+    const withStrips = cut.direction === strips;
+    const next = stage === 0 ? (withStrips ? 0 : 1) : withStrips ? 2 : 1;
+    const children = split(cut.piece, cut, kerf).map((child) => ({
+      rectangle: child,
+      stage: next,
+      freedBy: next === 2 ? number : undefined,
+    }));
+    pieces.splice(index, 1, ...children);
+  }
+  // Each freeing Cut frees one Part: never two Parts from the same piece.
+  const freeingCuts = pieces
+    .filter((piece) => piece.freedBy !== undefined)
+    .filter((piece) =>
+      layout.parts.some((placed) => sameRectangle(placed.rectangle, piece.rectangle)),
+    )
+    .map((piece) => piece.freedBy);
+  return new Set(freeingCuts).size === freeingCuts.length;
+}
+
+/** Whether the layout is cut in at most three stages with its Strips running either way. */
+function cutInThreeStages(layout: SheetLayout, waste: KerfAndTrim): boolean {
+  return (['along', 'across'] as const).some((strips) => cutInStages(layout, strips, waste));
 }
 
 describe('planSheetCuts', () => {
@@ -965,12 +1028,387 @@ describe('planSheetCuts', () => {
   });
 });
 
-describe('isSheetStrategyId', () => {
-  it.each(['fewest-stock', 'largest-offcut'])('accepts the Sheet Strategy %j', (value) => {
-    expect(isSheetStrategyId(value)).toBe(true);
+describe('planSheetCuts with Simplest Cutting', () => {
+  const simplest = { strategy: 'simplest-cutting' } as const;
+  const exact = { ...simplest, kerfMillimetres: 0 };
+
+  /**
+   * Four Parts that tile a 1000 × 1000 Stock exactly, but only with a piece holding two Parts: the
+   * 400 × 1000 Part across one end, the 600 × 500 Part beside it, and two 300 × 500 Parts side by
+   * side in the 600 × 500 piece left.
+   */
+  const tiledOnlyByStacking = [
+    part(400, 1000),
+    part(600, 500),
+    part(300, 500, { quantity: 2 }),
+  ] as const;
+
+  it('cuts a Strip, cuts it across into pieces, and frees a Part narrower than its Strip', () => {
+    // A Strip 600 across the Stock holds the 600 × 300 Part; the 300 × 200 Part's piece is
+    // 600 long, so one more Cut across frees it: 3 Cuts. Strips along would keep a 1000 × 200
+    // Offcut, where this keeps none, but take 4 Cuts.
+    const layout = only(
+      plan([sheet(1000, 500)], [part(600, 300), part(300, 200)], {
+        ...exact,
+        minimumOffcutLengthMillimetres: 600,
+      }),
+    );
+
+    expect(layout).toEqual({
+      stockEntryIndex: 0,
+      stockLengthMillimetres: 1000,
+      stockWidthMillimetres: 500,
+      parts: [
+        {
+          cutListEntryIndex: 0,
+          lengthMillimetres: 600,
+          widthMillimetres: 300,
+          turned: false,
+          rectangle: rectangle([0, 0, 600, 300]),
+        },
+        {
+          cutListEntryIndex: 1,
+          lengthMillimetres: 300,
+          widthMillimetres: 200,
+          turned: false,
+          rectangle: rectangle([0, 300, 300, 200]),
+        },
+      ],
+      cutSequence: [
+        { piece: rectangle([0, 0, 1000, 500]), direction: 'across', positionMillimetres: 600 },
+        { piece: rectangle([0, 0, 600, 500]), direction: 'along', positionMillimetres: 300 },
+        { piece: rectangle([0, 300, 600, 200]), direction: 'across', positionMillimetres: 300 },
+      ],
+      leftovers: [
+        { kind: 'waste', rectangle: rectangle([300, 300, 300, 200]) },
+        { kind: 'waste', rectangle: rectangle([600, 0, 400, 500]) },
+      ],
+    });
+    // The layout above, worked by hand, is the one the three-stage check must accept.
+    expect(cutInThreeStages(layout, { kerf: 0, trim: 0 })).toBe(true);
   });
 
-  it.each(['simplest-cutting', '', 'toString', 'constructor'])('rejects %j', (value) => {
+  it('starts Strips with the deepest Parts, so that shallower ones fit into them', () => {
+    // In Cut List order the 850 × 250 Part would start a Strip too shallow for the 100 × 300 one,
+    // and with the 1000 × 200 one beside it, no depth would be left for a third Strip.
+    const layout = only(
+      plan([sheet(1000, 500)], [part(850, 250), part(1000, 200), part(100, 300)], exact),
+    );
+
+    expect(describeParts(layout)).toEqual(['0,0 100x300', '100,0 850x250', '0,300 1000x200']);
+  });
+
+  it('runs the Strips of each Stock whichever way suits that Stock', () => {
+    // The 600 × 500 Part fits only the first Stock, with the two 400 × 250 in Strips across it; the
+    // 500 × 600 Part only the second, with the two 250 × 400 in Strips along it.
+    const result = plan(
+      [sheet(1000, 500, 1), sheet(500, 1000, 1)],
+      [
+        part(600, 500),
+        part(400, 250, { quantity: 2 }),
+        part(500, 600),
+        part(250, 400, { quantity: 2 }),
+      ],
+      exact,
+    );
+
+    expect(result.unplacedParts).toEqual([]);
+    expect(stockEntries(result)).toEqual([0, 1]);
+    expect(result.layouts.map((layout) => layout.cutSequence[0].direction)).toEqual([
+      'across',
+      'along',
+    ]);
+  });
+
+  it('runs the Strips along when both ways keep the same Offcuts', () => {
+    const layout = only(plan([sheet(1000, 1000)], [part(500, 500)], exact));
+
+    expect(layout.cutSequence).toEqual([
+      { piece: rectangle([0, 0, 1000, 1000]), direction: 'along', positionMillimetres: 500 },
+      { piece: rectangle([0, 0, 1000, 500]), direction: 'across', positionMillimetres: 500 },
+    ]);
+  });
+
+  it('loses one Kerf between Strips and between the pieces of a Strip, none at a filled edge', () => {
+    const strips = only(plan([sheet(1000, 500)], [part(1000, 248.5, { quantity: 2 })], simplest));
+    const pieces = only(plan([sheet(1000, 500)], [part(498.5, 500, { quantity: 2 })], simplest));
+
+    expect(describeParts(strips)).toEqual(['0,0 1000x248.5', '0,251.5 1000x248.5']);
+    expect(strips.cutSequence).toEqual([
+      { piece: rectangle([0, 0, 1000, 500]), direction: 'along', positionMillimetres: 248.5 },
+    ]);
+    expect(strips.leftovers).toEqual([]);
+    expect(describeParts(pieces)).toEqual(['0,0 498.5x500', '501.5,0 498.5x500']);
+    expect(pieces.leftovers).toEqual([]);
+  });
+
+  it('needs a second Stock when the Kerf between two Strips does not fit', () => {
+    const result = plan([sheet(1000, 500)], [part(1000, 249, { quantity: 2 })], simplest);
+
+    expect(result.layouts.map(describeParts)).toEqual([['0,0 1000x249'], ['0,0 1000x249']]);
+  });
+
+  it.each([
+    {
+      strips: 'across',
+      stock: sheet(1000, 500),
+      cutList: [part(600, 500), part(400, 250, { quantity: 2 })],
+      cuts: [
+        { piece: rectangle([0, 0, 1000, 500]), direction: 'across', positionMillimetres: 600 },
+        { piece: rectangle([600, 0, 400, 500]), direction: 'along', positionMillimetres: 250 },
+      ],
+    },
+    {
+      strips: 'along',
+      stock: sheet(500, 1000),
+      cutList: [part(500, 600), part(250, 400, { quantity: 2 })],
+      cuts: [
+        { piece: rectangle([0, 0, 500, 1000]), direction: 'along', positionMillimetres: 600 },
+        { piece: rectangle([0, 600, 500, 400]), direction: 'across', positionMillimetres: 250 },
+      ],
+    },
+  ])('runs the Strips $strips the Stock when that saves a Stock', ({ stock, cutList, cuts }) => {
+    // Strips the other way hold the large Part and one small one; the second small one would need
+    // a second Stock.
+    const result = plan([stock], cutList, exact);
+
+    expect(result.layouts).toHaveLength(1);
+    expect(result.layouts[0].cutSequence).toEqual(cuts);
+  });
+
+  it('may use more Stock than Fewest Stock to cut only in Strips, pieces and freeing Cuts', () => {
+    const simplestPlan = plan([sheet(1000, 1000)], tiledOnlyByStacking, exact);
+    const fewestPlan = plan([sheet(1000, 1000)], tiledOnlyByStacking, { kerfMillimetres: 0 });
+
+    expect(fewestPlan.layouts).toHaveLength(1);
+    expect(simplestPlan.layouts).toHaveLength(2);
+    expect(simplestPlan.unplacedParts).toEqual([]);
+    expect(simplestPlan.layouts.flatMap((layout) => layout.parts)).toHaveLength(4);
+  });
+
+  it('turns Parts free to turn, and never those that Follow Grain', () => {
+    const free = plan(
+      [sheet(1200, 800)],
+      [part(800, 600, { quantity: 4, followsGrain: false })],
+      exact,
+    );
+    const grain = plan([sheet(1200, 800)], [part(800, 600, { quantity: 4 })], exact);
+
+    expect(free.layouts.map(describeParts)).toEqual([
+      ['0,0 600x800 turned', '600,0 600x800 turned'],
+      ['0,0 600x800 turned', '600,0 600x800 turned'],
+    ]);
+    expect(grain.layouts.map(describeParts)).toEqual([
+      ['0,0 800x600'],
+      ['0,0 800x600'],
+      ['0,0 800x600'],
+      ['0,0 800x600'],
+    ]);
+  });
+
+  it('turns a Part that only fits turned', () => {
+    const layout = only(
+      plan([sheet(1200, 600)], [part(500, 1100, { followsGrain: false })], simplest),
+    );
+
+    expect(describeParts(layout)).toEqual(['0,0 1100x500 turned']);
+  });
+
+  it('takes the plan with fewer Cuts between plans with the same Stock, even on a larger Stock', () => {
+    // On the 1000 × 600 Stock both Parts fill one Strip: 2 Cuts. On the 1100 × 500 Stock, Fewest
+    // Stock's choice for its smaller area, the Strip leaves 100 mm over: 3 Cuts.
+    const stock = [sheet(1100, 500), sheet(1000, 600)];
+    const cutList = [part(500, 300, { quantity: 2 })];
+
+    const simplestPlan = plan(stock, cutList, exact);
+
+    expect(stockEntries(simplestPlan)).toEqual([1]);
+    expect(simplestPlan.layouts[0].cutSequence).toHaveLength(2);
+    expect(stockEntries(plan(stock, cutList, { kerfMillimetres: 0 }))).toEqual([0]);
+  });
+
+  it('then buys the smallest Stock, as Fewest Stock does', () => {
+    const result = plan([sheet(2440, 1220), sheet(1220, 610)], [part(1000, 500)], simplest);
+
+    expect(stockEntries(result)).toEqual([1]);
+  });
+
+  it('keeps the Parts of a Stock together when a smaller Stock holds only some of them', () => {
+    const result = plan(
+      [sheet(2440, 1220), sheet(1220, 610)],
+      [part(1000, 500, { quantity: 2 })],
+      simplest,
+    );
+
+    // One Strip 1000 across the Stock holds both, keeping a 1437 × 1220 Offcut beside it.
+    expect(stockEntries(result)).toEqual([0]);
+    expect(describeParts(only(result))).toEqual(['0,0 1000x500', '0,503 1000x500']);
+  });
+
+  it('then keeps the larger Offcut, as Fewest Stock does', () => {
+    // Strips along leave a 2440 × 617 Offcut; Strips across a larger 1637 × 1220 one.
+    const layout = only(plan([sheet(2440, 1220)], [part(800, 600)], simplest));
+
+    expect(layout.cutSequence).toEqual([
+      { piece: rectangle([0, 0, 2440, 1220]), direction: 'across', positionMillimetres: 800 },
+      { piece: rectangle([0, 0, 800, 1220]), direction: 'along', positionMillimetres: 600 },
+    ]);
+  });
+
+  describe('replaying the Cut Sequence', () => {
+    const cases: { name: string; settings: Partial<SheetJobSettings> }[] = [
+      { name: 'with Kerf', settings: simplest },
+      { name: 'with Kerf and Trim', settings: { ...simplest, trimMillimetres: 10 } },
+      { name: 'with no Kerf', settings: exact },
+    ];
+
+    for (const { name, settings } of cases) {
+      it(`yields the placed Parts and the leftovers in Strips, pieces and freeing Cuts, ${name}`, () => {
+        const waste = { kerf: settings.kerfMillimetres ?? 3, trim: settings.trimMillimetres ?? 0 };
+        const result = plan(
+          [sheet(2440, 1220)],
+          [
+            part(720, 560, { quantity: 4, followsGrain: false }),
+            part(1200, 300, { quantity: 3 }),
+            part(400, 380, { quantity: 6, followsGrain: false }),
+            part(900, 120, { quantity: 5 }),
+          ],
+          settings,
+        );
+
+        expect(result.unplacedParts).toEqual([]);
+        expect(result.layouts.flatMap((layout) => layout.parts)).toHaveLength(18);
+        for (const layout of result.layouts) {
+          for (const placed of layout.parts) {
+            const { lengthMillimetres: along, widthMillimetres: across } = placed.rectangle;
+
+            expect(placed.turned ? [across, along] : [along, across]).toEqual([
+              placed.lengthMillimetres,
+              placed.widthMillimetres,
+            ]);
+          }
+          const expected = [
+            ...layout.parts.map((placed) => placed.rectangle),
+            ...layout.leftovers.map((leftover) => leftover.rectangle),
+          ];
+
+          expect(replay(layout, waste.kerf, waste.trim).sort(byPosition)).toEqual(
+            expected.sort(byPosition),
+          );
+          expect(cutInThreeStages(layout, waste)).toBe(true);
+        }
+      });
+    }
+
+    it('tells a plan that needs a piece holding two Parts from one in three stages', () => {
+      const fewestLayout = only(
+        plan([sheet(1000, 1000)], tiledOnlyByStacking, { kerfMillimetres: 0 }),
+      );
+
+      expect(cutInThreeStages(fewestLayout, { kerf: 0, trim: 0 })).toBe(false);
+    });
+  });
+
+  describe('rules every Strategy keeps', () => {
+    it('plans what fits and reports the rest as insufficient-stock or too-big, in Cut List order', () => {
+      const result = plan(
+        [sheet(1000, 600, 1)],
+        [part(900, 500, { name: 'side', quantity: 2 }), part(1100, 700)],
+        simplest,
+      );
+
+      expect(result.layouts.map(describeParts)).toEqual([['0,0 900x500']]);
+      expect(result.unplacedParts).toStrictEqual([
+        {
+          name: 'side',
+          cutListEntryIndex: 0,
+          lengthMillimetres: 900,
+          widthMillimetres: 500,
+          reason: 'insufficient-stock',
+        },
+        { cutListEntryIndex: 1, lengthMillimetres: 1100, widthMillimetres: 700, reason: 'too-big' },
+      ]);
+    });
+
+    it('reports every Part as too-big when there is no Stock', () => {
+      const result = plan([], [part(100, 100, { quantity: 2 })], simplest);
+
+      expect(result.layouts).toEqual([]);
+      expect(result.unplacedParts.map((unplaced) => unplaced.reason)).toEqual([
+        'too-big',
+        'too-big',
+      ]);
+    });
+
+    it('uses limited Stock before buying, even when a bought Stock would hold every Part', () => {
+      const result = plan(
+        [sheet(2440, 1220), sheet(1220, 610, 2)],
+        [part(600, 600, { quantity: 4 })],
+        simplest,
+      );
+
+      expect(stockEntries(result)).toEqual([1, 1]);
+      expect(result.layouts.map(describeParts)).toEqual([
+        ['0,0 600x600', '603,0 600x600'],
+        ['0,0 600x600', '603,0 600x600'],
+      ]);
+    });
+
+    it('moves the Parts of a Stock onto smaller limited Stock rather than buy', () => {
+      // The 1150 × 1150 Part goes first onto the larger limited Stock, where the 1800 × 500 Part
+      // does not fit beside it; it fits the 1200 × 1200 Stock instead, which frees the larger one.
+      const result = plan(
+        [sheet(1200, 1200, 1), sheet(2000, 1300, 1), sheet(1900, 600)],
+        [part(1150, 1150), part(1800, 500)],
+        simplest,
+      );
+
+      expect(stockEntries(result)).toEqual([0, 1]);
+      expect(result.unplacedParts).toEqual([]);
+    });
+
+    it('returns an empty plan for an empty Cut List', () => {
+      expect(plan([sheet(1000, 500)], [], simplest)).toEqual({
+        layouts: [],
+        groups: [],
+        totals: {
+          stockUsed: [],
+          stockAreaSquareMillimetres: 0,
+          wasteAreaSquareMillimetres: 0,
+          wastePercentage: 0,
+          offcuts: [],
+        },
+        unplacedParts: [],
+      });
+    });
+
+    it('returns the same Cutting Plan for the same input', () => {
+      // Frozen, so a plan that changed its input would throw.
+      const stock = Object.freeze(
+        [sheet(2440, 1220), sheet(1200, 600, 2)].map((entry) => Object.freeze(entry)),
+      );
+      const cutList = Object.freeze(
+        [
+          part(720, 560, { quantity: 4, followsGrain: false }),
+          part(1200, 300, { quantity: 3, name: 'rail' }),
+          part(400, 380, { quantity: 6, followsGrain: false }),
+        ].map((entry) => Object.freeze(entry)),
+      );
+
+      expect(plan(stock, cutList, simplest)).toEqual(plan(stock, cutList, simplest));
+    });
+  });
+});
+
+describe('isSheetStrategyId', () => {
+  it.each(['fewest-stock', 'largest-offcut', 'simplest-cutting'])(
+    'accepts the Sheet Strategy %j',
+    (value) => {
+      expect(isSheetStrategyId(value)).toBe(true);
+    },
+  );
+
+  it.each(['', 'toString', 'constructor'])('rejects %j', (value) => {
     expect(isSheetStrategyId(value)).toBe(false);
   });
 });

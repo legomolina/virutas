@@ -118,6 +118,10 @@
         "name": "Retal más grande",
         "hint": "Usa el menor número de materiales posible y después conserva el retal más largo, aunque sea de un material más largo.",
         "sheetHint": "Usa el menor número de materiales posible y después conserva el retal más grande, aunque sea de un material más grande."
+      },
+      "simplestCutting": {
+        "name": "Corte más sencillo",
+        "hint": "Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con el menor número de materiales y después de cortes que puede. Puede usar más material que «Menos material»."
       }
     }
   },

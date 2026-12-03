@@ -58,7 +58,6 @@ export class JobSettingsSection {
 
   /** The Strategy a Sheet job's Cutting Plan is built with. */
   readonly sheetStrategy = model.required<SheetStrategyId>();
-
   protected edit(setting: SheetJobSetting, text: string): void {
     this.edits.update((edits) => ({ ...edits, [setting]: text }));
   }

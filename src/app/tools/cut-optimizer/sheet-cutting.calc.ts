@@ -27,7 +27,7 @@ export interface SheetCutListEntry {
 }
 
 /** The Strategies a Sheet Cutting Plan can be built with. */
-export type SheetStrategyId = 'fewest-stock' | 'largest-offcut';
+export type SheetStrategyId = 'fewest-stock' | 'largest-offcut' | 'simplest-cutting';
 
 export interface SheetJobSettings extends Omit<JobSettings, 'strategy'> {
   readonly strategy: SheetStrategyId;
@@ -199,13 +199,18 @@ interface Piece {
   part?: { readonly part: Part; readonly footprint: Footprint };
 }
 
-/** One Stock being cut, before it becomes a layout. */
-interface Bin {
+/** One Stock cut, before it becomes a layout. */
+interface CutStock {
   readonly entry: Entry;
   readonly root: Piece;
+  /** In the order they were placed. */
+  readonly parts: readonly Part[];
+}
+
+/** One Stock being cut by the fewest Stock Strategy. */
+interface Bin extends CutStock {
   /** The pieces still uncut and without a Part, where the next Parts can go. */
   readonly free: Piece[];
-  /** In the order they were placed. */
   readonly parts: Part[];
 }
 
@@ -219,7 +224,7 @@ interface Method {
 }
 
 interface Candidate {
-  readonly bins: readonly Bin[];
+  readonly bins: readonly CutStock[];
   /** By Part `order`. */
   readonly unplaced: ReadonlyMap<number, UnplacedSheetPart['reason']>;
 }
@@ -423,11 +428,14 @@ function pack(parts: readonly Part[], entries: readonly Entry[], method: Method)
  * Packs the Parts of one Stock again onto a Stock of `entry`, the same way. `undefined` when they do
  * not all fit.
  */
-function repack(parts: readonly Part[], entry: Entry, method: Method): Bin | undefined {
+function repack(parts: readonly Part[], entry: Entry, method: Method): CutStock | undefined {
   const { bins, unplaced } = pack(parts, [{ ...entry, quantity: 1 }], method);
   // The Bin keeps `entry` itself, so a Stock to buy is still counted as one.
   return unplaced.size === 0 ? { ...bins[0], entry } : undefined;
 }
+
+/** Cuts every Part of `parts` out of one Stock of `entry`; `undefined` when they do not all fit. */
+type Refit = (parts: readonly Part[], entry: Entry) => CutStock | undefined;
 
 /**
  * Moves each Stock, in plan order, onto the smallest Stock on hand that holds its Parts, else the
@@ -436,14 +444,14 @@ function repack(parts: readonly Part[], entry: Entry, method: Method): Bin | und
 function shrink(
   candidate: Candidate,
   entries: readonly Entry[],
-  method: Method,
+  refit: Refit,
 ): Candidate | undefined {
   const remaining = entries.map((entry) => entry.quantity);
-  const bins: Bin[] = [];
+  const bins: CutStock[] = [];
   for (const bin of candidate.bins) {
-    let moved: Bin | undefined;
+    let moved: CutStock | undefined;
     for (const [index, entry] of entries.entries()) {
-      moved = remaining[index] > 0 ? repack(bin.parts, entry, method) : undefined;
+      moved = remaining[index] > 0 ? refit(bin.parts, entry) : undefined;
       if (moved !== undefined) {
         remaining[index] -= 1;
         break;
@@ -477,7 +485,7 @@ function leftoverKind(rectangle: Rectangle, settings: SheetJobSettings): SheetLe
     : 'waste';
 }
 
-function toLayout(bin: Bin, settings: SheetJobSettings): SheetLayout {
+function toLayout(bin: CutStock, settings: SheetJobSettings): SheetLayout {
   const pieces = uncutPieces(bin.root);
   return {
     stockEntryIndex: bin.entry.index,
@@ -649,7 +657,7 @@ function scored(candidate: Candidate, { settings, cost }: Search): Scored {
  */
 function restockings({ bins, unplaced }: Candidate, { methods }: Search): Candidate[] {
   /** The Bins with the one at each position of `changes` replaced; none when a Part did not fit. */
-  const replaced = (changes: readonly (readonly [number, Bin | undefined])[]): Candidate[] => {
+  const replaced = (changes: readonly (readonly [number, CutStock | undefined])[]): Candidate[] => {
     const replacements = new Map(changes);
     return [...replacements.values()].includes(undefined)
       ? []
@@ -727,6 +735,27 @@ function toParts(cutList: readonly SheetCutListEntry[]): Part[] {
     .sort((a, b) => area(b) - area(a));
 }
 
+/** What a Strategy plans from: the input read into Stock entries and Parts. */
+interface Planning {
+  readonly entries: readonly Entry[];
+  readonly parts: readonly Part[];
+  readonly settings: SheetJobSettings;
+}
+
+function toPlanning({ stock, cutList, settings }: SheetCutOptimizerInput): Planning {
+  return {
+    entries: toEntries(stock, settings.trimMillimetres),
+    parts: toParts(cutList),
+    settings,
+  };
+}
+
+/** The candidate plan with each Stock moved onto the smallest Stock that holds it, when it can be. */
+function withShrunk(candidate: Candidate, entries: readonly Entry[], refit: Refit): Candidate[] {
+  const shrunk = shrink(candidate, entries, refit);
+  return shrunk === undefined ? [candidate] : [candidate, shrunk];
+}
+
 function toPlan(
   layouts: readonly SheetLayout[],
   unplaced: Candidate['unplaced'],
@@ -754,6 +783,267 @@ function toPlan(
 }
 
 /**
+ * The candidate plan that costs least, the first found between equals, made into a Cutting Plan.
+ * `candidates` is never empty.
+ */
+function cheapest(
+  candidates: readonly Candidate[],
+  { parts, settings }: Planning,
+  costOf: Cost,
+): SheetCuttingPlan {
+  let best: { layouts: SheetLayout[]; unplaced: Candidate['unplaced']; cost: number[] } | undefined;
+  for (const candidate of candidates) {
+    const layouts = candidate.bins.map((bin) => toLayout(bin, settings));
+    const candidateCost = costOf(candidate, layouts);
+    if (best === undefined || compare(candidateCost, best.cost) < 0) {
+      best = { layouts, unplaced: candidate.unplaced, cost: candidateCost };
+    }
+  }
+  return toPlan(best!.layouts, best!.unplaced, parts);
+}
+
+/** A Part in a Strip: how it lies, and its measurements along the Strip (`run`) and across it. */
+interface PartInStrip {
+  readonly part: Part;
+  readonly footprint: Footprint;
+  readonly run: number;
+  readonly depth: number;
+}
+
+/** How a Stock is cut into Strips: the way they run, and the Kerf of each Cut. */
+interface StripCutting {
+  readonly direction: Direction;
+  readonly kerfMillimetres: number;
+}
+
+interface Strip {
+  /** Across the Strip: the depth of the Part that started it. */
+  readonly depth: number;
+  /** Along the Strip, from its start to the end of its last piece. */
+  used: number;
+  readonly pieces: PartInStrip[];
+}
+
+/** A rectangle's measurements along Strips running `direction` (`run`) and across them (`depth`). */
+function runAndDepth(
+  { length, width }: { readonly length: number; readonly width: number },
+  direction: Direction,
+): { run: number; depth: number } {
+  return direction === 'along' ? { run: length, depth: width } : { run: width, depth: length };
+}
+
+/** The Part as it lies in Strips running `direction`: its run along them and its depth across. */
+function inStrip(part: Part, footprint: Footprint, direction: Direction): PartInStrip {
+  return { part, footprint, ...runAndDepth(footprint, direction) };
+}
+
+/**
+ * The ways the Part may lie in Strips running `direction`, the shallowest first, so that a Part free
+ * to turn starts a Strip lying along it.
+ */
+function waysInStrip(part: Part, direction: Direction): PartInStrip[] {
+  return footprints(part)
+    .map((footprint) => inStrip(part, footprint, direction))
+    .sort((a, b) => a.depth - b.depth);
+}
+
+/**
+ * Fills one Stock of `entry` with Strips running `direction`, from edge to edge of the Stock less
+ * its Trim. Takes the Parts deepest first, as they start their Strips, and as given between equals:
+ * each goes into the first Strip it fits, lying the deepest way that fits, which leaves the least
+ * of the Strip to cut away; else it starts a new Strip; else it is left for another Stock. Each
+ * piece of a Strip holds one Part.
+ */
+function fillStrips(
+  parts: readonly Part[],
+  entry: Entry,
+  { direction, kerfMillimetres }: StripCutting,
+): Strip[] {
+  const usable = runAndDepth(entry.usable, direction);
+  const strips: Strip[] = [];
+  let depthUsed = 0;
+  const deepestFirst = parts
+    .map((part) => waysInStrip(part, direction))
+    .sort(([a], [b]) => b.depth - a.depth);
+  for (const ways of deepestFirst) {
+    const joined = strips
+      .map((strip) => ({
+        strip,
+        piece: ways
+          .filter(
+            (piece) =>
+              piece.depth <= strip.depth + EPSILON_MILLIMETRES &&
+              strip.used + kerfMillimetres + piece.run <= usable.run + EPSILON_MILLIMETRES,
+          )
+          .at(-1),
+      }))
+      .find(({ piece }) => piece !== undefined);
+    if (joined?.piece !== undefined) {
+      joined.strip.used += kerfMillimetres + joined.piece.run;
+      joined.strip.pieces.push(joined.piece);
+      continue;
+    }
+    const start = strips.length > 0 ? depthUsed + kerfMillimetres : 0;
+    const opening = ways.find(
+      (piece) =>
+        piece.run <= usable.run + EPSILON_MILLIMETRES &&
+        start + piece.depth <= usable.depth + EPSILON_MILLIMETRES,
+    );
+    if (opening !== undefined) {
+      strips.push({ depth: opening.depth, used: opening.run, pieces: [opening] });
+      depthUsed = start + opening.depth;
+    }
+  }
+  return strips;
+}
+
+/**
+ * Cuts `piece` at `size` from its start, running `direction`, unless `size` fills it: the piece
+ * before the Cut, then what is left after it, if anything.
+ */
+function cutOff(
+  piece: Piece,
+  { direction, size }: { readonly direction: Direction; readonly size: number },
+  kerfMillimetres: number,
+): [Piece, Piece | undefined] {
+  const extent = direction === 'across' ? piece.rectangle.length : piece.rectangle.width;
+  if (size >= extent - EPSILON_MILLIMETRES) {
+    return [piece, undefined];
+  }
+  const [before, after] = divide(piece, { direction, size }, kerfMillimetres);
+  return [before, after];
+}
+
+/**
+ * Cuts one Stock of `entry` into its Strips running `direction`, each Strip across into its pieces,
+ * and each piece once more, running `direction`, when its Part is narrower than the Strip.
+ */
+function cutStrips(
+  entry: Entry,
+  strips: readonly Strip[],
+  { direction, kerfMillimetres }: StripCutting,
+): CutStock {
+  const root: Piece = { rectangle: entry.usable };
+  const across: Direction = direction === 'along' ? 'across' : 'along';
+  let rest: Piece | undefined = root;
+  for (const strip of strips) {
+    // Each Strip was fitted into what is left of the Stock, and each piece into what is left of
+    // its Strip.
+    const [stripPiece, afterStrip] = cutOff(
+      rest!,
+      { direction, size: strip.depth },
+      kerfMillimetres,
+    );
+    rest = afterStrip;
+    let restOfStrip: Piece | undefined = stripPiece;
+    for (const { part, footprint, run, depth } of strip.pieces) {
+      const [piece, afterPiece] = cutOff(
+        restOfStrip!,
+        { direction: across, size: run },
+        kerfMillimetres,
+      );
+      restOfStrip = afterPiece;
+      const [freed] = cutOff(piece, { direction, size: depth }, kerfMillimetres);
+      freed.part = { part, footprint };
+    }
+  }
+  return {
+    entry,
+    root,
+    parts: strips.flatMap((strip) => strip.pieces.map((piece) => piece.part)),
+  };
+}
+
+/**
+ * Cuts as many of `parts` as it can out of one Stock of `entry` in Strips, running whichever way
+ * holds the most Part area, then needs the fewest Cuts, then keeps the largest Offcuts; along
+ * between equals.
+ */
+function fillStock(parts: readonly Part[], entry: Entry, settings: SheetJobSettings): CutStock {
+  let best: { stock: CutStock; score: number[] } | undefined;
+  for (const direction of ['along', 'across'] as const) {
+    const method = { direction, kerfMillimetres: settings.kerfMillimetres };
+    const stock = cutStrips(entry, fillStrips(parts, entry, method), method);
+    const layout = toLayout(stock, settings);
+    const score = [
+      -stock.parts.map(area).reduce(sum, 0),
+      layout.cutSequence.length,
+      ...offcutsOf(layout)
+        .map(rectangleArea)
+        .sort((a, b) => b - a)
+        .map((offcut) => -offcut),
+    ];
+    if (best === undefined || compare(score, best.score) < 0) {
+      best = { stock, score };
+    }
+  }
+  return best!.stock;
+}
+
+/**
+ * Packs the Parts one Stock at a time: takes a new Stock for the first Part, largest first, that a
+ * Stock left holds (see `chooseEntry`), and fills it with as many of the Parts left as it holds.
+ * The Parts no Stock left holds are Unplaced Parts.
+ */
+function packStrips(
+  parts: readonly Part[],
+  entries: readonly Entry[],
+  settings: SheetJobSettings,
+): Candidate {
+  const remaining = entries.map((entry) => entry.quantity);
+  const firstChoice = (left: readonly Part[]): number | undefined =>
+    left
+      .map((part) => chooseEntry(part, entries, remaining))
+      .find((choice) => choice !== undefined);
+  const bins: CutStock[] = [];
+  let left = [...parts];
+  for (let choice = firstChoice(left); choice !== undefined; choice = firstChoice(left)) {
+    remaining[choice] -= 1;
+    const stock = fillStock(left, entries[choice], settings);
+    bins.push(stock);
+    left = left.filter((part) => !stock.parts.includes(part));
+  }
+  return {
+    bins,
+    unplaced: new Map(
+      left.map((part) => [
+        part.order,
+        entries.some((entry) => fitsEntry(part, entry)) ? 'insufficient-stock' : 'too-big',
+      ]),
+    ),
+  };
+}
+
+/**
+ * What the Simplest Cutting Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
+ * Stock used, Cuts, then as the fewest Stock Strategy (see `cost`).
+ */
+function simplestCost(candidate: Candidate, layouts: readonly SheetLayout[]): number[] {
+  const [unplaced, toBuy, used, ...rest] = fewestStockCost(candidate, layouts);
+  const cuts = layouts.map((layout) => layout.cutSequence.length).reduce(sum, 0);
+  return [unplaced, toBuy, used, cuts, ...rest];
+}
+
+/**
+ * The Simplest Cutting Strategy: each Stock is cut into Strips from edge to edge, all running the
+ * same way, each Strip across into pieces of one Part, and each piece at most once more to free its
+ * Part. Within that shape: no Unplaced Part that can be placed, Stock on hand before Stock to buy,
+ * then as few Stock and Cuts as possible, then as the fewest Stock Strategy (see `simplestCost`).
+ * Packs the Stock one at a time, the Strips of each running whichever way suits it (see
+ * `fillStock`); tries the plan also moved onto the smallest Stock that holds each layout, and keeps
+ * the cheaper, the first between equals. Deterministic; not guaranteed optimal.
+ */
+const simplestCutting: SheetStrategy = (input) => {
+  const planning = toPlanning(input);
+  const { entries, parts, settings } = planning;
+  const candidates = withShrunk(packStrips(parts, entries, settings), entries, (moved, entry) => {
+    const stock = fillStock(moved, entry, settings);
+    return stock.parts.length === moved.length ? stock : undefined;
+  });
+  return cheapest(candidates, planning, simplestCost);
+};
+
+/**
  * Builds a Strategy from what it minimizes. Places each Part, largest first, where it fits best, once
  * cutting Parts free across first and once along first; tries each plan also moved onto the smallest
  * Stock that holds each layout, and keeps the cheapest, the first found between equals; then cuts
@@ -777,8 +1067,10 @@ function strategy(cost: Cost): SheetStrategy {
     let best: Scored | undefined;
     for (const method of search.methods) {
       const packed = pack(parts, search.entries, method);
-      const shrunk = shrink(packed, search.entries, method);
-      for (const candidate of shrunk === undefined ? [packed] : [packed, shrunk]) {
+      const candidates = withShrunk(packed, search.entries, (moved, entry) =>
+        repack(moved, entry, method),
+      );
+      for (const candidate of candidates) {
         const option = scored(candidate, search);
         if (best === undefined || compare(option.cost, best.cost) < 0) {
           best = option;
@@ -799,6 +1091,7 @@ function strategy(cost: Cost): SheetStrategy {
 const STRATEGIES: Readonly<Record<SheetStrategyId, SheetStrategy>> = {
   'fewest-stock': strategy(fewestStockCost),
   'largest-offcut': strategy(largestOffcutCost),
+  'simplest-cutting': simplestCutting,
 };
 
 /** Whether `value` names one of the Sheet Strategies, such as the value of a Strategy selector. */

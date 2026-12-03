@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import {
+  fillStackedSheetJob,
   generateCuttingPlan,
   generateSheetCuttingPlan,
   generateStripsCuttingPlan,
@@ -801,6 +802,24 @@ test.describe('the Strategy', () => {
     await expect(summary).toContainText('2 × 3000 mm');
     await expect(summary).toContainText('997 mm, 997 mm');
     await expect(summary).toContainText('Strategy: Largest Offcut');
+  });
+
+  test('Simplest Cutting builds a Sheet Cutting Plan in Strips, and names it', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    await fillStackedSheetJob(page);
+    const strategy = page.getByRole('region', { name: 'Job settings' }).getByLabel('Strategy');
+
+    await strategy.selectOption({ label: 'Simplest Cutting' });
+
+    await expect(strategy).toHaveAccessibleDescription(
+      'Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, using as few Stock and then as few Cuts as it can. It may use more Stock than Fewest Stock.',
+    );
+    await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+    // The four Parts tile one sheet only with both doors in one piece, so Simplest Cutting takes two.
+    const summary = page.getByRole('group', { name: 'Cutting Plan' });
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText('2 × 1000 mm × 1000 mm');
+    await expect(summary).toContainText('Strategy: Simplest Cutting');
   });
 
   test('Largest Offcut builds a Sheet Cutting Plan that keeps the largest Offcut, and names it on paper too', async ({
