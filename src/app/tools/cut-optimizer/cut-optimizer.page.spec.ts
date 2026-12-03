@@ -2452,7 +2452,7 @@ describe('CutOptimizerPage', () => {
 
       expect(strategySelect(fixture).value).toBe('simplest-cutting');
       expect(description(fixture, strategySelect(fixture))).toEqual([
-        'Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, with as few Cuts as possible. It may use more Stock than Fewest Stock.',
+        'Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, using as few Stock and then as few Cuts as it can. It may use more Stock than Fewest Stock.',
       ]);
       await expectNoAxeViolations(root(fixture));
     });
@@ -2470,7 +2470,7 @@ describe('CutOptimizerPage', () => {
         'Corte más sencillo',
       ]);
       expect(description(fixture, strategy)).toEqual([
-        'Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con los menos cortes posibles. Puede usar más material que «Menos material».',
+        'Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con el menor número de materiales y después de cortes que puede. Puede usar más material que «Menos material».',
       ]);
     });
 

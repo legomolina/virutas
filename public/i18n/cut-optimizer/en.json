@@ -120,7 +120,7 @@
       },
       "simplestCutting": {
         "name": "Simplest Cutting",
-        "hint": "Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, with as few Cuts as possible. It may use more Stock than Fewest Stock."
+        "hint": "Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, using as few Stock and then as few Cuts as it can. It may use more Stock than Fewest Stock."
       }
     }
   },

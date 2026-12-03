@@ -100,15 +100,7 @@
   <wt-select-field
     name="job-strategy"
     [label]="'cutOptimizer.jobSettings.strategy.label' | transloco"
-    [hint]="
-      sheet
-        ? sheetStrategy === 'simplest-cutting'
-          ? ('cutOptimizer.jobSettings.strategy.simplestCutting.hint' | transloco)
-          : ('cutOptimizer.jobSettings.strategy.fewestStock.sheetHint' | transloco)
-        : strategy === 'largest-offcut'
-          ? ('cutOptimizer.jobSettings.strategy.largestOffcut.hint' | transloco)
-          : ('cutOptimizer.jobSettings.strategy.fewestStock.hint' | transloco)
-    "
+    [hint]="strategyHint() | transloco"
     [options]="sheet ? [fewestStock, simplestCutting] : [fewestStock, largestOffcut]"
     [value]="sheet ? sheetStrategy : strategy"
     (valueChange)="choose($event)"

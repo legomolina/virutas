@@ -812,7 +812,7 @@ test.describe('the Strategy', () => {
     await strategy.selectOption({ label: 'Simplest Cutting' });
 
     await expect(strategy).toHaveAccessibleDescription(
-      'Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, with as few Cuts as possible. It may use more Stock than Fewest Stock.',
+      'Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, using as few Stock and then as few Cuts as it can. It may use more Stock than Fewest Stock.',
     );
     await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
     // The four Parts tile one sheet only with both doors in one piece, so Simplest Cutting takes two.

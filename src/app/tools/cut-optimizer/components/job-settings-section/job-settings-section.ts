@@ -13,6 +13,18 @@ import { isSheetStrategyId } from '../../sheet-cutting.calc';
 import type { SheetJobSetting, SheetJobSettingsTexts } from '../../job-settings.calc';
 import { readJobSettings, readSheetJobSettings } from '../../job-settings.calc';
 
+/** The translation key of the hint of each Linear Strategy. */
+const STRATEGY_HINTS: Readonly<Record<StrategyId, string>> = {
+  'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.hint',
+  'largest-offcut': 'cutOptimizer.jobSettings.strategy.largestOffcut.hint',
+};
+
+/** The translation key of the hint of each Sheet Strategy. */
+const SHEET_STRATEGY_HINTS: Readonly<Record<SheetStrategyId, string>> = {
+  'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.sheetHint',
+  'simplest-cutting': 'cutOptimizer.jobSettings.strategy.simplestCutting.hint',
+};
+
 /**
  * The job settings of the Cut Optimizer: the Kerf, Trim and minimum Offcut Length of this job,
  * its minimum Offcut Width in a Sheet job, and its Strategy, chosen among those of its Cutting Type
@@ -58,6 +70,13 @@ export class JobSettingsSection {
 
   /** The Strategy a Sheet job's Cutting Plan is built with. */
   readonly sheetStrategy = model.required<SheetStrategyId>();
+
+  /** The translation key of the hint on what the chosen Strategy optimizes. */
+  protected readonly strategyHint = computed(() =>
+    this.cuttingType() === 'sheet'
+      ? SHEET_STRATEGY_HINTS[this.sheetStrategy()]
+      : STRATEGY_HINTS[this.strategy()],
+  );
 
   protected edit(setting: SheetJobSetting, text: string): void {
     this.edits.update((edits) => ({ ...edits, [setting]: text }));

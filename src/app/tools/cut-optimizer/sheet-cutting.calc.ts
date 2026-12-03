@@ -716,11 +716,17 @@ const fewestStock: SheetStrategy = (input) => {
 };
 
 /** A Part in a Strip: how it lies, and its measurements along the Strip (`run`) and across it. */
-interface PieceOfStrip {
+interface PartInStrip {
   readonly part: Part;
   readonly footprint: Footprint;
   readonly run: number;
   readonly depth: number;
+}
+
+/** How a Stock is cut into Strips: the way they run, and the Kerf of each Cut. */
+interface StripCutting {
+  readonly direction: Direction;
+  readonly kerfMillimetres: number;
 }
 
 interface Strip {
@@ -728,7 +734,7 @@ interface Strip {
   readonly depth: number;
   /** Along the Strip, from its start to the end of its last piece. */
   used: number;
-  readonly pieces: PieceOfStrip[];
+  readonly pieces: PartInStrip[];
 }
 
 /** A rectangle's measurements along Strips running `direction` (`run`) and across them (`depth`). */
@@ -740,7 +746,7 @@ function runAndDepth(
 }
 
 /** The Part as it lies in Strips running `direction`: its run along them and its depth across. */
-function inStrip(part: Part, footprint: Footprint, direction: Direction): PieceOfStrip {
+function inStrip(part: Part, footprint: Footprint, direction: Direction): PartInStrip {
   return { part, footprint, ...runAndDepth(footprint, direction) };
 }
 
@@ -748,7 +754,7 @@ function inStrip(part: Part, footprint: Footprint, direction: Direction): PieceO
  * The ways the Part may lie in Strips running `direction`, the shallowest first, so that a Part free
  * to turn starts a Strip lying along it.
  */
-function waysInStrip(part: Part, direction: Direction): PieceOfStrip[] {
+function waysInStrip(part: Part, direction: Direction): PartInStrip[] {
   return footprints(part)
     .map((footprint) => inStrip(part, footprint, direction))
     .sort((a, b) => a.depth - b.depth);
@@ -764,12 +770,9 @@ function waysInStrip(part: Part, direction: Direction): PieceOfStrip[] {
 function fillStrips(
   parts: readonly Part[],
   entry: Entry,
-  {
-    direction,
-    kerfMillimetres,
-  }: { readonly direction: Direction; readonly kerfMillimetres: number },
+  { direction, kerfMillimetres }: StripCutting,
 ): Strip[] {
-  const stock = runAndDepth(entry.usable, direction);
+  const usable = runAndDepth(entry.usable, direction);
   const strips: Strip[] = [];
   let depthUsed = 0;
   const deepestFirst = parts
@@ -783,7 +786,7 @@ function fillStrips(
           .filter(
             (piece) =>
               piece.depth <= strip.depth + EPSILON_MILLIMETRES &&
-              strip.used + kerfMillimetres + piece.run <= stock.run + EPSILON_MILLIMETRES,
+              strip.used + kerfMillimetres + piece.run <= usable.run + EPSILON_MILLIMETRES,
           )
           .at(-1),
       }))
@@ -796,8 +799,8 @@ function fillStrips(
     const start = strips.length > 0 ? depthUsed + kerfMillimetres : 0;
     const opening = ways.find(
       (piece) =>
-        piece.run <= stock.run + EPSILON_MILLIMETRES &&
-        start + piece.depth <= stock.depth + EPSILON_MILLIMETRES,
+        piece.run <= usable.run + EPSILON_MILLIMETRES &&
+        start + piece.depth <= usable.depth + EPSILON_MILLIMETRES,
     );
     if (opening !== undefined) {
       strips.push({ depth: opening.depth, used: opening.run, pieces: [opening] });
@@ -831,10 +834,7 @@ function cutOff(
 function cutStrips(
   entry: Entry,
   strips: readonly Strip[],
-  {
-    direction,
-    kerfMillimetres,
-  }: { readonly direction: Direction; readonly kerfMillimetres: number },
+  { direction, kerfMillimetres }: StripCutting,
 ): CutStock {
   const root: Piece = { rectangle: entry.usable };
   const across: Direction = direction === 'along' ? 'across' : 'along';

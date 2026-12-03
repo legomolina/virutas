@@ -120,7 +120,7 @@
       },
       "simplestCutting": {
         "name": "Corte más sencillo",
-        "hint": "Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con los menos cortes posibles. Puede usar más material que «Menos material»."
+        "hint": "Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con el menor número de materiales y después de cortes que puede. Puede usar más material que «Menos material»."
       }
     }
   },
