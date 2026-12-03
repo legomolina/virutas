@@ -205,6 +205,8 @@ interface CutStock {
   readonly root: Piece;
   /** In the order they were placed. */
   readonly parts: readonly Part[];
+  /** The order to make the Cuts in, when not each piece's Cuts in turn (see `cutSequence`). */
+  readonly cutSequence?: readonly SheetCut[];
 }
 
 /** One Stock being cut by the fewest Stock Strategy. */
@@ -507,7 +509,7 @@ function toLayout(bin: CutStock, settings: SheetJobSettings): SheetLayout {
             ),
           ],
     ),
-    cutSequence: cutSequence(bin.root),
+    cutSequence: bin.cutSequence ?? cutSequence(bin.root),
     leftovers: pieces
       .filter((piece) => piece.part === undefined)
       .map(({ rectangle }) => ({
@@ -914,9 +916,25 @@ function cutOff(
   return [before, after];
 }
 
+/** A Cut, with its measurement: how far it is from the start of the piece it divides. */
+interface MeasuredCut {
+  readonly cut: SheetCut;
+  readonly measurement: number;
+}
+
+/** The Cuts of a stage at the same measurement next to each other, the largest first. */
+function byMeasurement(cuts: readonly MeasuredCut[]): SheetCut[] {
+  // Stable, so Cuts at the same measurement stay in the order they were made.
+  return [...cuts].sort((a, b) => b.measurement - a.measurement).map(({ cut }) => cut);
+}
+
 /**
  * Cuts one Stock of `entry` into its Strips running `direction`, each Strip across into its pieces,
- * and each piece once more, running `direction`, when its Part is narrower than the Strip.
+ * and each piece once more, running `direction`, when its Part is narrower than the Strip. The
+ * deepest Strips come first, and the longest pieces first in each Strip, so that the Cut Sequence
+ * can go stage by stage: every Strip, then every Cut across a Strip, then every freeing Cut; within
+ * a stage, the Cuts at the same measurement together, the largest first. As each Strip and each
+ * piece is cut from what the Cut before it left, its Cuts keep that order.
  */
 function cutStrips(
   entry: Entry,
@@ -925,25 +943,36 @@ function cutStrips(
 ): CutStock {
   const root: Piece = { rectangle: entry.usable };
   const across: Direction = direction === 'along' ? 'across' : 'along';
+  const stripCuts: MeasuredCut[] = [];
+  const acrossCuts: MeasuredCut[] = [];
+  const freeingCuts: MeasuredCut[] = [];
+  /** Cuts `piece` (see `cutOff`), adding the Cut, if it makes one, to the Cuts of its stage. */
+  const cutInStage = (
+    piece: Piece,
+    at: { readonly direction: Direction; readonly size: number },
+    stageCuts: MeasuredCut[],
+  ): [Piece, Piece | undefined] => {
+    const pieces = cutOff(piece, at, kerfMillimetres);
+    if (piece.split !== undefined) {
+      stageCuts.push({ cut: piece.split.cut, measurement: at.size });
+    }
+    return pieces;
+  };
   let rest: Piece | undefined = root;
-  for (const strip of strips) {
+  for (const strip of [...strips].sort((a, b) => b.depth - a.depth)) {
     // Each Strip was fitted into what is left of the Stock, and each piece into what is left of
-    // its Strip.
-    const [stripPiece, afterStrip] = cutOff(
-      rest!,
-      { direction, size: strip.depth },
-      kerfMillimetres,
-    );
+    // its Strip, so they still fit in any order.
+    const [stripPiece, afterStrip] = cutInStage(rest!, { direction, size: strip.depth }, stripCuts);
     rest = afterStrip;
     let restOfStrip: Piece | undefined = stripPiece;
-    for (const { part, footprint, run, depth } of strip.pieces) {
-      const [piece, afterPiece] = cutOff(
+    for (const { part, footprint, run, depth } of [...strip.pieces].sort((a, b) => b.run - a.run)) {
+      const [piece, afterPiece] = cutInStage(
         restOfStrip!,
         { direction: across, size: run },
-        kerfMillimetres,
+        acrossCuts,
       );
       restOfStrip = afterPiece;
-      const [freed] = cutOff(piece, { direction, size: depth }, kerfMillimetres);
+      const [freed] = cutInStage(piece, { direction, size: depth }, freeingCuts);
       freed.part = { part, footprint };
     }
   }
@@ -951,6 +980,12 @@ function cutStrips(
     entry,
     root,
     parts: strips.flatMap((strip) => strip.pieces.map((piece) => piece.part)),
+    // The Strips are cut deepest first, each from what the one before it left.
+    cutSequence: [
+      ...stripCuts.map((measured) => measured.cut),
+      ...byMeasurement(acrossCuts),
+      ...byMeasurement(freeingCuts),
+    ],
   };
 }
 
@@ -1031,7 +1066,8 @@ function simplestCost(candidate: Candidate, layouts: readonly SheetLayout[]): nu
  * then as few Stock and Cuts as possible, then as the fewest Stock Strategy (see `simplestCost`).
  * Packs the Stock one at a time, the Strips of each running whichever way suits it (see
  * `fillStock`); tries the plan also moved onto the smallest Stock that holds each layout, and keeps
- * the cheaper, the first between equals. Deterministic; not guaranteed optimal.
+ * the cheaper, the first between equals. The Cut Sequence of each Stock goes stage by stage (see
+ * `cutStrips`). Deterministic; not guaranteed optimal.
  */
 const simplestCutting: SheetStrategy = (input) => {
   const planning = toPlanning(input);
