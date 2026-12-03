@@ -116,7 +116,8 @@
       },
       "largestOffcut": {
         "name": "Retal más grande",
-        "hint": "Usa el menor número de materiales posible y después conserva el retal más largo, aunque sea de un material más largo."
+        "hint": "Usa el menor número de materiales posible y después conserva el retal más largo, aunque sea de un material más largo.",
+        "sheetHint": "Usa el menor número de materiales posible y después conserva el retal más grande, aunque sea de un material más grande."
       }
     }
   },

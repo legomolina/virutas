@@ -782,14 +782,188 @@ describe('planSheetCuts', () => {
 
     expect(plan(stock, cutList)).toEqual(plan(stock, cutList));
   });
+
+  describe('the Largest Offcut Strategy', () => {
+    const largestOffcut: Partial<SheetJobSettings> = {
+      kerfMillimetres: 0,
+      strategy: 'largest-offcut',
+    };
+
+    function largestOffcutArea(result: SheetCuttingPlan): number {
+      return Math.max(
+        ...result.totals.offcuts.map(
+          (offcut) => offcut.lengthMillimetres * offcut.widthMillimetres,
+        ),
+      );
+    }
+
+    it('keeps a larger Offcut than Fewest Stock on the same Stock', () => {
+      // One 900 × 900 Part. On the 1000 × 1000 Stock the largest Offcut is 100 × 1000; on the
+      // 2000 × 1000 one, 1100 × 1000.
+      const stock = [sheet(1000, 1000), sheet(2000, 1000)];
+      const cutList = [part(900, 900)];
+
+      const fewestStock = plan(stock, cutList, { ...largestOffcut, strategy: 'fewest-stock' });
+      const result = plan(stock, cutList, largestOffcut);
+
+      expect(stockEntries(fewestStock)).toEqual([0]);
+      expect(largestOffcutArea(fewestStock)).toBe(100_000);
+      expect(stockEntries(result)).toEqual([1]);
+      expect(only(result).leftovers).toEqual([
+        { kind: 'offcut', rectangle: rectangle([0, 900, 900, 100]) },
+        { kind: 'offcut', rectangle: rectangle([900, 0, 1100, 1000]) },
+      ]);
+    });
+
+    it.each([
+      ['on hand', 2],
+      ['to buy', undefined],
+    ])(
+      'never uses one more Stock %s to keep a larger Offcut',
+      (_, quantity: number | undefined) => {
+        // The 700 × 700 Part cut free along first leaves a 1000 × 300 strip that holds the
+        // 1000 × 300 Part: one Stock, whose largest Offcut is 300 × 700. Cut free across first, the
+        // strip is 300 × 1000 and the second Part needs a Stock of its own, with a 1000 × 700 Offcut.
+        const result = plan(
+          [sheet(1000, 1000, quantity)],
+          [part(700, 700), part(1000, 300)],
+          largestOffcut,
+        );
+
+        expect(result.layouts.map(describeParts)).toEqual([['0,0 700x700', '0,700 1000x300']]);
+        expect(result.layouts[0].leftovers).toEqual([
+          { kind: 'offcut', rectangle: rectangle([700, 0, 300, 700]) },
+        ]);
+      },
+    );
+
+    it('uses the Stock on hand before Stock to buy, even when a bought Stock keeps a larger Offcut', () => {
+      const result = plan(
+        [sheet(2440, 1220), sheet(1000, 600, 1)],
+        [part(900, 500)],
+        largestOffcut,
+      );
+
+      expect(stockEntries(result)).toEqual([1]);
+    });
+
+    it('swaps the Stock of two layouts when that keeps a larger Offcut', () => {
+      // No Stock holds both Parts. The 1200 × 900 Part on the 2000 × 1000 Stock keeps 800 × 1000;
+      // the 900 × 900 one there keeps 1100 × 1000, with the larger Part on the 1500 × 1000 Stock.
+      const result = plan(
+        [sheet(1000, 1000, 1), sheet(1500, 1000, 1), sheet(2000, 1000, 1)],
+        [part(1200, 900), part(900, 900)],
+        largestOffcut,
+      );
+
+      expect(result.layouts.map(describeParts)).toEqual([['0,0 1200x900'], ['0,0 900x900']]);
+      expect(stockEntries(result)).toEqual([1, 2]);
+      expect(largestOffcutArea(result)).toBe(1_100_000);
+    });
+
+    it('keeps to the quantity on hand, even when one Stock would keep a larger Offcut', () => {
+      // Only the 2000 × 1000 Stock holds the 1600 × 900 Part, so the 900 × 900 one stays on the
+      // 1500 × 1000 Stock, though it would keep more on a second 2000 × 1000 one.
+      const result = plan(
+        [sheet(1500, 1000, 1), sheet(2000, 1000, 1)],
+        [part(1600, 900), part(900, 900)],
+        largestOffcut,
+      );
+
+      expect(result.layouts.map(describeParts)).toEqual([['0,0 1600x900'], ['0,0 900x900']]);
+      expect(stockEntries(result)).toEqual([1, 0]);
+    });
+
+    it('cuts the Parts of each Stock free in the order that keeps the larger Offcuts', () => {
+      // Each Part needs a Stock of its own. The 600 × 900 Part keeps 400 × 1000 cut free across
+      // first (else 400 × 900); the 900 × 650 one keeps 1000 × 350 cut free along first (else
+      // 900 × 350). Cutting both the same way gives up one of those.
+      const result = plan([sheet(1000, 1000, 2)], [part(600, 900), part(900, 650)], largestOffcut);
+
+      expect(result.layouts.map(describeParts)).toEqual([['0,0 900x650'], ['0,0 600x900']]);
+      expect(result.layouts.map((layout) => layout.cutSequence[0].direction)).toEqual([
+        'along',
+        'across',
+      ]);
+      expect(result.totals.offcuts).toEqual([
+        { lengthMillimetres: 100, widthMillimetres: 650 },
+        { lengthMillimetres: 1000, widthMillimetres: 350 },
+        { lengthMillimetres: 600, widthMillimetres: 100 },
+        { lengthMillimetres: 400, widthMillimetres: 1000 },
+      ]);
+    });
+
+    it.each([
+      // 250 × 200 left: shorter than the 300 mm Minimum Offcut Length.
+      ['Length', sheet(1250, 200), part(1000, 200)],
+      // 1000 × 50 left: narrower than the 100 mm Minimum Offcut Width.
+      ['Width', sheet(1000, 550), part(1000, 500)],
+    ])(
+      'does not count a leftover below the Minimum Offcut %s as an Offcut, so takes the smaller Stock',
+      (_, larger, cut) => {
+        const smaller = sheet(cut.lengthMillimetres, cut.widthMillimetres);
+
+        const result = plan([smaller, larger], [cut], largestOffcut);
+
+        expect(stockEntries(result)).toEqual([0]);
+        expect(only(result).leftovers).toEqual([]);
+      },
+    );
+
+    it('keeps the Length of a Part that Follows Grain along the grain, even when turning it keeps a larger Offcut', () => {
+      // Turned, the 600 × 300 Part fills the Width and leaves 700 × 600; along the grain, at best
+      // 1000 × 300.
+      const free = only(
+        plan([sheet(1000, 600)], [part(600, 300, { followsGrain: false })], largestOffcut),
+      );
+      const withGrain = only(plan([sheet(1000, 600)], [part(600, 300)], largestOffcut));
+
+      expect(describeParts(free)).toEqual(['0,0 300x600 turned']);
+      expect(describeParts(withGrain)).toEqual(['0,0 600x300']);
+      expect(withGrain.leftovers).toEqual([
+        { kind: 'offcut', rectangle: rectangle([600, 0, 400, 300]) },
+        { kind: 'offcut', rectangle: rectangle([0, 300, 1000, 300]) },
+      ]);
+    });
+
+    it('places every Part that can be placed, even when leaving one out keeps a larger Offcut', () => {
+      // Cutting the 700 × 700 Part free across first keeps a 300 × 1000 Offcut but leaves no room
+      // for the 1000 × 300 Part on the only Stock.
+      const result = plan(
+        [sheet(1000, 1000, 1)],
+        [part(700, 700), part(1000, 300), part(1100, 100)],
+        largestOffcut,
+      );
+
+      expect(result.layouts.map(describeParts)).toEqual([['0,0 700x700', '0,700 1000x300']]);
+      expect(result.unplacedParts).toEqual([
+        { cutListEntryIndex: 2, lengthMillimetres: 1100, widthMillimetres: 100, reason: 'too-big' },
+      ]);
+    });
+
+    it('returns the same Cutting Plan for the same input', () => {
+      const stock = Object.freeze(
+        [sheet(2440, 1220), sheet(1200, 600, 2)].map((entry) => Object.freeze(entry)),
+      );
+      const cutList = Object.freeze(
+        [
+          part(720, 560, { quantity: 4, followsGrain: false }),
+          part(1200, 300, { quantity: 3, name: 'rail' }),
+          part(400, 380, { quantity: 6, followsGrain: false }),
+        ].map((entry) => Object.freeze(entry)),
+      );
+
+      expect(plan(stock, cutList, largestOffcut)).toEqual(plan(stock, cutList, largestOffcut));
+    });
+  });
 });
 
 describe('isSheetStrategyId', () => {
-  it('accepts the fewest Stock Strategy', () => {
-    expect(isSheetStrategyId('fewest-stock')).toBe(true);
+  it.each(['fewest-stock', 'largest-offcut'])('accepts the Sheet Strategy %j', (value) => {
+    expect(isSheetStrategyId(value)).toBe(true);
   });
 
-  it.each(['largest-offcut', '', 'toString', 'constructor'])('rejects %j', (value) => {
+  it.each(['simplest-cutting', '', 'toString', 'constructor'])('rejects %j', (value) => {
     expect(isSheetStrategyId(value)).toBe(false);
   });
 });
