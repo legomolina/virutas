@@ -2437,11 +2437,51 @@ describe('CutOptimizerPage', () => {
       const strategy = strategySelect(fixture);
       expect([...strategy.options].map((option) => option.textContent.trim())).toEqual([
         'Fewest Stock',
+        'Simplest Cutting',
       ]);
       expect(strategy.value).toBe('fewest-stock');
       expect(description(fixture, strategy)).toEqual([
         'Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts.',
       ]);
+    });
+
+    it('describes Simplest Cutting when it is chosen in a Sheet job', async () => {
+      const fixture = await renderOn('sheet');
+
+      await chooseStrategy(fixture, 'simplest-cutting');
+
+      expect(strategySelect(fixture).value).toBe('simplest-cutting');
+      expect(description(fixture, strategySelect(fixture))).toEqual([
+        'Cuts each Stock into Strips, each Strip across into pieces, and each piece at most once more to free its Part, with as few Cuts as possible. It may use more Stock than Fewest Stock.',
+      ]);
+      await expectNoAxeViolations(root(fixture));
+    });
+
+    it('offers Simplest Cutting in Spanish', async () => {
+      const fixture = await renderOn('sheet');
+      TestBed.inject(TranslocoService).setActiveLang('es');
+      await fixture.whenStable();
+
+      await chooseStrategy(fixture, 'simplest-cutting');
+
+      const strategy = strategySelect(fixture);
+      expect([...strategy.options].map((option) => option.textContent.trim())).toEqual([
+        'Menos material',
+        'Corte más sencillo',
+      ]);
+      expect(description(fixture, strategy)).toEqual([
+        'Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con los menos cortes posibles. Puede usar más material que «Menos material».',
+      ]);
+    });
+
+    it('starts a new Sheet job on Fewest Stock', async () => {
+      const fixture = await renderOn('sheet');
+      await chooseStrategy(fixture, 'simplest-cutting');
+
+      await choose(fixture, 'Linear');
+      await choose(fixture, 'Sheet');
+
+      expect(strategySelect(fixture).value).toBe('fewest-stock');
     });
 
     it('starts a new Linear job on Fewest Stock', async () => {

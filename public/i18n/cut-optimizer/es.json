@@ -117,6 +117,10 @@
       "largestOffcut": {
         "name": "Retal más grande",
         "hint": "Usa el menor número de materiales posible y después conserva el retal más largo, aunque sea de un material más largo."
+      },
+      "simplestCutting": {
+        "name": "Corte más sencillo",
+        "hint": "Corta cada material en tiras, cada tira a lo ancho en trozos y cada trozo como mucho una vez más para sacar su pieza, con los menos cortes posibles. Puede usar más material que «Menos material»."
       }
     }
   },

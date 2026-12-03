@@ -256,6 +256,38 @@ describe('CutOptimizerPage, Sheet Cutting Plan', () => {
     );
   });
 
+  it('is built with Simplest Cutting when it is chosen, and names it', async () => {
+    // A 1000 × 1000 sheet holds the four Parts only with two of them in one piece, which Simplest
+    // Cutting never does, so it takes a second sheet.
+    const fixture = await render();
+    await fill(
+      fixture,
+      [['1000', '1000', '']],
+      [
+        { name: 'side', length: '400', width: '1000', quantity: '1', followsGrain: true },
+        { name: 'top', length: '600', width: '500', quantity: '1', followsGrain: true },
+        { name: 'door', length: '300', width: '500', quantity: '2', followsGrain: true },
+      ],
+    );
+    await setJobSettings(fixture, {
+      kerf: '0',
+      trim: '0',
+      offcutLength: '300',
+      offcutWidth: '200',
+    });
+    const strategy = root(fixture).querySelector<HTMLSelectElement>('section#job-settings select')!;
+
+    strategy.value = 'simplest-cutting';
+    strategy.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    await generate(fixture);
+
+    expect(totals(fixture)[0]).toEqual(['Stock used', '2 in total', '2 × 1000 mm × 1000 mm']);
+    expect(textOf(plan(fixture).querySelector('#plan-settings'))).toBe(
+      'Kerf 0 mm · Trim 0 mm at each edge · Minimum Offcut 300 mm × 200 mm · Strategy: Simplest Cutting',
+    );
+  });
+
   it('lists the Parts of each layout by letter in Cut List order, saying which are turned', async () => {
     const fixture = await render();
     await fill(fixture, [['1200', '800', '']], SIDE_AND_SHELF);

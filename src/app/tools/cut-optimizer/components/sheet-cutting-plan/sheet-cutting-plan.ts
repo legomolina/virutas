@@ -102,6 +102,7 @@ function partLine(count: number, turned: number): PartLine {
 /** The translation key of each Strategy's name. */
 const STRATEGY_NAMES: Readonly<Record<SheetStrategyId, string>> = {
   'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.name',
+  'simplest-cutting': 'cutOptimizer.jobSettings.strategy.simplestCutting.name',
 };
 
 /**
