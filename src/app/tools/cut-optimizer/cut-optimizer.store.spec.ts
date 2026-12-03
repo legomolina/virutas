@@ -304,22 +304,66 @@ describe('CutOptimizerStore', () => {
         stock: store.stock(),
         cutList: store.cutList(),
         jobSettingsEdits: store.jobSettingsEdits(),
-        strategy: store.strategy(),
-        sheetStrategy: store.sheetStrategy(),
         generated: store.generated(),
       }).toEqual({
         cuttingType: 'sheet',
         stock: [{ id: 1, length: '', quantity: '' }],
         cutList: [{ id: 1, name: '', length: '', quantity: '' }],
         jobSettingsEdits: {},
-        strategy: 'fewest-stock',
-        sheetStrategy: 'fewest-stock',
         generated: undefined,
       });
       expect(store.generated()).toBeUndefined();
       expect(TestBed.inject(SettingsStore).cuttingType()).toBe('sheet');
     });
+  });
 
+  describe('Strategy', () => {
+    it('starts on Fewest Stock for both Cutting Types', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+
+      expect([store.strategy(), store.sheetStrategy()]).toEqual(['fewest-stock', 'fewest-stock']);
+    });
+
+    it('starts on the Strategy last chosen for the Cutting Type', () => {
+      TestBed.inject(SettingsStore).setLinearStrategy('largest-offcut');
+
+      expect(TestBed.inject(CutOptimizerStore).strategy()).toBe('largest-offcut');
+    });
+
+    it('saves the Strategy chosen, and the next Job on that Cutting Type starts with it', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+
+      store.setStrategy('largest-offcut');
+      store.startJob('sheet');
+      store.startJob('linear');
+
+      expect(store.strategy()).toBe('largest-offcut');
+      expect(TestBed.inject(SettingsStore).linearStrategy()).toBe('largest-offcut');
+    });
+
+    it('leaves the Sheet default alone when a Linear Strategy is chosen', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setStrategy('largest-offcut');
+
+      store.startJob('sheet');
+
+      expect(store.sheetStrategy()).toBe('fewest-stock');
+      expect(TestBed.inject(SettingsStore).sheetStrategy()).toBe('fewest-stock');
+    });
+
+    it('starts each new Job on the saved default, not on the Strategy of the Job before', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setStrategy('largest-offcut');
+      // Changed in another tab: only the saved default knows.
+      TestBed.inject(SettingsStore).setLinearStrategy('fewest-stock');
+
+      store.startJob('linear');
+
+      expect(store.strategy()).toBe('fewest-stock');
+    });
+  });
+
+  describe('Cutting Type, going back', () => {
     it('clears the Sheet job too when going back to Linear', () => {
       const store = TestBed.inject(CutOptimizerStore);
       // Typed before the Sheet job started: it must not come back with the new Linear job.

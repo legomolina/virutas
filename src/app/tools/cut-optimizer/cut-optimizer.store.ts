@@ -63,8 +63,8 @@ export type GeneratedPlan = (
 /**
  * The Cut Optimizer job: its Cutting Type, the Stock, Cut List and job settings as typed, and the
  * last Cutting Plan. It lives in memory for the browser session: it survives leaving the Tool and
- * coming back, not a reload, and nothing is written to browser storage. Only the Cutting Type is
- * remembered, as a Setting, for the next visit.
+ * coming back, not a reload, and nothing of it is written to browser storage. Only the Cutting
+ * Type and the Strategy of each Cutting Type are remembered, as Settings, for the next job.
  */
 @Service()
 export class CutOptimizerStore {
@@ -81,8 +81,8 @@ export class CutOptimizerStore {
     emptySheetCutListEntry([]),
   ]);
   private readonly jobSettingsEditsState = signal<JobSettingsEdits>({});
-  private readonly strategyState = signal<StrategyId>('fewest-stock');
-  private readonly sheetStrategyState = signal<SheetStrategyId>('fewest-stock');
+  private readonly strategyState = signal<StrategyId>(this.settings.linearStrategy());
+  private readonly sheetStrategyState = signal<SheetStrategyId>(this.settings.sheetStrategy());
   private readonly generatedState = signal<GeneratedPlan | undefined>(undefined);
 
   /** Whether this job cuts boards and battens (Linear) or sheet goods (Sheet). */
@@ -103,10 +103,10 @@ export class CutOptimizerStore {
   /** The job settings changed in this job, as typed; the others follow the defaults. */
   readonly jobSettingsEdits = this.jobSettingsEditsState.asReadonly();
 
-  /** The Strategy a Linear job's Cutting Plan is built with; a new job starts on Fewest Stock. */
+  /** The Strategy a Linear job's Cutting Plan is built with; a new job starts on the one chosen last. */
   readonly strategy = this.strategyState.asReadonly();
 
-  /** The Strategy a Sheet job's Cutting Plan is built with; a new job starts on Fewest Stock. */
+  /** The Strategy a Sheet job's Cutting Plan is built with; a new job starts on the one chosen last. */
   readonly sheetStrategy = this.sheetStrategyState.asReadonly();
 
   /** The last Cutting Plan generated, with its input, if any. */
@@ -162,8 +162,8 @@ export class CutOptimizerStore {
     this.sheetStockState.set([emptySheetStockEntry([])]);
     this.sheetCutListState.set([emptySheetCutListEntry([])]);
     this.jobSettingsEditsState.set({});
-    this.strategyState.set('fewest-stock');
-    this.sheetStrategyState.set('fewest-stock');
+    this.strategyState.set(this.settings.linearStrategy());
+    this.sheetStrategyState.set(this.settings.sheetStrategy());
     this.generatedState.set(undefined);
   }
 
@@ -187,11 +187,15 @@ export class CutOptimizerStore {
     this.jobSettingsEditsState.set(edits);
   }
 
+  /** Sets the Strategy of a Linear job, and saves it as the one the next Linear job starts with. */
   setStrategy(strategy: StrategyId): void {
+    this.settings.setLinearStrategy(strategy);
     this.strategyState.set(strategy);
   }
 
+  /** Sets the Strategy of a Sheet job, and saves it as the one the next Sheet job starts with. */
   setSheetStrategy(strategy: SheetStrategyId): void {
+    this.settings.setSheetStrategy(strategy);
     this.sheetStrategyState.set(strategy);
   }
 

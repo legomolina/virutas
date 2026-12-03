@@ -1,4 +1,3 @@
-import type { ElementRef } from '@angular/core';
 import {
   afterNextRender,
   Component,
@@ -15,17 +14,18 @@ import { Button } from '../../shared/ui/button/button';
 import { Dialog } from '../../shared/ui/dialog/dialog';
 import { Icon } from '../../shared/ui/icon/icon';
 
-let nextId = 0;
-
 /**
  * The "Install Virutas" dialog (design system: InstallDialog, ADR 0009), opened
  * on demand from the site header: bind `[(open)]`. Under a one-line benefit it
- * shows one Install method: the browser's prompt behind an Install button when
- * the browser offers one, or else that this browser cannot install apps.
+ * shows the Install method for this browser (`InstallStore.method`): the
+ * browser's prompt behind an Install button when the browser offers one, or
+ * else the numbered steps for this browser, or that it cannot install apps,
+ * closed with a Done button.
  *
- * Accepted, it closes, confirms it in a toast and emits `installed`. Dismissed,
- * it stays open and, as the prompt cannot be shown twice, says this browser
- * cannot install apps until the browser offers the prompt again.
+ * Accepted, the prompt closes the dialog, confirms it in a toast and emits
+ * `installed`. Dismissed, the dialog stays open and, as the prompt cannot be
+ * shown twice, shows the browser-menu steps, with focus on its heading, until
+ * the browser offers the prompt again.
  */
 @Component({
   selector: 'wt-install-dialog',
@@ -40,9 +40,7 @@ export class InstallDialog {
 
   private readonly injector = inject(Injector);
 
-  private readonly cannotInstall = viewChild<ElementRef<HTMLElement>>('cannotInstall');
-
-  protected readonly cannotInstallId = `wt-install-dialog-${String(nextId++)}-cannot-install`;
+  private readonly dialog = viewChild.required(Dialog);
 
   /** Whether the dialog is open. */
   readonly open = model(false);
@@ -61,11 +59,11 @@ export class InstallDialog {
       this.open.set(false);
       this.installed.emit();
     } else {
-      // The Install button that had focus is gone: give it to the text that replaced it.
+      // The Install button that had focus is gone: read the dialog on from its heading.
       afterNextRender(
         {
           read: () => {
-            this.cannotInstall()?.nativeElement.focus();
+            this.dialog().focusHeading();
           },
         },
         { injector: this.injector },

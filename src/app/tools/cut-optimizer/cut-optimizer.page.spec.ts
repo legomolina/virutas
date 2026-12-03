@@ -2486,14 +2486,14 @@ describe('CutOptimizerPage', () => {
       await expectNoAxeViolations(root(fixture));
     });
 
-    it('starts a new Linear job on Fewest Stock', async () => {
+    it('starts a new Linear job on the Strategy chosen last for Linear', async () => {
       const fixture = await renderOn('linear');
       await chooseStrategy(fixture, 'largest-offcut');
 
       await choose(fixture, 'Sheet');
       await choose(fixture, 'Linear');
 
-      expect(strategySelect(fixture).value).toBe('fewest-stock');
+      expect(strategySelect(fixture).value).toBe('largest-offcut');
     });
 
     it('says the Linear job settings come from the Linear defaults', async () => {

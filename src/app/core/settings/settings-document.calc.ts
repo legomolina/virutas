@@ -6,9 +6,11 @@ import { isLang } from '../i18n/langs';
 import type {
   CutOptimizerDefaults,
   CuttingType,
+  LinearStrategy,
   SheetCutOptimizerDefaults,
+  SheetStrategy,
 } from './cut-optimizer-defaults.calc';
-import { isCuttingType } from './cut-optimizer-defaults.calc';
+import { isCuttingType, isLinearStrategy, isSheetStrategy } from './cut-optimizer-defaults.calc';
 
 /** A Theme the woodworker can choose and have saved: System is the lack of a choice, not one. */
 export type ChosenTheme = 'light' | 'dark';
@@ -35,6 +37,10 @@ export interface ChosenSettings {
   readonly linear?: Partial<CutOptimizerDefaults>;
   /** The Cut Optimizer defaults chosen for Sheet. */
   readonly sheet?: Partial<SheetCutOptimizerDefaults>;
+  /** The Strategy last chosen for Linear Jobs. */
+  readonly linearStrategy?: LinearStrategy;
+  /** The Strategy last chosen for Sheet Jobs. */
+  readonly sheetStrategy?: SheetStrategy;
 }
 
 /** The chosen Settings as they are saved: versioned, each Tool's defaults grouped under the Tool. */
@@ -46,8 +52,8 @@ export interface SettingsDocument {
   readonly theme?: ChosenTheme;
   readonly cutOptimizer?: {
     readonly cuttingType?: CuttingType;
-    readonly linear?: Partial<CutOptimizerDefaults>;
-    readonly sheet?: Partial<SheetCutOptimizerDefaults>;
+    readonly linear?: Partial<CutOptimizerDefaults> & { readonly strategy?: LinearStrategy };
+    readonly sheet?: Partial<SheetCutOptimizerDefaults> & { readonly strategy?: SheetStrategy };
   };
 }
 
@@ -103,8 +109,15 @@ const SHEET_KEYS = [...LINEAR_KEYS, 'minimumOffcutWidthMillimetres'] as const;
 /** The document to save for the Settings the woodworker chose, leaving out every value they did not. */
 export function settingsDocument(chosen: ChosenSettings): SettingsDocument {
   const { unitSystem, imperialPrecision, language, theme, cuttingType } = chosen;
-  const linear = chosenLengths({ ...chosen.linear }, LINEAR_KEYS);
-  const sheet = chosenLengths({ ...chosen.sheet }, SHEET_KEYS);
+  const { linearStrategy, sheetStrategy } = chosen;
+  const linear = {
+    ...chosenLengths({ ...chosen.linear }, LINEAR_KEYS),
+    ...(isLinearStrategy(linearStrategy) ? { strategy: linearStrategy } : {}),
+  };
+  const sheet = {
+    ...chosenLengths({ ...chosen.sheet }, SHEET_KEYS),
+    ...(isSheetStrategy(sheetStrategy) ? { strategy: sheetStrategy } : {}),
+  };
   const cutOptimizer = {
     ...(cuttingType === undefined ? {} : { cuttingType }),
     ...(hasKeys(linear) ? { linear } : {}),
@@ -146,7 +159,10 @@ export function chosenSettings(saved: unknown): ChosenSettings {
     outdated ? cutOptimizer : group(cutOptimizer['linear']),
     LINEAR_KEYS,
   );
-  const sheet = chosenLengths(outdated ? {} : group(cutOptimizer['sheet']), SHEET_KEYS);
+  const sheetGroup = outdated ? {} : group(cutOptimizer['sheet']);
+  const sheet = chosenLengths(sheetGroup, SHEET_KEYS);
+  const linearStrategy = outdated ? undefined : group(cutOptimizer['linear'])['strategy'];
+  const sheetStrategy = sheetGroup['strategy'];
   return {
     ...(isUnitSystem(unitSystem) ? { unitSystem } : {}),
     ...(isImperialPrecision(imperialPrecision) ? { imperialPrecision } : {}),
@@ -155,5 +171,7 @@ export function chosenSettings(saved: unknown): ChosenSettings {
     ...(isCuttingType(cuttingType) ? { cuttingType } : {}),
     ...(hasKeys(linear) ? { linear } : {}),
     ...(hasKeys(sheet) ? { sheet } : {}),
+    ...(isLinearStrategy(linearStrategy) ? { linearStrategy } : {}),
+    ...(isSheetStrategy(sheetStrategy) ? { sheetStrategy } : {}),
   };
 }

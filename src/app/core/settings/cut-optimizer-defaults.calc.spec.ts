@@ -1,9 +1,29 @@
 import {
   cutOptimizerDefaults,
   DEFAULT_CUTTING_TYPE,
+  DEFAULT_STRATEGY,
   isCuttingType,
+  isLinearStrategy,
+  isSheetStrategy,
   sheetCutOptimizerDefaults,
 } from './cut-optimizer-defaults.calc';
+
+describe('Strategy', () => {
+  it('starts on Fewest Stock, which every Cutting Type offers', () => {
+    expect(DEFAULT_STRATEGY).toBe('fewest-stock');
+    expect(isLinearStrategy(DEFAULT_STRATEGY)).toBe(true);
+    expect(isSheetStrategy(DEFAULT_STRATEGY)).toBe(true);
+  });
+
+  it('offers Largest Offcut for Linear only, and none that is unknown', () => {
+    expect(isLinearStrategy('largest-offcut')).toBe(true);
+    expect(isSheetStrategy('largest-offcut')).toBe(false);
+    expect(isLinearStrategy('simplest-cutting')).toBe(false);
+    expect(isLinearStrategy(undefined)).toBe(false);
+    expect(isSheetStrategy('simplest-cutting')).toBe(false);
+    expect(isSheetStrategy(1)).toBe(false);
+  });
+});
 
 describe('cutOptimizerDefaults', () => {
   it('is a 3 mm Kerf, no Trim and a 300 mm minimum Offcut length under Metric', () => {
