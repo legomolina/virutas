@@ -657,7 +657,7 @@ function scored(candidate: Candidate, { settings, cost }: Search): Scored {
  */
 function restockings({ bins, unplaced }: Candidate, { methods }: Search): Candidate[] {
   /** The Bins with the one at each position of `changes` replaced; none when a Part did not fit. */
-  const replaced = (changes: readonly (readonly [number, Bin | undefined])[]): Candidate[] => {
+  const replaced = (changes: readonly (readonly [number, CutStock | undefined])[]): Candidate[] => {
     const replacements = new Map(changes);
     return [...replacements.values()].includes(undefined)
       ? []

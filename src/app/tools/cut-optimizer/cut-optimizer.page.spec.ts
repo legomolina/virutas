@@ -2500,14 +2500,14 @@ describe('CutOptimizerPage', () => {
       await expectNoAxeViolations(root(fixture));
     });
 
-    it('starts a new Sheet job on Fewest Stock', async () => {
+    it('starts a new Sheet job on the Strategy chosen last for Sheet', async () => {
       const fixture = await renderOn('sheet');
       await chooseStrategy(fixture, 'simplest-cutting');
 
       await choose(fixture, 'Linear');
       await choose(fixture, 'Sheet');
 
-      expect(strategySelect(fixture).value).toBe('fewest-stock');
+      expect(strategySelect(fixture).value).toBe('simplest-cutting');
     });
 
     it('starts a new Linear job on the Strategy chosen last for Linear', async () => {

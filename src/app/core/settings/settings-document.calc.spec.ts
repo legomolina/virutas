@@ -366,9 +366,14 @@ describe('Strategy in the settings document', () => {
     ).toStrictEqual({ linearStrategy: 'largest-offcut' });
   });
 
+  it('keeps a saved Simplest Cutting for Sheet', () => {
+    expect(
+      chosenSettings({ version: 2, cutOptimizer: { sheet: { strategy: 'simplest-cutting' } } }),
+    ).toStrictEqual({ sheetStrategy: 'simplest-cutting' });
+  });
+
   it.each([
     ['unknown', 'cheapest'],
-    ['not offered for Sheet', 'simplest-cutting'],
     ['a number', 1],
     ['null', null],
   ])('ignores a saved Sheet Strategy that is %s', (_description, strategy) => {
@@ -387,7 +392,7 @@ describe('Strategy in the settings document', () => {
     expect(
       settingsDocument({
         linearStrategy: 'simplest-cutting' as never,
-        sheetStrategy: 'simplest-cutting' as never,
+        sheetStrategy: 'cheapest' as never,
       }),
     ).toStrictEqual({ version: 2 });
   });

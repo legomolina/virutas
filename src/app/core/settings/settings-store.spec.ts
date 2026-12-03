@@ -763,7 +763,7 @@ describe('SettingsStore', () => {
           store.setLinearStrategy('simplest-cutting' as LinearStrategy);
         }).toThrow(RangeError);
         expect(() => {
-          store.setSheetStrategy('simplest-cutting' as SheetStrategy);
+          store.setSheetStrategy('cheapest' as SheetStrategy);
         }).toThrow(RangeError);
         expect(store.linearStrategy()).toBe('fewest-stock');
         expect(store.sheetStrategy()).toBe('fewest-stock');
