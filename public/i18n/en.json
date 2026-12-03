@@ -46,6 +46,49 @@
     "heading": "Install Virutas",
     "benefit": "Virutas opens in its own window, like any other app, and works offline in the shop.",
     "button": "Install",
+    "done": "Done",
+    "or": "or",
+    "ios": {
+      "share": "In the browser's toolbar, tap",
+      "addToHomeScreen": "Scroll down and tap",
+      "confirm": "To confirm, tap",
+      "controls": {
+        "share": "Share",
+        "addToHomeScreen": "Add to Home Screen",
+        "add": "Add"
+      }
+    },
+    "macSafari": {
+      "file": "In the menu bar, open",
+      "addToDock": "Choose",
+      "confirm": "To confirm, click",
+      "controls": {
+        "file": "File",
+        "addToDock": "Add to Dock…",
+        "add": "Add"
+      }
+    },
+    "firefoxAndroid": {
+      "menu": "In the browser's toolbar, tap the menu button",
+      "install": "Tap",
+      "controls": {
+        "install": "Install",
+        "addToHomeScreen": "Add to Home screen"
+      }
+    },
+    "browserMenu": {
+      "menu": "At the end of the address bar, open the browser menu",
+      "install": "Choose",
+      "computer": "On a computer, it is under",
+      "inChrome": "in Chrome and under",
+      "inEdge": "in Edge.",
+      "controls": {
+        "install": "Install Virutas…",
+        "addToHomeScreen": "Add to Home screen",
+        "chromeMenu": "Cast, save, and share",
+        "edgeMenu": "Apps"
+      }
+    },
     "unsupported": {
       "title": "This browser cannot install apps.",
       "offline": "Virutas still works offline in it, in an ordinary tab.",

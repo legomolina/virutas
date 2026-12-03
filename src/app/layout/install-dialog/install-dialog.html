@@ -1,21 +1,105 @@
 <wt-dialog [heading]="'install.heading' | transloco" [(open)]="open">
   <div>
     <p>{{ 'install.benefit' | transloco }}</p>
-    @if (!installStore.promptAvailable()) {
-      <!-- Focused when it replaces a dismissed prompt's Install button: named, so it is read out. -->
-      <div #cannotInstall tabindex="-1" role="group" [attr.aria-labelledby]="cannotInstallId">
+    <!-- Each <kbd> quotes a control of the browser, as the browser labels it. -->
+    @switch (installStore.method()) {
+      @case ('ios') {
+        <!-- The role keeps the list announced in Safari once its markers are gone. -->
+        <ol role="list">
+          <li>
+            {{ 'install.ios.share' | transloco }}
+            <kbd
+              ><wt-icon name="share" size="sm" />{{ 'install.ios.controls.share' | transloco }}</kbd
+            >.
+          </li>
+          <li>
+            {{ 'install.ios.addToHomeScreen' | transloco }}
+            <kbd
+              ><wt-icon name="square-plus" size="sm" />{{
+                'install.ios.controls.addToHomeScreen' | transloco
+              }}</kbd
+            >.
+          </li>
+          <li>
+            {{ 'install.ios.confirm' | transloco }}
+            <kbd>{{ 'install.ios.controls.add' | transloco }}</kbd
+            >.
+          </li>
+        </ol>
+      }
+      @case ('mac-safari') {
+        <ol role="list">
+          <li>
+            {{ 'install.macSafari.file' | transloco }}
+            <kbd>{{ 'install.macSafari.controls.file' | transloco }}</kbd
+            >.
+          </li>
+          <li>
+            {{ 'install.macSafari.addToDock' | transloco }}
+            <kbd>{{ 'install.macSafari.controls.addToDock' | transloco }}</kbd
+            >.
+          </li>
+          <li>
+            {{ 'install.macSafari.confirm' | transloco }}
+            <kbd>{{ 'install.macSafari.controls.add' | transloco }}</kbd
+            >.
+          </li>
+        </ol>
+      }
+      @case ('firefox-android') {
+        <ol role="list">
+          <li>
+            {{ 'install.firefoxAndroid.menu' | transloco }}
+            <kbd><wt-icon name="ellipsis-vertical" size="sm" /></kbd>.
+          </li>
+          <li>
+            {{ 'install.firefoxAndroid.install' | transloco }}
+            <kbd>{{ 'install.firefoxAndroid.controls.install' | transloco }}</kbd>
+            {{ 'install.or' | transloco }}
+            <kbd>{{ 'install.firefoxAndroid.controls.addToHomeScreen' | transloco }}</kbd
+            >.
+          </li>
+        </ol>
+      }
+      @case ('browser-menu') {
+        <ol role="list">
+          <li>
+            {{ 'install.browserMenu.menu' | transloco }}
+            <kbd><wt-icon name="ellipsis-vertical" size="sm" /></kbd>.
+          </li>
+          <li>
+            {{ 'install.browserMenu.install' | transloco }}
+            <kbd>{{ 'install.browserMenu.controls.install' | transloco }}</kbd>
+            {{ 'install.or' | transloco }}
+            <kbd>{{ 'install.browserMenu.controls.addToHomeScreen' | transloco }}</kbd
+            >.
+          </li>
+        </ol>
         <p>
-          <strong [id]="cannotInstallId">{{ 'install.unsupported.title' | transloco }}</strong>
+          {{ 'install.browserMenu.computer' | transloco }}
+          <kbd>{{ 'install.browserMenu.controls.chromeMenu' | transloco }}</kbd>
+          {{ 'install.browserMenu.inChrome' | transloco }}
+          <kbd>{{ 'install.browserMenu.controls.edgeMenu' | transloco }}</kbd>
+          {{ 'install.browserMenu.inEdge' | transloco }}
+        </p>
+      }
+      @case ('unsupported') {
+        <p>
+          <strong>{{ 'install.unsupported.title' | transloco }}</strong>
           {{ 'install.unsupported.offline' | transloco }}
         </p>
         <p>{{ 'install.unsupported.otherBrowser' | transloco }}</p>
-      </div>
+      }
     }
   </div>
-  @if (installStore.promptAvailable()) {
+  @if (installStore.method() === 'prompt') {
     <button wt-button variant="primary" dialog-action type="button" (click)="installNow()">
       <wt-icon name="download" />
       {{ 'install.button' | transloco }}
+    </button>
+  } @else {
+    <button wt-button variant="primary" dialog-action type="button" (click)="open.set(false)">
+      {{ 'install.done' | transloco }}
     </button>
   }
 </wt-dialog>

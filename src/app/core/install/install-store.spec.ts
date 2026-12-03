@@ -28,6 +28,29 @@ function displayMode(standalone: boolean): void {
   );
 }
 
+/** Runs the page in a browser that reports these about itself, the rest as jsdom does. */
+function browser({
+  userAgent = navigator.userAgent,
+  platform = navigator.platform,
+  maxTouchPoints = navigator.maxTouchPoints,
+  standalone,
+}: {
+  userAgent?: string;
+  platform?: string;
+  maxTouchPoints?: number;
+  standalone?: boolean;
+}): void {
+  vi.stubGlobal(
+    'navigator',
+    Object.create(navigator, {
+      userAgent: { value: userAgent },
+      platform: { value: platform },
+      maxTouchPoints: { value: maxTouchPoints },
+      ...(standalone === undefined ? {} : { standalone: { value: standalone } }),
+    }) as Navigator,
+  );
+}
+
 function setUp(): InstallStore {
   TestBed.configureTestingModule({ providers: [provideInstall()] });
   return TestBed.inject(InstallStore);
@@ -75,10 +98,7 @@ describe('InstallStore', () => {
   });
 
   it('is installed while Virutas runs from the iOS Home Screen', () => {
-    vi.stubGlobal(
-      'navigator',
-      Object.assign(Object.create(navigator) as Navigator, { standalone: true }),
-    );
+    browser({ standalone: true });
 
     expect(setUp().installed()).toBe(true);
   });
@@ -175,6 +195,57 @@ describe('InstallStore', () => {
 
     expect(await store.prompt()).toBe('unavailable');
     expect(store.installed()).toBe(false);
+  });
+
+  describe('method', () => {
+    const CHROME_ON_ANDROID =
+      'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36';
+
+    const SAFARI_ON_A_MAC =
+      'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
+
+    it('is the browser prompt once the browser offers it', () => {
+      browser({ userAgent: CHROME_ON_ANDROID, platform: 'Linux armv81', maxTouchPoints: 5 });
+      const store = setUp();
+
+      offerPrompt();
+
+      expect(store.method()).toBe('prompt');
+    });
+
+    it('is the browser-menu steps in Chromium before it offers the prompt, and after it is dismissed', async () => {
+      browser({ userAgent: CHROME_ON_ANDROID, platform: 'Linux armv81', maxTouchPoints: 5 });
+      const store = setUp();
+      expect(store.method()).toBe('browser-menu');
+
+      offerPrompt('dismissed');
+      await store.prompt();
+
+      expect(store.method()).toBe('browser-menu');
+    });
+
+    it('is the iOS steps on an iPad asking for the desktop site', () => {
+      browser({ userAgent: SAFARI_ON_A_MAC, platform: 'MacIntel', maxTouchPoints: 5 });
+
+      expect(setUp().method()).toBe('ios');
+    });
+
+    it('is the Add to Dock steps in Safari on a Mac, which has no touch screen', () => {
+      browser({ userAgent: SAFARI_ON_A_MAC, platform: 'MacIntel', maxTouchPoints: 0 });
+
+      expect(setUp().method()).toBe('mac-safari');
+    });
+
+    it('cannot install in Firefox on a computer', () => {
+      browser({
+        userAgent:
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:127.0) Gecko/20100101 Firefox/127.0',
+        platform: 'Win32',
+        maxTouchPoints: 0,
+      });
+
+      expect(setUp().method()).toBe('unsupported');
+    });
   });
 
   it('stops listening to the browser once the app is destroyed', () => {

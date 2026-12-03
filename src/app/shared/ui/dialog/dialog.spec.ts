@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, signal, viewChild } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TranslocoService } from '@jsverse/transloco';
@@ -23,6 +23,7 @@ class Host {
   readonly open = signal(false);
   readonly heading = signal('Reset all settings?');
   readonly alert = signal(false);
+  readonly dialog = viewChild.required(Dialog);
 }
 
 function dialog(root: HTMLElement): HTMLDialogElement {
@@ -236,6 +237,18 @@ describe('Dialog', () => {
     await fixture.whenStable();
 
     expect(document.activeElement).toBe(button(root, 'Undo'));
+  });
+
+  it('moves focus to its heading when asked, as when its body has changed under the focus', async () => {
+    const { fixture, root } = await render();
+    await openFromTrigger(fixture, root);
+
+    fixture.componentInstance.dialog().focusHeading();
+
+    const heading = dialog(root).querySelector('h2');
+    expect(document.activeElement).toBe(heading);
+    // Reached by script only, never by Tab.
+    expect(heading?.tabIndex).toBe(-1);
   });
 
   it('renders its projected body and actions in place', async () => {

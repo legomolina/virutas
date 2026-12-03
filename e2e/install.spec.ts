@@ -1,6 +1,12 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
-import { blockBrowserInstallPrompt, offerInstallPrompt, runInstalled } from './install-prompt';
+import {
+  blockBrowserInstallPrompt,
+  offerInstallPrompt,
+  openInstallDialog,
+  runInstalled,
+  USER_AGENTS,
+} from './install-prompt';
 
 test.use({ locale: 'en-US' });
 
@@ -12,6 +18,13 @@ const installButton = (page: Page): Locator =>
 
 const cannotInstall = (page: Page): Locator =>
   installDialog(page).getByText('This browser cannot install apps.');
+
+const steps = (page: Page): Locator => installDialog(page).getByRole('list').getByRole('listitem');
+
+const BROWSER_MENU_STEPS = [
+  'At the end of the address bar, open the browser menu .',
+  'Choose Install Virutas… or Add to Home screen.',
+];
 
 test.beforeEach(async ({ page }) => {
   await blockBrowserInstallPrompt(page);
@@ -70,7 +83,7 @@ test.describe('on a wide screen', () => {
     await expect(page.getByRole('banner').getByRole('link', { name: /GitHub/ })).toBeFocused();
   });
 
-  test('dismissing the prompt keeps the dialog open, saying this browser cannot install apps', async ({
+  test('dismissing the prompt keeps the dialog open, showing the browser-menu steps with focus on its heading', async ({
     page,
   }) => {
     await open(page);
@@ -81,30 +94,54 @@ test.describe('on a wide screen', () => {
 
     await expect(installDialog(page)).toBeVisible();
     await expect(installButton(page)).toHaveCount(0);
-    await expect(cannotInstall(page)).toBeVisible();
+    await expect(steps(page)).toHaveText(BROWSER_MENU_STEPS);
+    await expect(
+      installDialog(page).getByRole('heading', { name: 'Install Virutas' }),
+    ).toBeFocused();
     await expect(entry(page)).toBeVisible();
   });
 
-  test('without a prompt, the dialog says this browser cannot install apps, and Escape closes it', async ({
+  test('in Chromium without a prompt, the dialog shows the browser-menu steps, and Done closes it', async ({
     page,
   }) => {
     await open(page);
 
     await entry(page).click();
 
-    await expect(cannotInstall(page)).toBeVisible();
-    await expect(
-      installDialog(page).getByText('Virutas still works offline in it, in an ordinary tab.'),
-    ).toBeVisible();
-    await expect(
-      installDialog(page).getByText('To install Virutas, open it in Chrome or Edge.'),
-    ).toBeVisible();
+    await expect(steps(page)).toHaveText(BROWSER_MENU_STEPS);
     await expect(installButton(page)).toHaveCount(0);
 
-    await page.keyboard.press('Escape');
+    await installDialog(page).getByRole('button', { name: 'Done' }).click();
 
     await expect(installDialog(page)).toBeHidden();
     await expect(entry(page)).toBeFocused();
+  });
+
+  test.describe('in Firefox', () => {
+    test.use({ userAgent: USER_AGENTS.windowsFirefox });
+
+    test('the dialog says this browser cannot install apps, and Escape closes it', async ({
+      page,
+    }) => {
+      await open(page);
+
+      await entry(page).click();
+
+      await expect(cannotInstall(page)).toBeVisible();
+      await expect(
+        installDialog(page).getByText('Virutas still works offline in it, in an ordinary tab.'),
+      ).toBeVisible();
+      await expect(
+        installDialog(page).getByText('To install Virutas, open it in Chrome or Edge.'),
+      ).toBeVisible();
+      await expect(steps(page)).toHaveCount(0);
+      await expect(installButton(page)).toHaveCount(0);
+
+      await page.keyboard.press('Escape');
+
+      await expect(installDialog(page)).toBeHidden();
+      await expect(entry(page)).toBeFocused();
+    });
   });
 
   test('the entry is hidden while Virutas runs installed', async ({ page }) => {
@@ -114,6 +151,26 @@ test.describe('on a wide screen', () => {
     await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeVisible();
     // Not rendered at all, not merely hidden by CSS.
     await expect(page.getByRole('button', { name: 'Install', includeHidden: true })).toHaveCount(0);
+  });
+});
+
+test.describe('on an iPhone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, userAgent: USER_AGENTS.iPhoneSafari });
+
+  test('the dialog numbers the iOS steps: Share, then "Add to Home Screen"', async ({ page }) => {
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Virutas');
+
+    await openInstallDialog(page);
+
+    await expect(steps(page)).toHaveText([
+      "In the browser's toolbar, tap Share.",
+      'Scroll down and tap Add to Home Screen.',
+      'To confirm, tap Add.',
+    ]);
+    await expect(installDialog(page).locator('kbd wt-icon')).toHaveCount(2);
+    await expect(installButton(page)).toHaveCount(0);
+    await expect(installDialog(page).getByRole('button', { name: 'Done' })).toBeVisible();
   });
 });
 

@@ -6,7 +6,7 @@
   (close)="onDialogClosed()"
 >
   <header>
-    <h2 [id]="headingId">{{ heading() }}</h2>
+    <h2 #headingElement tabindex="-1" [id]="headingId">{{ heading() }}</h2>
     <button
       #closeButton
       type="button"

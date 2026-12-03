@@ -46,6 +46,49 @@
     "heading": "Instalar Virutas",
     "benefit": "Virutas se abre en su propia ventana, como cualquier otra aplicación, y funciona sin conexión en el taller.",
     "button": "Instalar",
+    "done": "Hecho",
+    "or": "o",
+    "ios": {
+      "share": "En la barra del navegador, toca",
+      "addToHomeScreen": "Desliza hacia abajo y toca",
+      "confirm": "Para confirmar, toca",
+      "controls": {
+        "share": "Compartir",
+        "addToHomeScreen": "Añadir a pantalla de inicio",
+        "add": "Añadir"
+      }
+    },
+    "macSafari": {
+      "file": "En la barra de menús, abre",
+      "addToDock": "Elige",
+      "confirm": "Para confirmar, haz clic en",
+      "controls": {
+        "file": "Archivo",
+        "addToDock": "Añadir al Dock…",
+        "add": "Añadir"
+      }
+    },
+    "firefoxAndroid": {
+      "menu": "En la barra del navegador, toca el botón de menú",
+      "install": "Toca",
+      "controls": {
+        "install": "Instalar",
+        "addToHomeScreen": "Añadir a la pantalla de inicio"
+      }
+    },
+    "browserMenu": {
+      "menu": "Al final de la barra de direcciones, abre el menú del navegador",
+      "install": "Elige",
+      "computer": "En un ordenador, está en",
+      "inChrome": "en Chrome y en",
+      "inEdge": "en Edge.",
+      "controls": {
+        "install": "Instalar Virutas…",
+        "addToHomeScreen": "Añadir a pantalla de inicio",
+        "chromeMenu": "Enviar, guardar y compartir",
+        "edgeMenu": "Aplicaciones"
+      }
+    },
     "unsupported": {
       "title": "Este navegador no puede instalar aplicaciones.",
       "offline": "Virutas sigue funcionando sin conexión en él, en una pestaña normal.",

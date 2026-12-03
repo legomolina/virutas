@@ -2,7 +2,7 @@
   display: contents;
 }
 
-/* The body's blocks, and the lines of the cannot-install text, sit space-4 apart. */
+/* The body's blocks sit space-4 apart. */
 div {
   display: flex;
   flex-direction: column;
@@ -11,4 +11,73 @@ div {
 
 p {
   margin: 0;
+}
+
+/* The numbered steps, space-4 apart. */
+ol {
+  counter-reset: step;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  margin: 0;
+  padding: 0;
+
+  list-style: none;
+}
+
+/*
+ * Each step's text runs on 32px lines, so the chips on two lines never touch,
+ * beside its number.
+ */
+li {
+  counter-increment: step;
+  position: relative;
+  padding-inline-start: calc(28px + var(--space-3));
+  line-height: 32px;
+}
+
+/* The step's number, in a 28px circle, centred on the first line. */
+li::before {
+  content: counter(step);
+
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-start: 0;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  box-sizing: border-box;
+  inline-size: 28px;
+  block-size: 28px;
+  border: 1px solid var(--line-strong);
+  border-radius: 50%;
+
+  font: var(--text-label);
+  font-weight: 600;
+  color: var(--ink);
+
+  background-color: var(--surface-sunken);
+}
+
+/* A browser control, quoted as the browser labels it, after its icon when the browser shows one. */
+kbd {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+
+  padding-block: 0;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+
+  font: var(--text-label);
+  font-weight: 600;
+  color: var(--ink);
+  vertical-align: middle;
+
+  background-color: var(--surface);
 }
