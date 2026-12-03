@@ -15,9 +15,9 @@ describe('Strategy', () => {
     expect(isSheetStrategy(DEFAULT_STRATEGY)).toBe(true);
   });
 
-  it('offers Largest Offcut for Linear only, and none that is unknown', () => {
+  it('offers Largest Offcut for Linear and Sheet, and none that is unknown', () => {
     expect(isLinearStrategy('largest-offcut')).toBe(true);
-    expect(isSheetStrategy('largest-offcut')).toBe(false);
+    expect(isSheetStrategy('largest-offcut')).toBe(true);
     expect(isLinearStrategy('simplest-cutting')).toBe(false);
     expect(isLinearStrategy(undefined)).toBe(false);
     expect(isSheetStrategy('simplest-cutting')).toBe(false);

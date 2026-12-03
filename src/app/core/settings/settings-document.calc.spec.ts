@@ -368,7 +368,7 @@ describe('Strategy in the settings document', () => {
 
   it.each([
     ['unknown', 'cheapest'],
-    ['not offered for Sheet', 'largest-offcut'],
+    ['not offered for Sheet', 'simplest-cutting'],
     ['a number', 1],
     ['null', null],
   ])('ignores a saved Sheet Strategy that is %s', (_description, strategy) => {
@@ -387,7 +387,7 @@ describe('Strategy in the settings document', () => {
     expect(
       settingsDocument({
         linearStrategy: 'simplest-cutting' as never,
-        sheetStrategy: 'largest-offcut' as never,
+        sheetStrategy: 'simplest-cutting' as never,
       }),
     ).toStrictEqual({ version: 2 });
   });
