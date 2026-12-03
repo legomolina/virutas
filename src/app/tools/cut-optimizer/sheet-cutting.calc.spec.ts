@@ -903,6 +903,8 @@ describe('planSheetCuts with Simplest Cutting', () => {
         { kind: 'waste', rectangle: rectangle([600, 0, 400, 500]) },
       ],
     });
+    // The layout above, worked by hand, is the one the three-stage check must accept.
+    expect(cutInThreeStages(layout, { kerf: 0, trim: 0 })).toBe(true);
   });
 
   it('starts Strips with the deepest Parts, so that shallower ones fit into them', () => {
@@ -1185,7 +1187,18 @@ describe('planSheetCuts with Simplest Cutting', () => {
     });
 
     it('returns an empty plan for an empty Cut List', () => {
-      expect(plan([sheet(1000, 500)], [], simplest)).toEqual(plan([sheet(1000, 500)], []));
+      expect(plan([sheet(1000, 500)], [], simplest)).toEqual({
+        layouts: [],
+        groups: [],
+        totals: {
+          stockUsed: [],
+          stockAreaSquareMillimetres: 0,
+          wasteAreaSquareMillimetres: 0,
+          wastePercentage: 0,
+          offcuts: [],
+        },
+        unplacedParts: [],
+      });
     });
 
     it('returns the same Cutting Plan for the same input', () => {
