@@ -27,7 +27,7 @@ export interface SheetCutListEntry {
 }
 
 /** The Strategies a Sheet Cutting Plan can be built with. */
-export type SheetStrategyId = 'fewest-stock' | 'simplest-cutting';
+export type SheetStrategyId = 'fewest-stock' | 'largest-offcut' | 'simplest-cutting';
 
 export interface SheetJobSettings extends Omit<JobSettings, 'strategy'> {
   readonly strategy: SheetStrategyId;
@@ -425,12 +425,13 @@ function pack(parts: readonly Part[], entries: readonly Entry[], method: Method)
 }
 
 /**
- * Packs the Parts of one Stock again onto `entry` alone, the same way. `undefined` when they do not
- * all fit.
+ * Packs the Parts of one Stock again onto a Stock of `entry`, the same way. `undefined` when they do
+ * not all fit.
  */
 function repack(parts: readonly Part[], entry: Entry, method: Method): CutStock | undefined {
   const { bins, unplaced } = pack(parts, [{ ...entry, quantity: 1 }], method);
-  return unplaced.size === 0 ? bins[0] : undefined;
+  // The Bin keeps `entry` itself, so a Stock to buy is still counted as one.
+  return unplaced.size === 0 ? { ...bins[0], entry } : undefined;
 }
 
 /** Cuts every Part of `parts` out of one Stock of `entry`; `undefined` when they do not all fit. */
@@ -581,23 +582,121 @@ function totalLayouts(layouts: readonly SheetLayout[]): SheetPlanTotals {
   };
 }
 
-/**
- * What the fewest Stock Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
- * Stock used, area used, then the Offcuts from largest to smallest, negated so that larger is
- * smaller.
- */
-function cost(candidate: Candidate, layouts: readonly SheetLayout[]): number[] {
-  const offcuts = layouts
+/** What a Strategy minimizes, most important first; compared with `compare`. */
+type Cost = (candidate: Candidate, layouts: readonly SheetLayout[]) => number[];
+
+/** The area of every Offcut of the layouts, largest first. */
+function offcutAreas(layouts: readonly SheetLayout[]): number[] {
+  return layouts
     .flatMap(offcutsOf)
     .map(rectangleArea)
     .sort((a, b) => b - a);
+}
+
+function boughtCount(candidate: Candidate): number {
+  return candidate.bins.filter((bin) => isUnlimited(bin.entry)).length;
+}
+
+/**
+ * What the Fewest Stock Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
+ * Stock used, area used, then the Offcuts from largest to smallest, negated so that larger is
+ * smaller.
+ */
+const fewestStockCost: Cost = (candidate, layouts) => [
+  candidate.unplaced.size,
+  boughtCount(candidate),
+  layouts.length,
+  layouts.map(stockArea).reduce(sum, 0),
+  ...offcutAreas(layouts).map((offcut) => -offcut),
+];
+
+/**
+ * What the Largest Offcut Strategy minimizes, most important first: Unplaced Parts, Stock to buy,
+ * Stock used, the Offcuts from largest to smallest (negated so that larger is smaller), then area
+ * used. Each Part placed leaves at most one more leftover on its Stock, so the Offcuts get one slot
+ * per Stock and per Part placed: as many in every plan they decide between, so the area used always
+ * comes after them.
+ */
+const largestOffcutCost: Cost = (candidate, layouts) => {
+  const offcuts = offcutAreas(layouts);
+  const offcutSlots = candidate.bins.reduce((total, bin) => total + 1 + bin.parts.length, 0);
   return [
     candidate.unplaced.size,
-    candidate.bins.filter((bin) => isUnlimited(bin.entry)).length,
+    boughtCount(candidate),
     layouts.length,
+    ...Array.from({ length: offcutSlots }, (_, slot) => -(offcuts[slot] ?? 0)),
     layouts.map(stockArea).reduce(sum, 0),
-    ...offcuts.map((offcut) => -offcut),
   ];
+};
+
+/** A candidate with its layouts and its cost. */
+interface Scored {
+  readonly candidate: Candidate;
+  readonly layouts: readonly SheetLayout[];
+  readonly cost: readonly number[];
+}
+
+/** What a search for a better Cutting Plan works with. */
+interface Search {
+  readonly entries: readonly Entry[];
+  /** Both ways of cutting Parts free: across first, then along first. */
+  readonly methods: readonly Method[];
+  readonly settings: SheetJobSettings;
+  readonly cost: Cost;
+}
+
+function scored(candidate: Candidate, { settings, cost }: Search): Scored {
+  const layouts = candidate.bins.map((bin) => toLayout(bin, settings));
+  return { candidate, layouts, cost: cost(candidate, layouts) };
+}
+
+/**
+ * The same Stock cut another way: the Parts of each Stock packed again onto it, both ways, and the
+ * Parts of each two Stock packed again onto each other's Stock, both ways, wherever they all fit.
+ * The Stock used stays the same, so the quantity of each entry still holds.
+ */
+function restockings({ bins, unplaced }: Candidate, { methods }: Search): Candidate[] {
+  /** The Bins with the one at each position of `changes` replaced; none when a Part did not fit. */
+  const replaced = (changes: readonly (readonly [number, Bin | undefined])[]): Candidate[] => {
+    const replacements = new Map(changes);
+    return [...replacements.values()].includes(undefined)
+      ? []
+      : [{ bins: bins.map((bin, position) => replacements.get(position) ?? bin), unplaced }];
+  };
+  const recut = bins.flatMap((bin, position) =>
+    methods.flatMap((method) => replaced([[position, repack(bin.parts, bin.entry, method)]])),
+  );
+  // Each pair once: swapping the second with the first gives the same Stock.
+  const swapped = bins.flatMap((first, firstPosition) =>
+    bins.flatMap((second, secondPosition) =>
+      secondPosition > firstPosition
+        ? methods.flatMap((method) =>
+            replaced([
+              [firstPosition, repack(first.parts, second.entry, method)],
+              [secondPosition, repack(second.parts, first.entry, method)],
+            ]),
+          )
+        : [],
+    ),
+  );
+  return [...recut, ...swapped];
+}
+
+/**
+ * Repeatedly cuts one Stock the other way, or swaps the Stock of two layouts, while that lowers the
+ * `cost` of the Cutting Plan, until nothing does.
+ */
+function restock(start: Scored, search: Search): Scored {
+  let best = start;
+  for (;;) {
+    const better = restockings(best.candidate, search)
+      .map((candidate) => scored(candidate, search))
+      .find((option) => compare(option.cost, best.cost) < 0);
+    if (better === undefined) {
+      return best;
+    }
+    best = better;
+  }
 }
 
 /** The Stock entries: on hand (limited) before to buy (unlimited), each smallest usable area first. */
@@ -657,24 +756,11 @@ function withShrunk(candidate: Candidate, entries: readonly Entry[], refit: Refi
   return shrunk === undefined ? [candidate] : [candidate, shrunk];
 }
 
-/**
- * The candidate plan that costs least, the first found between equals, made into a Cutting Plan.
- * `candidates` is never empty.
- */
-function cheapest(
-  candidates: readonly Candidate[],
-  { parts, settings }: Planning,
-  costOf: (candidate: Candidate, layouts: readonly SheetLayout[]) => number[],
+function toPlan(
+  layouts: readonly SheetLayout[],
+  unplaced: Candidate['unplaced'],
+  parts: readonly Part[],
 ): SheetCuttingPlan {
-  let best: { layouts: SheetLayout[]; unplaced: Candidate['unplaced']; cost: number[] } | undefined;
-  for (const candidate of candidates) {
-    const layouts = candidate.bins.map((bin) => toLayout(bin, settings));
-    const candidateCost = costOf(candidate, layouts);
-    if (best === undefined || compare(candidateCost, best.cost) < 0) {
-      best = { layouts, unplaced: candidate.unplaced, cost: candidateCost };
-    }
-  }
-  const { layouts, unplaced } = best!;
   return {
     layouts,
     groups: groupLayouts(layouts),
@@ -697,23 +783,24 @@ function cheapest(
 }
 
 /**
- * The fewest Stock Strategy: no Unplaced Part that can be placed, Stock on hand before Stock to buy,
- * then as few Stock and as little area as possible, then the largest Offcuts (see `cost`). Places
- * each Part, largest first, where it fits best, once cutting Parts free across first and once along
- * first; tries each plan also moved onto the smallest Stock that holds each layout, and keeps the
- * cheapest, the first found between equals. Deterministic; not guaranteed optimal.
+ * The candidate plan that costs least, the first found between equals, made into a Cutting Plan.
+ * `candidates` is never empty.
  */
-const fewestStock: SheetStrategy = (input) => {
-  const planning = toPlanning(input);
-  const { entries, parts, settings } = planning;
-  const candidates = [true, false].flatMap((acrossFirst) => {
-    const method = { acrossFirst, kerfMillimetres: settings.kerfMillimetres };
-    return withShrunk(pack(parts, entries, method), entries, (moved, entry) =>
-      repack(moved, entry, method),
-    );
-  });
-  return cheapest(candidates, planning, cost);
-};
+function cheapest(
+  candidates: readonly Candidate[],
+  { parts, settings }: Planning,
+  costOf: Cost,
+): SheetCuttingPlan {
+  let best: { layouts: SheetLayout[]; unplaced: Candidate['unplaced']; cost: number[] } | undefined;
+  for (const candidate of candidates) {
+    const layouts = candidate.bins.map((bin) => toLayout(bin, settings));
+    const candidateCost = costOf(candidate, layouts);
+    if (best === undefined || compare(candidateCost, best.cost) < 0) {
+      best = { layouts, unplaced: candidate.unplaced, cost: candidateCost };
+    }
+  }
+  return toPlan(best!.layouts, best!.unplaced, parts);
+}
 
 /** A Part in a Strip: how it lies, and its measurements along the Strip (`run`) and across it. */
 interface PartInStrip {
@@ -932,7 +1019,7 @@ function packStrips(
  * Stock used, Cuts, then as the fewest Stock Strategy (see `cost`).
  */
 function simplestCost(candidate: Candidate, layouts: readonly SheetLayout[]): number[] {
-  const [unplaced, toBuy, used, ...rest] = cost(candidate, layouts);
+  const [unplaced, toBuy, used, ...rest] = fewestStockCost(candidate, layouts);
   const cuts = layouts.map((layout) => layout.cutSequence.length).reduce(sum, 0);
   return [unplaced, toBuy, used, cuts, ...rest];
 }
@@ -956,9 +1043,54 @@ const simplestCutting: SheetStrategy = (input) => {
   return cheapest(candidates, planning, simplestCost);
 };
 
-/** The Strategies of a Sheet Job (ADR 0008). */
+/**
+ * Builds a Strategy from what it minimizes. Places each Part, largest first, where it fits best, once
+ * cutting Parts free across first and once along first; tries each plan also moved onto the smallest
+ * Stock that holds each layout, and keeps the cheapest, the first found between equals; then cuts
+ * single Stock the other way or swaps the Stock of two layouts while that lowers the `cost` (see
+ * `restock`). Each cost puts Unplaced Parts first, so every Part the Stock can hold is placed.
+ * Deterministic; not guaranteed optimal.
+ */
+function strategy(cost: Cost): SheetStrategy {
+  return (input) => {
+    const { settings } = input;
+    const search: Search = {
+      entries: toEntries(input.stock, settings.trimMillimetres),
+      methods: [true, false].map((acrossFirst) => ({
+        acrossFirst,
+        kerfMillimetres: settings.kerfMillimetres,
+      })),
+      settings,
+      cost,
+    };
+    const parts = toParts(input.cutList);
+    let best: Scored | undefined;
+    for (const method of search.methods) {
+      const packed = pack(parts, search.entries, method);
+      const candidates = withShrunk(packed, search.entries, (moved, entry) =>
+        repack(moved, entry, method),
+      );
+      for (const candidate of candidates) {
+        const option = scored(candidate, search);
+        if (best === undefined || compare(option.cost, best.cost) < 0) {
+          best = option;
+        }
+      }
+    }
+    // Both ways of cutting Parts free are always tried.
+    const { layouts, candidate } = restock(best!, search);
+    return toPlan(layouts, candidate.unplaced, parts);
+  };
+}
+
+/**
+ * The Strategies of a Sheet Job (ADR 0008). Fewest Stock: Stock on hand before Stock to buy, then as
+ * few Stock and as little area as possible, then the largest Offcuts. Largest Offcut: Stock on hand
+ * before Stock to buy, then as few Stock, then the largest Offcuts, then as little area.
+ */
 const STRATEGIES: Readonly<Record<SheetStrategyId, SheetStrategy>> = {
-  'fewest-stock': fewestStock,
+  'fewest-stock': strategy(fewestStockCost),
+  'largest-offcut': strategy(largestOffcutCost),
   'simplest-cutting': simplestCutting,
 };
 

@@ -7,7 +7,7 @@ import {
 import { translocoTesting } from '../../../testing/transloco-testing';
 import type { ImperialPrecision } from '../../shared/measurement/show-length.calc';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
-import type { CuttingType } from './cut-optimizer-defaults.calc';
+import type { CuttingType, LinearStrategy, SheetStrategy } from './cut-optimizer-defaults.calc';
 import { SettingsStorage } from './settings-storage';
 import type { Theme } from './settings-store';
 import { SettingsStore } from './settings-store';
@@ -709,6 +709,95 @@ describe('SettingsStore', () => {
 
         expect(store.cuttingType()).toBe('linear');
         expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(2);
+      });
+    });
+
+    describe('Strategy', () => {
+      it('is Fewest Stock for both Cutting Types until one is chosen, and nothing is saved', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+
+        expect(store.linearStrategy()).toBe('fewest-stock');
+        expect(store.sheetStrategy()).toBe('fewest-stock');
+        expect(storage.lastSaved).toBeUndefined();
+      });
+
+      it('saves the Linear one chosen, without changing the Sheet one', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+
+        store.setLinearStrategy('largest-offcut');
+
+        expect(store.linearStrategy()).toBe('largest-offcut');
+        expect(store.sheetStrategy()).toBe('fewest-stock');
+        expect(storage.lastSaved).toStrictEqual({
+          version: 2,
+          cutOptimizer: { linear: { strategy: 'largest-offcut' } },
+        });
+        expect(setUpAgain(storage).linearStrategy()).toBe('largest-offcut');
+      });
+
+      it('saves the Sheet one chosen, without changing the Linear one', () => {
+        const storage = new FakeSettingsStorage();
+        const store = setUp(['en-GB'], storage);
+        store.setLinearStrategy('largest-offcut');
+
+        store.setSheetStrategy('largest-offcut');
+
+        expect(store.sheetStrategy()).toBe('largest-offcut');
+        expect(store.linearStrategy()).toBe('largest-offcut');
+        expect(storage.lastSaved).toStrictEqual({
+          version: 2,
+          cutOptimizer: {
+            linear: { strategy: 'largest-offcut' },
+            sheet: { strategy: 'largest-offcut' },
+          },
+        });
+        expect(setUpAgain(storage).sheetStrategy()).toBe('largest-offcut');
+      });
+
+      it('rejects one that the Cutting Type does not offer', () => {
+        const store = setUp(['en-GB']);
+
+        expect(() => {
+          store.setLinearStrategy('simplest-cutting' as LinearStrategy);
+        }).toThrow(RangeError);
+        expect(() => {
+          store.setSheetStrategy('simplest-cutting' as SheetStrategy);
+        }).toThrow(RangeError);
+        expect(store.linearStrategy()).toBe('fewest-stock');
+        expect(store.sheetStrategy()).toBe('fewest-stock');
+      });
+
+      it('falls back to Fewest Stock for a saved one that is unknown or not offered', () => {
+        const store = setUp(
+          ['en-GB'],
+          new FakeSettingsStorage({
+            version: 2,
+            cutOptimizer: {
+              linear: { strategy: 'simplest-cutting', kerfMillimetres: 2 },
+              sheet: { strategy: 'cheapest' },
+            },
+          }),
+        );
+
+        expect(store.linearStrategy()).toBe('fewest-stock');
+        expect(store.sheetStrategy()).toBe('fewest-stock');
+        expect(store.cutOptimizerDefaults().kerfMillimetres).toBe(2);
+      });
+
+      it('is forgotten on resetAll', () => {
+        const storage = new FakeSettingsStorage({
+          version: 2,
+          cutOptimizer: { linear: { strategy: 'largest-offcut' } },
+        });
+        const store = setUp(['en-GB'], storage);
+        expect(store.linearStrategy()).toBe('largest-offcut');
+
+        store.resetAll();
+
+        expect(store.linearStrategy()).toBe('fewest-stock');
+        expect(storage.lastSaved).toStrictEqual({ version: 2 });
       });
     });
 

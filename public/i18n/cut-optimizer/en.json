@@ -116,7 +116,8 @@
       },
       "largestOffcut": {
         "name": "Largest Offcut",
-        "hint": "Uses as few Stock as possible, then keeps the single longest Offcut, even if that takes longer Stock."
+        "hint": "Uses as few Stock as possible, then keeps the single longest Offcut, even if that takes longer Stock.",
+        "sheetHint": "Uses as few Stock as possible, then keeps the single largest Offcut, even if that takes larger Stock."
       },
       "simplestCutting": {
         "name": "Simplest Cutting",

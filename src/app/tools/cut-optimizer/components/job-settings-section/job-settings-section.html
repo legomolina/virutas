@@ -103,6 +103,7 @@
   @let sheetHints =
     {
       'fewest-stock': 'cutOptimizer.jobSettings.strategy.fewestStock.sheetHint' | transloco,
+      'largest-offcut': 'cutOptimizer.jobSettings.strategy.largestOffcut.sheetHint' | transloco,
       'simplest-cutting': 'cutOptimizer.jobSettings.strategy.simplestCutting.hint' | transloco,
     };
   @let strategy = this.strategy();
@@ -111,7 +112,7 @@
     name="job-strategy"
     [label]="'cutOptimizer.jobSettings.strategy.label' | transloco"
     [hint]="sheet ? sheetHints[sheetStrategy] : linearHints[strategy]"
-    [options]="sheet ? [fewestStock, simplestCutting] : [fewestStock, largestOffcut]"
+    [options]="sheet ? [fewestStock, largestOffcut, simplestCutting] : [fewestStock, largestOffcut]"
     [value]="sheet ? sheetStrategy : strategy"
     (valueChange)="choose($event)"
   />

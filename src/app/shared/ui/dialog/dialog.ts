@@ -22,7 +22,8 @@ let nextId = 0;
  *
  * On open, focus moves to the element with `autofocus` inside it, or else to
  * its close button; on close, it goes back to the element that had it, unless
- * the page has already moved it elsewhere.
+ * the page has already moved it elsewhere. `focusHeading()` moves it to the
+ * heading when the body replaces the element that had it.
  * Put the body inside it, and mark each action button `dialog-action`: they
  * share a row at the end, in DOM order, and stack full width when the dialog
  * is narrow.
@@ -46,6 +47,9 @@ export class Dialog {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
 
   private readonly closeButton = viewChild.required<ElementRef<HTMLButtonElement>>('closeButton');
+
+  private readonly headingElement =
+    viewChild.required<ElementRef<HTMLHeadingElement>>('headingElement');
 
   /** The element that had focus before the dialog opened, to give focus back to. */
   private opener: HTMLElement | null = null;
@@ -71,6 +75,24 @@ export class Dialog {
         }
       },
     });
+  }
+
+  /**
+   * Moves focus to the heading, such as when the body has replaced the element
+   * that had focus: from there a screen reader reads the dialog on.
+   */
+  focusHeading(): void {
+    const heading = this.headingElement().nativeElement;
+    // Focusable only while it has focus, so `showModal()` never lands on it.
+    heading.tabIndex = -1;
+    heading.addEventListener(
+      'blur',
+      () => {
+        heading.removeAttribute('tabindex');
+      },
+      { once: true },
+    );
+    heading.focus();
   }
 
   protected close(): void {

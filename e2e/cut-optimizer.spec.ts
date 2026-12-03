@@ -821,6 +821,55 @@ test.describe('the Strategy', () => {
     await expect(summary).toContainText('2 × 1000 mm × 1000 mm');
     await expect(summary).toContainText('Strategy: Simplest Cutting');
   });
+
+  test('Largest Offcut builds a Sheet Cutting Plan that keeps the largest Offcut, and names it on paper too', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    await page
+      .getByRole('radiogroup', { name: 'Cutting Type' })
+      .getByRole('radio', { name: 'Sheet' })
+      .check();
+    const stock = page.getByRole('region', { name: 'Stock', exact: true });
+    const stock1 = stock.getByRole('group', { name: 'Stock 1' });
+    // Linear has a "Stock 1" Length too: type only once the Sheet fields have replaced it.
+    await expect(stock1.getByLabel('Width')).toBeVisible();
+    await stock1.getByLabel('Length').fill('1000 mm');
+    await stock1.getByLabel('Width').fill('1000 mm');
+    await stock.getByRole('button', { name: 'Add Stock' }).click();
+    const stock2 = stock.getByRole('group', { name: 'Stock 2' });
+    await stock2.getByLabel('Length').fill('2000 mm');
+    await stock2.getByLabel('Width').fill('1000 mm');
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    await part1.getByLabel('Length').fill('900 mm');
+    await part1.getByLabel('Width').fill('900 mm');
+    await part1.getByLabel('Quantity').fill('1');
+    const jobSettings = page.getByRole('region', { name: 'Job settings' });
+    await jobSettings.getByLabel('Kerf').fill('4 mm');
+    await jobSettings.getByLabel('Trim at each edge').fill('0 mm');
+    await jobSettings.getByLabel('Minimum Offcut Length').fill('300 mm');
+    await jobSettings.getByLabel('Minimum Offcut Width').fill('200 mm');
+    const strategy = jobSettings.getByLabel('Strategy');
+
+    await strategy.selectOption({ label: 'Largest Offcut' });
+
+    await expect(strategy).toHaveAccessibleDescription(
+      'Uses as few Stock as possible, then keeps the single largest Offcut, even if that takes larger Stock.',
+    );
+    await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+    // Fewest Stock would take the 1000 × 1000 sheet; the 2000 × 1000 one keeps 1096 mm of its Length.
+    const summary = page.getByRole('group', { name: 'Cutting Plan' });
+    await expect(summary).toBeFocused();
+    await expect(summary).toContainText('1 × 2000 mm × 1000 mm');
+    await expect(summary).toContainText('1096 mm × 1000 mm');
+    await expect(summary).toContainText('Strategy: Largest Offcut');
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect(summary.getByText('Strategy: Largest Offcut')).toBeVisible();
+  });
 });
 
 test.describe('from the keyboard alone', () => {

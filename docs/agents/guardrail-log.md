@@ -6,6 +6,10 @@ Add an entry whenever you add, change or remove a guardrail, or when one catches
 
 Add new entries at the top, in the same shape: a date, then **What happened**, **Root cause** and **Guardrail**. Keep it a list, not a table: Prettier re-aligns a whole table whenever a row widens it, so parallel branches conflict on every line.
 
+- **2026-12-03**
+  - **What happened:** From the morning of 2026-12-03, every Guardrails run (`guardrails.yml`) ended in `startup_failure` with no jobs, on #232, #233, #234 and #235. The ruleset on `main` requires that check, so no PR could merge. The workflow had not changed.
+  - **Root cause:** On 2026-12-02 GitHub started enforcing a default policy that blocks `pull_request_target` on public repositories with no Actions event policy of their own. The run's annotation said so; the API showed only `startup_failure`.
+  - **Guardrail:** A repository Actions policy, "Allowed events" (Settings > Actions > Policies, id 20546, active), allows the events the workflows use: `push`, `pull_request`, `pull_request_target`, `issues`, `issue_comment`, `pull_request_review`, `pull_request_review_comment`, `workflow_dispatch` and `schedule`. It is an allowlist: a workflow that adds another trigger event needs it added to the policy too, or GitHub blocks it the same way. `guardrails.yml` stays on `pull_request_target`; it never checks out or runs the PR's code.
 - **2026-12-02**
   - **What happened:** The owner asked `@claude` on #227 to address the review. The agent drafted the tests but pushed nothing: every `pnpm` command was denied, so it could not run them.
   - **Root cause:** `claude-code-action` defaults to `restrict_untrusted_prs: true`, which denies commands that run code from the checkout when the PR's author is not confirmed to have write access. The agent's PRs are opened by `claude[bot]`, a GitHub App whose access the action cannot confirm. Dispatched runs were unaffected, since they have no PR.

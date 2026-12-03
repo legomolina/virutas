@@ -55,3 +55,26 @@ const SHEET_IMPERIAL: SheetCutOptimizerDefaults = {
 export function sheetCutOptimizerDefaults(unitSystem: UnitSystem): SheetCutOptimizerDefaults {
   return unitSystem === 'metric' ? SHEET_METRIC : SHEET_IMPERIAL;
 }
+
+/** The Strategy a Job builds its Cutting Plan with until the woodworker chooses one (ADR 0008). */
+export const DEFAULT_STRATEGY = 'fewest-stock';
+
+/** The Strategies a Linear Job offers. */
+export const LINEAR_STRATEGIES = ['fewest-stock', 'largest-offcut'] as const;
+
+/** The Strategies a Sheet Job offers. */
+export const SHEET_STRATEGIES = ['fewest-stock', 'largest-offcut'] as const;
+
+export type LinearStrategy = (typeof LINEAR_STRATEGIES)[number];
+
+export type SheetStrategy = (typeof SHEET_STRATEGIES)[number];
+
+/** Whether `value` is a Strategy a Linear Job offers. */
+export function isLinearStrategy(value: unknown): value is LinearStrategy {
+  return (LINEAR_STRATEGIES as readonly unknown[]).includes(value);
+}
+
+/** Whether `value` is a Strategy a Sheet Job offers. */
+export function isSheetStrategy(value: unknown): value is SheetStrategy {
+  return (SHEET_STRATEGIES as readonly unknown[]).includes(value);
+}

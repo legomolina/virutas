@@ -38,7 +38,7 @@ describe('planCuts performance', () => {
 });
 
 describe('planSheetCuts performance', () => {
-  it.each(['fewest-stock', 'simplest-cutting'] as const)(
+  it.each(['fewest-stock', 'largest-offcut', 'simplest-cutting'] as const)(
     'plans about 100 Parts with the %s Strategy well under a second',
     (strategy) => {
       const cutList = Array.from({ length: 20 }, (_, index) => ({
