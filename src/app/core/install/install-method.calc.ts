@@ -20,7 +20,11 @@ export interface InstallBrowser {
   readonly promptAvailable: boolean;
 }
 
-/** Safari 17 came with macOS 14, which added "Add to Dock". */
+/**
+ * Safari 17 came with macOS 14, which added "Add to Dock". Safari's user agent
+ * reports every macOS as 10_15_7, so the Safari version is the only hint: a
+ * Mac on macOS 12 or 13 that updated to Safari 17 gets these steps too.
+ */
 const FIRST_SAFARI_WITH_ADD_TO_DOCK = 17;
 
 function isIos({ userAgent, platform, maxTouchPoints }: InstallBrowser): boolean {
