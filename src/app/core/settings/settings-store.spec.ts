@@ -742,17 +742,18 @@ describe('SettingsStore', () => {
         const store = setUp(['en-GB'], storage);
         store.setLinearStrategy('largest-offcut');
 
-        store.setSheetStrategy('fewest-stock');
+        store.setSheetStrategy('largest-offcut');
 
+        expect(store.sheetStrategy()).toBe('largest-offcut');
         expect(store.linearStrategy()).toBe('largest-offcut');
         expect(storage.lastSaved).toStrictEqual({
           version: 2,
           cutOptimizer: {
             linear: { strategy: 'largest-offcut' },
-            sheet: { strategy: 'fewest-stock' },
+            sheet: { strategy: 'largest-offcut' },
           },
         });
-        expect(setUpAgain(storage).sheetStrategy()).toBe('fewest-stock');
+        expect(setUpAgain(storage).sheetStrategy()).toBe('largest-offcut');
       });
 
       it('rejects one that the Cutting Type does not offer', () => {
@@ -762,7 +763,7 @@ describe('SettingsStore', () => {
           store.setLinearStrategy('simplest-cutting' as LinearStrategy);
         }).toThrow(RangeError);
         expect(() => {
-          store.setSheetStrategy('largest-offcut' as SheetStrategy);
+          store.setSheetStrategy('simplest-cutting' as SheetStrategy);
         }).toThrow(RangeError);
         expect(store.linearStrategy()).toBe('fewest-stock');
         expect(store.sheetStrategy()).toBe('fewest-stock');
@@ -775,7 +776,7 @@ describe('SettingsStore', () => {
             version: 2,
             cutOptimizer: {
               linear: { strategy: 'simplest-cutting', kerfMillimetres: 2 },
-              sheet: { strategy: 'largest-offcut' },
+              sheet: { strategy: 'cheapest' },
             },
           }),
         );

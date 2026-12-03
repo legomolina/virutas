@@ -256,6 +256,32 @@ describe('CutOptimizerPage, Sheet Cutting Plan', () => {
     );
   });
 
+  it('is built with the Strategy chosen, and names it', async () => {
+    // One 900 × 900 Part: Fewest Stock takes the 1000 × 1000 sheet, Largest Offcut the 2000 × 1000
+    // one, keeping 2000 − 900 − 4 = 1096 mm of its Length.
+    const fixture = await render();
+    await fill(
+      fixture,
+      [
+        ['1000', '1000', ''],
+        ['2000', '1000', ''],
+      ],
+      [{ name: 'top', length: '900', width: '900', quantity: '1' }],
+    );
+    const strategy = root(fixture).querySelector<HTMLSelectElement>('section#job-settings select')!;
+
+    strategy.value = 'largest-offcut';
+    strategy.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+    await generate(fixture);
+
+    expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2000 mm × 1000 mm']);
+    expect(totals(fixture)[2]).toEqual(['Offcuts to keep', '1', '1096 mm × 1000 mm']);
+    expect(textOf(plan(fixture).querySelector('#plan-settings'))).toBe(
+      'Kerf 4 mm · Trim 0 mm at each edge · Minimum Offcut 300 mm × 200 mm · Strategy: Largest Offcut',
+    );
+  });
+
   it('lists the Parts of each layout by letter in Cut List order, saying which are turned', async () => {
     const fixture = await render();
     await fill(fixture, [['1200', '800', '']], SIDE_AND_SHELF);

@@ -2428,7 +2428,7 @@ describe('CutOptimizerPage', () => {
       expect(textOf(jobSettings(fixture))).not.toContain('least total Stock length');
     });
 
-    it('offers only the Sheet Strategies in a Sheet job, and starts it on Fewest Stock', async () => {
+    it('offers the Sheet Strategies in a Sheet job, and starts it on Fewest Stock', async () => {
       const fixture = await renderOn('linear');
       await chooseStrategy(fixture, 'largest-offcut');
 
@@ -2437,11 +2437,53 @@ describe('CutOptimizerPage', () => {
       const strategy = strategySelect(fixture);
       expect([...strategy.options].map((option) => option.textContent.trim())).toEqual([
         'Fewest Stock',
+        'Largest Offcut',
       ]);
       expect(strategy.value).toBe('fewest-stock');
       expect(description(fixture, strategy)).toEqual([
         'Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts.',
       ]);
+    });
+
+    it('describes the Sheet Strategy chosen, and the one chosen back', async () => {
+      const fixture = await renderOn('sheet');
+
+      await chooseStrategy(fixture, 'largest-offcut');
+      expect(strategySelect(fixture).value).toBe('largest-offcut');
+      expect(description(fixture, strategySelect(fixture))).toEqual([
+        'Uses as few Stock as possible, then keeps the single largest Offcut, even if that takes larger Stock.',
+      ]);
+
+      await chooseStrategy(fixture, 'fewest-stock');
+      expect(strategySelect(fixture).value).toBe('fewest-stock');
+      expect(description(fixture, strategySelect(fixture))).toEqual([
+        'Uses as few Stock as possible, then the least total Stock area, then keeps the largest Offcuts.',
+      ]);
+    });
+
+    it('offers the Sheet Strategies in Spanish', async () => {
+      const fixture = await renderOn('sheet');
+      TestBed.inject(TranslocoService).setActiveLang('es');
+      await fixture.whenStable();
+
+      await chooseStrategy(fixture, 'largest-offcut');
+
+      const strategy = strategySelect(fixture);
+      expect([...strategy.options].map((option) => option.textContent.trim())).toEqual([
+        'Menos material',
+        'Retal más grande',
+      ]);
+      expect(description(fixture, strategy)).toEqual([
+        'Usa el menor número de materiales posible y después conserva el retal más grande, aunque sea de un material más grande.',
+      ]);
+    });
+
+    it('has no accessibility violations with Largest Offcut chosen in a Sheet job', async () => {
+      const fixture = await renderOn('sheet');
+
+      await chooseStrategy(fixture, 'largest-offcut');
+
+      await expectNoAxeViolations(root(fixture));
     });
 
     it('starts a new Linear job on the Strategy chosen last for Linear', async () => {
