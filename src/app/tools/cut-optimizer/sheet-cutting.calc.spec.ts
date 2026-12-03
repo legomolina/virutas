@@ -146,29 +146,44 @@ interface KerfAndTrim {
   readonly trim: number;
 }
 
+/** The stage of a Cut: a Strip, a Cut across a Strip, or a Cut that frees a Part. */
+type Stage = 'strip' | 'across-strip' | 'freeing';
+
+/** A Cut of a layout: its stage, and how far it is from the start of the piece it divides. */
+interface StagedCut {
+  readonly stage: Stage;
+  readonly measurement: number;
+}
+
 /**
- * Whether the Cut Sequence of a layout cuts its Stock in at most three stages with Strips running
- * `strips`: a Cut on the Stock, or on what is left of it, runs `strips` and makes Strips; a Cut on
- * a Strip runs the other way and makes pieces; a piece takes at most one more Cut, running
- * `strips`, and then holds at most one Part.
+ * The stage of each Cut of a layout cut in at most three stages with Strips running `strips`, or
+ * `undefined` when it is not: a Cut on the Stock, or on what is left of it, runs `strips` and makes
+ * Strips; a Cut on a Strip runs the other way and makes pieces; a piece takes at most one more Cut,
+ * running `strips`, and then holds at most one Part.
  */
-function cutInStages(
+function cutStages(
   layout: SheetLayout,
   strips: SheetCut['direction'],
   { kerf, trim }: KerfAndTrim,
-): boolean {
+): StagedCut[] | undefined {
   // 0: the Stock or what is left of it; 1: a Strip or a piece of it; 2: what a freeing Cut left.
   const pieces: { rectangle: SheetRectangle; stage: number; freedBy?: number }[] = [
     { rectangle: usableStock(layout, trim), stage: 0 },
   ];
+  const staged: StagedCut[] = [];
   for (const [number, cut] of layout.cutSequence.entries()) {
     const index = pieces.findIndex((piece) => sameRectangle(piece.rectangle, cut.piece));
     const stage = index === -1 ? 2 : pieces[index].stage;
     if (stage === 2) {
-      return false;
+      return undefined;
     }
     const withStrips = cut.direction === strips;
     const next = stage === 0 ? (withStrips ? 0 : 1) : withStrips ? 2 : 1;
+    const start = cut.direction === 'across' ? cut.piece.xMillimetres : cut.piece.yMillimetres;
+    staged.push({
+      stage: next === 0 ? 'strip' : next === 1 ? 'across-strip' : 'freeing',
+      measurement: cut.positionMillimetres - start,
+    });
     const children = split(cut.piece, cut, kerf).map((child) => ({
       rectangle: child,
       stage: next,
@@ -183,12 +198,37 @@ function cutInStages(
       layout.parts.some((placed) => sameRectangle(placed.rectangle, piece.rectangle)),
     )
     .map((piece) => piece.freedBy);
-  return new Set(freeingCuts).size === freeingCuts.length;
+  return new Set(freeingCuts).size === freeingCuts.length ? staged : undefined;
 }
 
 /** Whether the layout is cut in at most three stages with its Strips running either way. */
 function cutInThreeStages(layout: SheetLayout, waste: KerfAndTrim): boolean {
-  return (['along', 'across'] as const).some((strips) => cutInStages(layout, strips, waste));
+  return (['along', 'across'] as const).some(
+    (strips) => cutStages(layout, strips, waste) !== undefined,
+  );
+}
+
+/**
+ * Whether the Cut Sequence goes stage by stage (every Strip, then every Cut across a Strip, then
+ * every freeing Cut) with the Cuts of a stage at the same measurement next to each other.
+ */
+function orderedByStage(staged: readonly StagedCut[]): boolean {
+  const stages: Stage[] = ['strip', 'across-strip', 'freeing'];
+  const stageOrder = staged.map((cut) => stages.indexOf(cut.stage));
+  const inStageOrder = stageOrder.every(
+    (stage, position) => position === 0 || stage >= stageOrder[position - 1],
+  );
+  // Within a stage, a measurement once left behind never comes back.
+  const groupedByMeasurement = stages.every((stage) => {
+    const measurements = staged.filter((cut) => cut.stage === stage).map((cut) => cut.measurement);
+    return measurements.every(
+      (measurement, position) =>
+        position === 0 ||
+        measurement === measurements[position - 1] ||
+        !measurements.slice(0, position).includes(measurement),
+    );
+  });
+  return inStageOrder && groupedByMeasurement;
 }
 
 describe('planSheetCuts', () => {
@@ -1090,12 +1130,13 @@ describe('planSheetCuts with Simplest Cutting', () => {
 
   it('starts Strips with the deepest Parts, so that shallower ones fit into them', () => {
     // In Cut List order the 850 × 250 Part would start a Strip too shallow for the 100 × 300 one,
-    // and with the 1000 × 200 one beside it, no depth would be left for a third Strip.
+    // and with the 1000 × 200 one beside it, no depth would be left for a third Strip. The
+    // 100 × 300 Part starts the first Strip, but its longer piece is cut first.
     const layout = only(
       plan([sheet(1000, 500)], [part(850, 250), part(1000, 200), part(100, 300)], exact),
     );
 
-    expect(describeParts(layout)).toEqual(['0,0 100x300', '100,0 850x250', '0,300 1000x200']);
+    expect(describeParts(layout)).toEqual(['0,0 850x250', '850,0 100x300', '0,300 1000x200']);
   });
 
   it('runs the Strips of each Stock whichever way suits that Stock', () => {
@@ -1255,6 +1296,137 @@ describe('planSheetCuts with Simplest Cutting', () => {
     ]);
   });
 
+  describe('ordering the Cut Sequence by stage', () => {
+    it('cuts every Strip, then across the Strips, then frees the Parts, a measurement at a time', () => {
+      // Strips along an 800 × 600 Stock: X (100 × 300) starts a 300 Strip that Z (600 × 280)
+      // joins; V (600 × 260) starts a 260 Strip that W (150 × 200) joins; U (800 × 40) fills the
+      // 40 left. Strips across would leave no room for W and X. Each Strip is cut across its
+      // longest piece first, so both Strips are cut at 600 one after the other, then at 150 and
+      // 100; Z and W are freed last, at 280 and 200.
+      const layout = only(
+        plan(
+          [sheet(800, 600)],
+          [part(100, 300), part(600, 280), part(600, 260), part(150, 200), part(800, 40)],
+          exact,
+        ),
+      );
+
+      expect(layout.cutSequence).toEqual([
+        { piece: rectangle([0, 0, 800, 600]), direction: 'along', positionMillimetres: 300 },
+        { piece: rectangle([0, 300, 800, 300]), direction: 'along', positionMillimetres: 560 },
+        { piece: rectangle([0, 0, 800, 300]), direction: 'across', positionMillimetres: 600 },
+        { piece: rectangle([0, 300, 800, 260]), direction: 'across', positionMillimetres: 600 },
+        { piece: rectangle([600, 300, 200, 260]), direction: 'across', positionMillimetres: 750 },
+        { piece: rectangle([600, 0, 200, 300]), direction: 'across', positionMillimetres: 700 },
+        { piece: rectangle([0, 0, 600, 300]), direction: 'along', positionMillimetres: 280 },
+        { piece: rectangle([600, 300, 150, 260]), direction: 'along', positionMillimetres: 500 },
+      ]);
+      expect(describeParts(layout)).toEqual([
+        '0,0 600x280',
+        '600,0 100x300',
+        '0,300 600x260',
+        '600,300 150x200',
+        '0,560 800x40',
+      ]);
+      expect(replay(layout, 0, 0).sort(byPosition)).toEqual(
+        [...layout.parts, ...layout.leftovers].map((piece) => piece.rectangle).sort(byPosition),
+      );
+    });
+
+    it('makes the Cuts of each stage at the same measurement one after the other, with Kerf', () => {
+      // Strips along a 1000 × 700 Stock, Kerf 3: each 500 × 300 Part starts a 300 Strip, and a
+      // 400 × 250 Part joins each (500 + 3 + 400 = 903). The 1000 × 94 Part fills the 94 left
+      // (700 − 300 − 3 − 300 − 3). Strips across would leave no room for the 400 × 250 Parts.
+      // Piece by piece the two Strips would be cut in turn; by stage both Strips come first, at
+      // 300, then both Cuts at 500, both at 400, and both freeing Cuts at 250.
+      const layout = only(
+        plan(
+          [sheet(1000, 700)],
+          [part(500, 300, { quantity: 2 }), part(400, 250, { quantity: 2 }), part(1000, 94)],
+          simplest,
+        ),
+      );
+
+      expect(layout.cutSequence).toEqual([
+        { piece: rectangle([0, 0, 1000, 700]), direction: 'along', positionMillimetres: 300 },
+        { piece: rectangle([0, 303, 1000, 397]), direction: 'along', positionMillimetres: 603 },
+        { piece: rectangle([0, 0, 1000, 300]), direction: 'across', positionMillimetres: 500 },
+        { piece: rectangle([0, 303, 1000, 300]), direction: 'across', positionMillimetres: 500 },
+        { piece: rectangle([503, 0, 497, 300]), direction: 'across', positionMillimetres: 903 },
+        { piece: rectangle([503, 303, 497, 300]), direction: 'across', positionMillimetres: 903 },
+        { piece: rectangle([503, 0, 400, 300]), direction: 'along', positionMillimetres: 250 },
+        { piece: rectangle([503, 303, 400, 300]), direction: 'along', positionMillimetres: 553 },
+      ]);
+      expect(describeParts(layout)).toEqual([
+        '0,0 500x300',
+        '503,0 400x250',
+        '0,303 500x300',
+        '503,303 400x250',
+        '0,606 1000x94',
+      ]);
+      expect(replay(layout, 3, 0).sort(byPosition)).toEqual(
+        [...layout.parts, ...layout.leftovers].map((piece) => piece.rectangle).sort(byPosition),
+      );
+    });
+
+    it('cuts the deepest Strip first, even when a shallower one was started before it', () => {
+      // The 800 × 600 Part starts a 600 Strip; the 900 × 500 Part, too long to lie along, starts a
+      // 900 Strip turned. Strips across need as many Cuts and keep the same Offcut, so the Strips
+      // run along, the 900 one first, and the 600 one is what is left.
+      const layout = only(
+        plan([sheet(800, 1500)], [part(800, 600), part(900, 500, { followsGrain: false })], exact),
+      );
+
+      expect(layout.cutSequence).toEqual([
+        { piece: rectangle([0, 0, 800, 1500]), direction: 'along', positionMillimetres: 900 },
+        { piece: rectangle([0, 0, 800, 900]), direction: 'across', positionMillimetres: 500 },
+      ]);
+      expect(describeParts(layout)).toEqual(['0,0 500x900 turned', '0,900 800x600']);
+    });
+
+    it('tells a Cut Sequence ordered by stage and measurement from one that is not', () => {
+      const strip = (measurement: number): StagedCut => ({ stage: 'strip', measurement });
+      const acrossStrip = (measurement: number): StagedCut => ({
+        stage: 'across-strip',
+        measurement,
+      });
+      const freeing = (measurement: number): StagedCut => ({ stage: 'freeing', measurement });
+
+      expect(
+        orderedByStage([strip(300), strip(300), strip(200), acrossStrip(600), freeing(100)]),
+      ).toBe(true);
+      expect(orderedByStage([strip(300), acrossStrip(600), strip(200)])).toBe(false);
+      expect(orderedByStage([strip(300), strip(200), strip(300)])).toBe(false);
+      expect(orderedByStage([strip(300), freeing(100), acrossStrip(600)])).toBe(false);
+      expect(orderedByStage([acrossStrip(600), acrossStrip(100), acrossStrip(600)])).toBe(false);
+      expect(orderedByStage([freeing(280), freeing(200), freeing(280)])).toBe(false);
+    });
+
+    it.each(['fewest-stock', 'largest-offcut'] as const)(
+      'leaves the Cut Sequence of %s piece by piece, not by stage',
+      (strategy) => {
+        // The 600 × 300 Part is cut out of a corner, across at 600 then along at 300; the
+        // 400 × 200 Part out of the piece below it, across at 400, before the two 400 × 250 Parts
+        // are parted along at 250 in the piece the first Cut left. By stage, that last Cut would
+        // come before the one at 400.
+        const layout = only(
+          plan(
+            [sheet(1000, 500)],
+            [part(600, 300), part(400, 250, { quantity: 2 }), part(400, 200)],
+            { kerfMillimetres: 0, strategy },
+          ),
+        );
+
+        expect(layout.cutSequence).toEqual([
+          { piece: rectangle([0, 0, 1000, 500]), direction: 'across', positionMillimetres: 600 },
+          { piece: rectangle([0, 0, 600, 500]), direction: 'along', positionMillimetres: 300 },
+          { piece: rectangle([0, 300, 600, 200]), direction: 'across', positionMillimetres: 400 },
+          { piece: rectangle([600, 0, 400, 500]), direction: 'along', positionMillimetres: 250 },
+        ]);
+      },
+    );
+  });
+
   describe('replaying the Cut Sequence', () => {
     const cases: { name: string; settings: Partial<SheetJobSettings> }[] = [
       { name: 'with Kerf', settings: simplest },
@@ -1296,6 +1468,12 @@ describe('planSheetCuts with Simplest Cutting', () => {
             expected.sort(byPosition),
           );
           expect(cutInThreeStages(layout, waste)).toBe(true);
+          expect(
+            (['along', 'across'] as const).some((strips) => {
+              const staged = cutStages(layout, strips, waste);
+              return staged !== undefined && orderedByStage(staged);
+            }),
+          ).toBe(true);
         }
       });
     }
