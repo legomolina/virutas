@@ -1,6 +1,15 @@
 import type { Page } from '@playwright/test';
 import { expect } from '@playwright/test';
 
+/** Real user agents, to emulate a browser with no install prompt: set one with `test.use({ userAgent })`. */
+export const USER_AGENTS = {
+  iPhoneSafari:
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  androidFirefox: 'Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0',
+  windowsFirefox:
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:127.0) Gecko/20100101 Firefox/127.0',
+} as const;
+
 /**
  * Keeps any install prompt the browser itself offers from reaching the app, so
  * a test decides whether there is one: only `offerInstallPrompt` gets through.

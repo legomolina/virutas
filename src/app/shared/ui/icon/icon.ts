@@ -4,6 +4,7 @@ import {
   LucideChevronDown,
   LucideCircleCheck,
   LucideDownload,
+  LucideEllipsisVertical,
   LucideInfo,
   LucideMenu,
   LucideMoveHorizontal,
@@ -11,7 +12,9 @@ import {
   LucideOctagonX,
   LucidePrinter,
   LucideRotateCw,
+  LucideShare,
   LucideSlidersHorizontal,
+  LucideSquarePlus,
   LucideTriangleExclamationPoint,
   LucideX,
 } from '@lucide/angular';
@@ -22,6 +25,7 @@ export type IconName =
   | 'chevron-down'
   | 'circle-check'
   | 'download'
+  | 'ellipsis-vertical'
   | 'github'
   | 'info'
   | 'menu'
@@ -30,7 +34,9 @@ export type IconName =
   | 'octagon-x'
   | 'printer'
   | 'rotate-cw'
+  | 'share'
   | 'sliders-horizontal'
+  | 'square-plus'
   | 'triangle-exclamation-point'
   | 'x';
 
@@ -48,6 +54,7 @@ export type IconName =
     LucideChevronDown,
     LucideCircleCheck,
     LucideDownload,
+    LucideEllipsisVertical,
     LucideInfo,
     LucideMenu,
     LucideMoveHorizontal,
@@ -55,7 +62,9 @@ export type IconName =
     LucideOctagonX,
     LucidePrinter,
     LucideRotateCw,
+    LucideShare,
     LucideSlidersHorizontal,
+    LucideSquarePlus,
     LucideTriangleExclamationPoint,
     LucideX,
   ],

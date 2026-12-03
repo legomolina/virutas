@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '@playwright/test';
 import { WCAG_AA_TAGS } from '../src/testing/wcag-aa-tags';
 import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
-import { offerInstallPrompt, openInstallDialog } from './install-prompt';
+import { offerInstallPrompt, openInstallDialog, USER_AGENTS } from './install-prompt';
 import { appRoutes } from './routes';
 
 /**
@@ -23,6 +23,8 @@ const PAGE_STATES: readonly {
   readonly name: string;
   readonly path: string;
   readonly heading: string;
+  /** The browser to emulate, when the state depends on it. */
+  readonly userAgent?: string;
   readonly prepare: (page: Page) => Promise<void>;
 }[] = [
   {
@@ -78,16 +80,58 @@ const PAGE_STATES: readonly {
     },
   },
   {
-    name: 'the home page with the Install dialog open, saying this browser cannot install apps',
+    name: 'the home page with the Install dialog open, showing the browser-menu steps after a dismissed prompt',
     path: '/',
     heading: 'Virutas',
     prepare: async (page) => {
       await offerInstallPrompt(page, 'dismissed');
       await openInstallDialog(page);
       const dialog = page.getByRole('dialog', { name: 'Install Virutas' });
-      // A dismissed prompt is used up: the dialog falls back to the cannot-install text.
+      // A dismissed prompt is used up: the dialog falls back to the browser-menu steps.
       await dialog.getByRole('button', { name: 'Install' }).click();
-      await expect(dialog.getByText('This browser cannot install apps.')).toBeVisible();
+      await expect(
+        dialog.getByText('Choose Install Virutas… or Add to Home screen.'),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'the home page on an iPhone with the Install dialog open, showing the iOS steps',
+    path: '/',
+    heading: 'Virutas',
+    userAgent: USER_AGENTS.iPhoneSafari,
+    prepare: async (page) => {
+      await openInstallDialog(page);
+      await expect(
+        page.getByRole('dialog', { name: 'Install Virutas' }).getByText('Add to Home Screen'),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'the home page in Firefox for Android with the Install dialog open, showing its steps',
+    path: '/',
+    heading: 'Virutas',
+    userAgent: USER_AGENTS.androidFirefox,
+    prepare: async (page) => {
+      await openInstallDialog(page);
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Install Virutas' })
+          .getByText('Tap Install or Add to Home screen.'),
+      ).toBeVisible();
+    },
+  },
+  {
+    name: 'the home page in Firefox with the Install dialog open, saying this browser cannot install apps',
+    path: '/',
+    heading: 'Virutas',
+    userAgent: USER_AGENTS.windowsFirefox,
+    prepare: async (page) => {
+      await openInstallDialog(page);
+      await expect(
+        page
+          .getByRole('dialog', { name: 'Install Virutas' })
+          .getByText('This browser cannot install apps.'),
+      ).toBeVisible();
     },
   },
   {
@@ -194,18 +238,24 @@ for (const { colorScheme, surface } of THEMES) {
       // `prepare` steps find controls by their English names.
       test.use({ locale: 'en-US' });
 
-      for (const { name, path, heading, prepare } of PAGE_STATES) {
-        test(`${name} has no WCAG AA violations`, async ({ page }) => {
-          const { violations, errors } = await audit(page, {
-            path,
-            heading,
-            colorScheme,
-            surface,
-            prepare,
-          });
+      for (const { name, path, heading, userAgent, prepare } of PAGE_STATES) {
+        test.describe(name, () => {
+          if (userAgent !== undefined) {
+            test.use({ userAgent });
+          }
 
-          expect(violations).toEqual([]);
-          expect(errors).toEqual([]);
+          test(`${name} has no WCAG AA violations`, async ({ page }) => {
+            const { violations, errors } = await audit(page, {
+              path,
+              heading,
+              colorScheme,
+              surface,
+              prepare,
+            });
+
+            expect(violations).toEqual([]);
+            expect(errors).toEqual([]);
+          });
         });
       }
     });

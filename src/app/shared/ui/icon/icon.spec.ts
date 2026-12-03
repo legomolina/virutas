@@ -29,6 +29,7 @@ describe('Icon', () => {
       'chevron-down',
       'circle-check',
       'download',
+      'ellipsis-vertical',
       'github',
       'info',
       'menu',
@@ -37,7 +38,9 @@ describe('Icon', () => {
       'octagon-x',
       'printer',
       'rotate-cw',
+      'share',
       'sliders-horizontal',
+      'square-plus',
       'triangle-exclamation-point',
       'x',
     ];

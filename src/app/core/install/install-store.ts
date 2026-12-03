@@ -1,4 +1,6 @@
 import { computed, DestroyRef, DOCUMENT, inject, Service, signal } from '@angular/core';
+import type { InstallBrowser } from './install-method.calc';
+import { installMethod } from './install-method.calc';
 
 /** How the woodworker answered the browser's install prompt, or `unavailable` when none could be shown. */
 export type InstallOutcome = 'accepted' | 'dismissed' | 'unavailable';
@@ -26,6 +28,17 @@ function runsInstalled(window: Window): boolean {
   return standalone || ('standalone' in navigator && navigator.standalone === true);
 }
 
+/** What `navigator` says about the browser, to tell its Install method; nothing without one. */
+function describeBrowser(
+  navigator: Navigator | undefined,
+): Omit<InstallBrowser, 'promptAvailable'> {
+  return {
+    userAgent: navigator?.userAgent ?? '',
+    platform: navigator?.platform ?? '',
+    maxTouchPoints: navigator?.maxTouchPoints ?? 0,
+  };
+}
+
 /**
  * Whether Virutas is installed and whether the browser offers its install
  * prompt (ADR 0009). The browser fires `beforeinstallprompt` once, early, so
@@ -35,6 +48,9 @@ function runsInstalled(window: Window): boolean {
  */
 @Service()
 export class InstallStore {
+  /** What the browser says about itself, to tell its Install method. */
+  private readonly browser = describeBrowser(inject(DOCUMENT).defaultView?.navigator);
+
   private readonly promptEvent = signal<BeforeInstallPromptEvent | undefined>(undefined);
 
   private readonly installedState = signal(false);
@@ -47,6 +63,11 @@ export class InstallStore {
 
   /** Whether the browser's install prompt can be shown now. */
   readonly promptAvailable = computed(() => this.promptEvent() !== undefined);
+
+  /** How to Install Virutas in this browser now: through its prompt while it offers one. */
+  readonly method = computed(() =>
+    installMethod({ ...this.browser, promptAvailable: this.promptAvailable() }),
+  );
 
   constructor() {
     const window = inject(DOCUMENT).defaultView;
