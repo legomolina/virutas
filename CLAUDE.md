@@ -200,3 +200,7 @@ Adding `ready-for-agent` starts `@claude` on the issue on GitHub once nothing bl
 ### Domain docs
 
 Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+### Roadmap
+
+`docs/roadmap.md` lists what to build next, in order. When asked what to work on, start there; an item becomes a GitHub issue when it is picked up.
