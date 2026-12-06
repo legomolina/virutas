@@ -57,6 +57,23 @@ describe('Icon', () => {
     expect(drawings.every((drawing) => drawing !== undefined && drawing !== '')).toBe(true);
   });
 
+  it("strokes a Lucide icon with the text colour on Lucide's 24-unit grid, with no outside image", async () => {
+    const { fixture, root } = render();
+    fixture.componentInstance.name.set('x');
+    await fixture.whenStable();
+
+    const svg = root.querySelector('svg');
+    expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
+    expect(svg?.getAttribute('fill')).toBe('none');
+    expect(svg?.getAttribute('stroke')).toBe('currentColor');
+    expect(svg?.getAttribute('stroke-width')).toBe('2');
+    expect(svg?.classList.contains('lucide-x')).toBe(true);
+    expect(
+      Array.from(svg?.querySelectorAll('path') ?? [], (path) => path.getAttribute('d')),
+    ).toEqual(['M18 6 6 18', 'm6 6 12 12']);
+    expect(svg?.querySelector('image, use')).toBeNull();
+  });
+
   it('draws the bundled github mark filled with the text colour, with no outside image', async () => {
     const { fixture, root } = render();
     fixture.componentInstance.name.set('github');
