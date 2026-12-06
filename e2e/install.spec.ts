@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import {
   blockBrowserInstallPrompt,
   offerInstallPrompt,
@@ -187,6 +187,8 @@ test.describe('on a narrow screen', () => {
     await page.locator('#site-menu').getByRole('button', { name: 'Install' }).click();
 
     await expect(installDialog(page)).toBeVisible();
+    // A Chromium browser without the prompt, on a phone as on a desktop: not the iOS steps.
+    await expect(steps(page)).toHaveText(BROWSER_MENU_STEPS);
     await expect(page.getByRole('link', { name: 'Settings' })).toBeHidden();
 
     await page.keyboard.press('Escape');

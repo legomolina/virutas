@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 // An en-GB browser starts in English and Metric.
 test.use({ locale: 'en-GB' });

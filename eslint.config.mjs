@@ -202,6 +202,27 @@ export default defineConfig(
     },
   },
   {
+    // Specs take `test` from e2e/fixtures.ts, whose fixture makes navigator.platform match the
+    // emulated device on any machine; only that file extends Playwright's own `test`.
+    files: ['e2e/**/*.ts'],
+    ignores: ['e2e/fixtures.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@playwright/test',
+              importNames: ['test'],
+              message:
+                "Import test from './fixtures', which makes navigator.platform match the emulated device.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['**/*.html'],
     extends: [...angularConfig.templateRecommended, ...angularConfig.templateAccessibility],
     rules: {},

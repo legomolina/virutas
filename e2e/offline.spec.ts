@@ -1,5 +1,5 @@
 import type { APIRequestContext, Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import en from '../public/i18n/en.json';
 import es from '../public/i18n/es.json';
 import { TOOLS } from '../src/app/core/tool-registry/tools';

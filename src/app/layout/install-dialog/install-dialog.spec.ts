@@ -47,12 +47,12 @@ const BROWSERS = {
   ],
   androidFirefox: [
     'Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0',
-    'Linux armv81',
+    'Linux armv8l',
     5,
   ],
   androidChrome: [
     'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
-    'Linux armv81',
+    'Linux armv8l',
     5,
   ],
   windowsFirefox: [

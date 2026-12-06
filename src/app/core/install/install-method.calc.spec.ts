@@ -60,19 +60,19 @@ const BROWSERS = {
   },
   androidFirefox: {
     userAgent: 'Mozilla/5.0 (Android 14; Mobile; rv:127.0) Gecko/127.0 Firefox/127.0',
-    platform: 'Linux armv81',
+    platform: 'Linux armv8l',
     maxTouchPoints: 5,
   },
   androidChrome: {
     userAgent:
       'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
-    platform: 'Linux armv81',
+    platform: 'Linux armv8l',
     maxTouchPoints: 5,
   },
   androidSamsungInternet: {
     userAgent:
       'Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36',
-    platform: 'Linux armv81',
+    platform: 'Linux armv8l',
     maxTouchPoints: 5,
   },
   windowsChrome: {

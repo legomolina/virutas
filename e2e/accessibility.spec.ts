@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { WCAG_AA_TAGS } from '../src/testing/wcag-aa-tags';
 import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
 import { offerInstallPrompt, openInstallDialog, USER_AGENTS } from './install-prompt';

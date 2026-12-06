@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import { TOOLS } from '../src/app/core/tool-registry/tools';
 
 test.use({ locale: 'en-US' });
