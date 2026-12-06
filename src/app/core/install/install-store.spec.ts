@@ -205,7 +205,7 @@ describe('InstallStore', () => {
       'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15';
 
     it('is the browser prompt once the browser offers it', () => {
-      browser({ userAgent: CHROME_ON_ANDROID, platform: 'Linux armv81', maxTouchPoints: 5 });
+      browser({ userAgent: CHROME_ON_ANDROID, platform: 'Linux armv8l', maxTouchPoints: 5 });
       const store = setUp();
 
       offerPrompt();
@@ -214,7 +214,7 @@ describe('InstallStore', () => {
     });
 
     it('is the browser-menu steps in Chromium before it offers the prompt, and after it is dismissed', async () => {
-      browser({ userAgent: CHROME_ON_ANDROID, platform: 'Linux armv81', maxTouchPoints: 5 });
+      browser({ userAgent: CHROME_ON_ANDROID, platform: 'Linux armv8l', maxTouchPoints: 5 });
       const store = setUp();
       expect(store.method()).toBe('browser-menu');
 

@@ -8,7 +8,7 @@ import { test as base } from '@playwright/test';
  * project's Pixel 7) looks like an iPad asking for the desktop site, and the Install dialog shows
  * the iOS steps.
  */
-export function platformFor(userAgent: string): string {
+function platformFor(userAgent: string): string {
   if (userAgent.includes('iPhone')) {
     return 'iPhone';
   }
@@ -16,7 +16,7 @@ export function platformFor(userAgent: string): string {
     return 'iPad';
   }
   if (userAgent.includes('Android')) {
-    return 'Linux armv81';
+    return 'Linux armv8l';
   }
   if (userAgent.includes('Windows')) {
     return 'Win32';

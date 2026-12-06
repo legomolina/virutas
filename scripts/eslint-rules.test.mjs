@@ -1,5 +1,6 @@
-// Proves the component rules in eslint.config.mjs against code they must block
-// and code they must allow (docs/adr/0003-component-styling.md).
+// Proves the rules in eslint.config.mjs against code they must block and code
+// they must allow: the component rules (docs/adr/0003-component-styling.md) and
+// the e2e rule that specs take `test` from e2e/fixtures.ts.
 
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
