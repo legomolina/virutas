@@ -6,6 +6,10 @@ Add an entry whenever you add, change or remove a guardrail, or when one catches
 
 Add new entries at the top, in the same shape: a date, then **What happened**, **Root cause** and **Guardrail**. Keep it a list, not a table: Prettier re-aligns a whole table whenever a row widens it, so parallel branches conflict on every line.
 
+- **2026-12-07**
+  - **What happened:** On a Mac, 9 `mobile` e2e tests of the Install dialog failed (#242): the dialog showed the iOS steps. CI, on Ubuntu, was green, so the failure only showed locally.
+  - **Root cause:** Playwright emulates the user agent and touch but leaves `navigator.platform` as the host's. On a Mac the Pixel 7 project reported a touch `MacIntel`, which `installMethod()` rightly reads as an iPad asking for the desktop site.
+  - **Guardrail:** `e2e/fixtures.ts` extends Playwright's `test` with an automatic fixture that sets `navigator.platform` to what the real device reports for the emulated user agent, and `e2e/device-platform.spec.ts` pins it. An ESLint `no-restricted-imports` rule in `e2e/` blocks importing `test` from `@playwright/test` anywhere but `e2e/fixtures.ts` (proven in `scripts/eslint-rules.test.mjs`); `expect`, `devices` and types stay allowed.
 - **2026-12-03**
   - **What happened:** From the morning of 2026-12-03, every Guardrails run (`guardrails.yml`) ended in `startup_failure` with no jobs, on #232, #233, #234 and #235. The ruleset on `main` requires that check, so no PR could merge. The workflow had not changed.
   - **Root cause:** On 2026-12-02 GitHub started enforcing a default policy that blocks `pull_request_target` on public repositories with no Actions event policy of their own. The run's annotation said so; the API showed only `startup_failure`.

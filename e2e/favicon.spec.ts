@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** An ICO holding exactly one image: its header, image count and that image's size. */
 function icoImages(body: Buffer): { count: number; width: number; height: number } {

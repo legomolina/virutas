@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** Fonts are self-hosted: the app never asks a third party for anything. */
 test('loads its fonts from /fonts/ and makes no external requests', async ({ page, baseURL }) => {

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 
 /** The app starts in the browser's language: Spanish for any Spanish variant, English otherwise. */
 const BROWSER_LOCALES = [

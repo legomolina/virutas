@@ -9,7 +9,8 @@ import { ESLint } from 'eslint';
 const FIXTURE = 'src/app/lint-fixture.ts';
 const SPEC_FIXTURE = 'src/app/lint-fixture.spec.ts';
 const TESTING_FIXTURE = 'src/testing/lint-fixture.ts';
-const FIXTURES = [FIXTURE, SPEC_FIXTURE, TESTING_FIXTURE];
+const E2E_SPEC_FIXTURE = 'e2e/lint-fixture.spec.ts';
+const FIXTURES = [FIXTURE, SPEC_FIXTURE, TESTING_FIXTURE, E2E_SPEC_FIXTURE];
 
 // The fixtures are never written to disk, so no tsconfig includes them: let the
 // type-aware parser treat them as files of the default project.
@@ -134,5 +135,65 @@ describe('eslint: templates and styles in their own files', () => {
       ),
       [],
     );
+  });
+});
+
+describe('eslint: e2e specs take test from e2e/fixtures.ts', () => {
+  /** An e2e spec whose first line imports Playwright's API as given. */
+  const e2eSpec = (importLine) =>
+    [
+      importLine,
+      '',
+      "test('opens the home page', async ({ page }) => {",
+      "  await page.goto('/');",
+      "  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();",
+      '});',
+      '',
+    ].join('\n');
+
+  it("blocks test imported from '@playwright/test'", async () => {
+    const rules = await brokenRules(
+      e2eSpec("import { expect, test } from '@playwright/test';"),
+      E2E_SPEC_FIXTURE,
+    );
+    assert.ok(rules.includes('no-restricted-imports'), rules.join());
+  });
+
+  it("allows test from './fixtures'", async () => {
+    const rules = await brokenRules(
+      e2eSpec("import { expect, test } from './fixtures';"),
+      E2E_SPEC_FIXTURE,
+    );
+    assert.ok(!rules.includes('no-restricted-imports'), rules.join());
+  });
+
+  it("allows expect, devices and types from '@playwright/test'", async () => {
+    const rules = await brokenRules(
+      [
+        "import type { Page } from '@playwright/test';",
+        "import { devices, expect } from '@playwright/test';",
+        '',
+        'export async function openPixel(page: Page): Promise<void> {',
+        "  await page.setViewportSize(devices['Pixel 7'].viewport);",
+        "  await expect(page.getByRole('main')).toBeVisible();",
+        '}',
+        '',
+      ].join('\n'),
+      E2E_SPEC_FIXTURE,
+    );
+    assert.ok(!rules.includes('no-restricted-imports'), rules.join());
+  });
+
+  it("allows e2e/fixtures.ts to extend Playwright's own test", async () => {
+    const rules = await brokenRules(
+      [
+        "import { test as base } from '@playwright/test';",
+        '',
+        'export const test = base.extend({});',
+        '',
+      ].join('\n'),
+      'e2e/fixtures.ts',
+    );
+    assert.ok(!rules.includes('no-restricted-imports'), rules.join());
   });
 });

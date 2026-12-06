@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures';
 import en from '../public/i18n/en.json';
 import { TOOLS } from '../src/app/core/tool-registry/tools';
 import { translationAt } from '../src/testing/tool-pages';
