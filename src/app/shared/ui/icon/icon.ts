@@ -1,4 +1,13 @@
-import { Component, computed, input } from '@angular/core';
+import type { ElementRef } from '@angular/core';
+import {
+  afterRenderEffect,
+  Component,
+  computed,
+  DOCUMENT,
+  inject,
+  input,
+  viewChild,
+} from '@angular/core';
 import type { IconNode } from 'lucide';
 import {
   ArrowRight,
@@ -45,6 +54,8 @@ const LUCIDE_ICONS = {
   'x': X,
 } satisfies Record<string, IconNode>;
 
+const SVG_NAMESPACE = 'http://www.w3.org/2000/svg';
+
 /** The icons the app uses: Lucide's, plus bundled brand marks (drawn in `icon.html`). */
 export type IconName = keyof typeof LUCIDE_ICONS | 'github';
 
@@ -62,12 +73,39 @@ export type IconName = keyof typeof LUCIDE_ICONS | 'github';
   host: { '[attr.size]': 'size()', 'aria-hidden': 'true' },
 })
 export class Icon {
+  private readonly document = inject(DOCUMENT);
+
+  private readonly lucideSvg = viewChild<ElementRef<SVGSVGElement>>('lucideSvg');
+
   readonly name = input.required<IconName>();
   readonly size = input<'sm' | 'md'>('md');
 
   /** The Lucide drawing for `name`, or `undefined` for a bundled brand mark. */
-  protected readonly lucideIcon = computed(() => {
+  protected readonly lucideDrawing = computed(() => {
     const name = this.name();
     return name === 'github' ? undefined : LUCIDE_ICONS[name];
   });
+
+  constructor() {
+    // Draw every element with all of its attributes, as Lucide does, so any Lucide icon draws
+    // correctly whatever SVG elements and attributes it uses.
+    afterRenderEffect({
+      write: () => {
+        const svg = this.lucideSvg()?.nativeElement;
+        const drawing = this.lucideDrawing();
+        if (svg === undefined || drawing === undefined) {
+          return;
+        }
+        svg.replaceChildren(
+          ...drawing.map(([tag, attributes]) => {
+            const element = this.document.createElementNS(SVG_NAMESPACE, tag);
+            for (const [attribute, value] of Object.entries(attributes)) {
+              element.setAttribute(attribute, String(value));
+            }
+            return element;
+          }),
+        );
+      },
+    });
+  }
 }

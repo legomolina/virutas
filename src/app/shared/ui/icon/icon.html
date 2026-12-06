@@ -1,7 +1,8 @@
-@let drawing = lucideIcon();
-@if (drawing) {
-  <!-- Lucide's own SVG attributes, so the drawing matches lucide.dev. -->
+@if (lucideDrawing()) {
+  <!-- Lucide's own SVG attributes, so the drawing matches lucide.dev. The component draws the
+       elements inside. -->
   <svg
+    #lucideSvg
     [class]="'lucide lucide-' + name()"
     viewBox="0 0 24 24"
     fill="none"
@@ -9,51 +10,7 @@
     stroke-width="2"
     stroke-linecap="round"
     stroke-linejoin="round"
-  >
-    @for (element of drawing; track $index) {
-      @let attrs = element[1];
-      @switch (element[0]) {
-        @case ('path') {
-          <path [attr.d]="attrs['d']"></path>
-        }
-        @case ('circle') {
-          <circle [attr.cx]="attrs['cx']" [attr.cy]="attrs['cy']" [attr.r]="attrs['r']"></circle>
-        }
-        @case ('ellipse') {
-          <ellipse
-            [attr.cx]="attrs['cx']"
-            [attr.cy]="attrs['cy']"
-            [attr.rx]="attrs['rx']"
-            [attr.ry]="attrs['ry']"
-          ></ellipse>
-        }
-        @case ('rect') {
-          <rect
-            [attr.x]="attrs['x']"
-            [attr.y]="attrs['y']"
-            [attr.width]="attrs['width']"
-            [attr.height]="attrs['height']"
-            [attr.rx]="attrs['rx']"
-            [attr.ry]="attrs['ry']"
-          ></rect>
-        }
-        @case ('line') {
-          <line
-            [attr.x1]="attrs['x1']"
-            [attr.y1]="attrs['y1']"
-            [attr.x2]="attrs['x2']"
-            [attr.y2]="attrs['y2']"
-          ></line>
-        }
-        @case ('polyline') {
-          <polyline [attr.points]="attrs['points']"></polyline>
-        }
-        @case ('polygon') {
-          <polygon [attr.points]="attrs['points']"></polygon>
-        }
-      }
-    }
-  </svg>
+  ></svg>
 } @else {
   <!-- The GitHub mark from Octicons (mark-github-24, MIT): a brand icon Lucide does not ship. -->
   <svg viewBox="0 0 24 24" fill="currentColor">
