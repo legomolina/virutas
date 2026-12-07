@@ -12,7 +12,7 @@ _Avoid_: App, module, feature, widget
 _Spanish_: Herramienta
 
 **Job**:
-The woodworking task the woodworker is working out right now in a Tool, and the values entered for it (such as the Stock, Cut List and Kerf of a Cutting Plan). It lasts only while the page is open; Settings are what outlasts it.
+The woodworking task the woodworker is working out right now in a Tool, and the values entered for it (such as the Stock, Cut List and Kerf of a Cutting Plan). It is kept in the browser until the woodworker starts a new Job; Settings are what carries over from one Job to the next.
 _Avoid_: Project, session, work, using "job" for Settings
 _Spanish_: Trabajo
 
