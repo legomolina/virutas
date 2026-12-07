@@ -104,12 +104,14 @@ describe('convertEntryLengths', () => {
 
 describe('convertJobSettingsEdits', () => {
   it('converts each job setting changed in the Job and adds none of the others', () => {
-    expect(
-      convertJobSettingsEdits({ kerf: '3.2', minimumOffcutWidth: 'wide' }, toImperial),
-    ).toEqual({
-      // 3.2 mm = 0.126" = 2.02 sixteenths, so 1/8".
+    expect(convertJobSettingsEdits({ kerf: '3.2', minimumOffcutWidth: '50' }, toImperial)).toEqual({
+      // 3.2 mm = 2.02 sixteenths, so 1/8"; 50 mm = 31.5 sixteenths, so 1 15/16".
       kerf: '1/8"',
-      minimumOffcutWidth: 'wide',
+      minimumOffcutWidth: '1 15/16"',
     });
+  });
+
+  it('leaves a job setting that is not a readable length as typed', () => {
+    expect(convertJobSettingsEdits({ trim: 'wide' }, toImperial)).toEqual({ trim: 'wide' });
   });
 });

@@ -129,6 +129,22 @@ describe('CutOptimizerStore', () => {
       });
     });
 
+    it('writes the lengths at the Imperial precision and in the language chosen in Settings', () => {
+      const { store, settings } = metricStore();
+      settings.setImperialPrecision(8);
+      settings.setLanguage('es');
+      store.setStock([{ id: 1, length: '2440', quantity: '' }]);
+      settings.setUnitSystem('imperial');
+      // 2440 mm = 96.063" = 768.5 eighths, so 96 1/8" (it would be 96 1/16" at 1/16").
+      expect(store.stock()).toEqual([{ id: 1, length: '96 1/8"', quantity: '' }]);
+      store.setCutList([{ id: 2, name: '', length: '23 5/8', quantity: '1' }]);
+
+      settings.setUnitSystem('metric');
+
+      // 23 5/8" = 600.075 mm, with the Spanish decimal comma.
+      expect(store.cutList()).toEqual([{ id: 2, name: '', length: '600,1 mm', quantity: '1' }]);
+    });
+
     it('leaves the Job and its Cutting Plan alone when only the precision or the language changes afterwards', () => {
       const { store, settings } = metricStore();
       store.setStock([{ id: 1, length: '2440', quantity: '' }]);
