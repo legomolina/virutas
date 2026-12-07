@@ -2,7 +2,7 @@ import { readLength } from '../../shared/measurement/read-length.calc';
 import type { ShowLengthOptions } from '../../shared/measurement/show-length.calc';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
 import { editableLength } from './editable-length';
-import type { SheetJobSettingsTexts } from './job-settings.calc';
+import type { JobSettingsEdits } from './job-settings.calc';
 
 /** A change of the Unit System the Job's lengths are typed in, and how to write them in the new one. */
 export interface UnitSystemChange {
@@ -47,9 +47,9 @@ export function convertEntryLengths<T extends EntryLengths>(
 
 /** The job settings changed in a Job, each converted (see `convertTypedLength`). */
 export function convertJobSettingsEdits(
-  edits: Partial<SheetJobSettingsTexts>,
+  edits: JobSettingsEdits,
   change: UnitSystemChange,
-): Partial<SheetJobSettingsTexts> {
+): JobSettingsEdits {
   return Object.fromEntries(
     Object.entries(edits).map(([setting, text]) => [setting, convertTypedLength(text, change)]),
   );

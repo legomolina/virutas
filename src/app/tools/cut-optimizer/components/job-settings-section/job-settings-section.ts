@@ -7,10 +7,13 @@ import { SelectField } from '../../../../shared/ui/select-field/select-field';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 import type { StrategyId } from '../../cut-optimizer.calc';
 import { isStrategyId } from '../../cut-optimizer.calc';
-import type { JobSettingsEdits } from '../../cut-optimizer.store';
 import type { SheetStrategyId } from '../../sheet-cutting.calc';
 import { isSheetStrategyId } from '../../sheet-cutting.calc';
-import type { SheetJobSetting, SheetJobSettingsTexts } from '../../job-settings.calc';
+import type {
+  JobSettingsEdits,
+  SheetJobSetting,
+  SheetJobSettingsTexts,
+} from '../../job-settings.calc';
 import { readJobSettings, readSheetJobSettings } from '../../job-settings.calc';
 
 /**

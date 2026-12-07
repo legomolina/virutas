@@ -10,7 +10,7 @@ import type { UnitSystem } from '../../shared/measurement/unit-system';
 import type { TypedCutListEntry } from './cut-list-entry.calc';
 import { emptyCutListEntry } from './cut-list-entry.calc';
 import type { CutOptimizerInput, CuttingPlan, StrategyId } from './cut-optimizer.calc';
-import type { SheetJobSettingsTexts } from './job-settings.calc';
+import type { JobSettingsEdits } from './job-settings.calc';
 import type { TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
 import { emptySheetCutListEntry } from './sheet-cut-list-entry.calc';
 import type {
@@ -25,9 +25,6 @@ import { emptyStockEntry } from './stock-entry.calc';
 import { isBlank } from './typed-entry.calc';
 import type { UnitSystemChange } from './job-lengths.calc';
 import { convertEntryLengths, convertJobSettingsEdits } from './job-lengths.calc';
-
-/** The job settings changed in a job, as typed; a Linear job has no Minimum Offcut Width. */
-export type JobSettingsEdits = Partial<SheetJobSettingsTexts>;
 
 /**
  * Everything the engine's input is read from, at one moment. Compared by identity: any change
@@ -66,9 +63,10 @@ export type GeneratedPlan = (
 /**
  * The Cut Optimizer job: its Cutting Type, the Stock, Cut List and job settings as typed, and the
  * last Cutting Plan. When the Unit System changes, the lengths typed are converted to it, so they
- * keep meaning the same lengths. It lives in memory for the browser session: it survives leaving the Tool and
- * coming back, not a reload, and nothing of it is written to browser storage. Only the Cutting
- * Type and the Strategy of each Cutting Type are remembered, as Settings, for the next job.
+ * keep meaning the same lengths (to the Imperial precision). It lives in memory for the browser
+ * session: it survives leaving the Tool and coming back, not a reload, and nothing of it is written
+ * to browser storage. Only the Cutting Type and the Strategy of each Cutting Type are remembered,
+ * as Settings, for the next job.
  */
 @Service()
 export class CutOptimizerStore {
@@ -76,23 +74,23 @@ export class CutOptimizerStore {
 
   /** Chosen once, when the job starts: a Cutting Type chosen later in another tab is not followed. */
   private readonly cuttingTypeState = signal<CuttingType>(this.settings.cuttingType());
-  private readonly stockState = this.lengthsTyped<readonly TypedStockEntry[]>(
+  private readonly stockState = this.typedLengthsState<readonly TypedStockEntry[]>(
     () => [emptyStockEntry([])],
     convertEntryLengths,
   );
-  private readonly cutListState = this.lengthsTyped<readonly TypedCutListEntry[]>(
+  private readonly cutListState = this.typedLengthsState<readonly TypedCutListEntry[]>(
     () => [emptyCutListEntry([])],
     convertEntryLengths,
   );
-  private readonly sheetStockState = this.lengthsTyped<readonly TypedSheetStockEntry[]>(
+  private readonly sheetStockState = this.typedLengthsState<readonly TypedSheetStockEntry[]>(
     () => [emptySheetStockEntry([])],
     convertEntryLengths,
   );
-  private readonly sheetCutListState = this.lengthsTyped<readonly TypedSheetCutListEntry[]>(
+  private readonly sheetCutListState = this.typedLengthsState<readonly TypedSheetCutListEntry[]>(
     () => [emptySheetCutListEntry([])],
     convertEntryLengths,
   );
-  private readonly jobSettingsEditsState = this.lengthsTyped<JobSettingsEdits>(
+  private readonly jobSettingsEditsState = this.typedLengthsState<JobSettingsEdits>(
     () => ({}),
     convertJobSettingsEdits,
   );
@@ -242,7 +240,7 @@ export class CutOptimizerStore {
    * is read in the current Unit System, and a bare `2440` would otherwise turn from millimetres
    * into inches.
    */
-  private lengthsTyped<T>(
+  private typedLengthsState<T>(
     initial: () => T,
     convert: (value: T, change: UnitSystemChange) => T,
   ): WritableSignal<T> {
@@ -254,8 +252,8 @@ export class CutOptimizerStore {
           : convert(previous.value, {
               from: previous.source,
               to: unitSystem,
-              // Only a change of Unit System converts: the precision and language it is written
-              // with are read when it happens, so changing them alone leaves the Job as typed.
+              // Only a change of Unit System converts. The precision and language are those in force
+              // when the Job is next read after it, and changing them alone leaves the Job as typed.
               options: untracked(() => ({
                 precision: this.settings.imperialPrecision(),
                 language: this.settings.language(),
