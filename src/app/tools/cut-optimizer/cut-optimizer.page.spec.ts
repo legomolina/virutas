@@ -506,12 +506,20 @@ describe('CutOptimizerPage', () => {
 
       await type(fixture, field(entry, 'Length'), '94 1/2');
       expect(alerts(fixture)).toEqual([]);
+    });
+
+    it('converts a length to the new Unit System when it changes', async () => {
+      const fixture = render();
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      await fixture.whenStable();
+      await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), '94 1/2');
 
       TestBed.inject(SettingsStore).setUnitSystem('metric');
       await fixture.whenStable();
-      expect(alerts(fixture)).toEqual([
-        'That length can\'t be read. Try something like 2400, 94 1/2" or 2400 mm.',
-      ]);
+
+      // 94 1/2" = 2400.3 mm.
+      expect(field(stockEntry(fixture, 'Stock 1'), 'Length').value).toBe('2400.3 mm');
+      expect(alerts(fixture)).toEqual([]);
     });
 
     it('is in Spanish, with its messages', async () => {
@@ -802,12 +810,20 @@ describe('CutOptimizerPage', () => {
 
       await type(fixture, field(first, 'Length'), '28 3/8');
       expect(alerts(fixture)).toEqual([]);
+    });
+
+    it('converts a length to the new Unit System when it changes', async () => {
+      const fixture = render();
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      await fixture.whenStable();
+      await type(fixture, field(part(fixture, 'Part 1'), 'Length'), '28 3/8');
 
       TestBed.inject(SettingsStore).setUnitSystem('metric');
       await fixture.whenStable();
-      expect(alerts(fixture)).toEqual([
-        'That length can\'t be read. Try something like 2400, 94 1/2" or 2400 mm.',
-      ]);
+
+      // 28 3/8" = 720.725 mm, to the nearest tenth of a millimetre.
+      expect(field(part(fixture, 'Part 1'), 'Length').value).toBe('720.7 mm');
+      expect(alerts(fixture)).toEqual([]);
     });
 
     it('is in Spanish, with its messages', async () => {
@@ -916,7 +932,7 @@ describe('CutOptimizerPage', () => {
       });
     });
 
-    it('keeps a changed value when the Unit System changes, and follows it elsewhere', async () => {
+    it('converts a changed value when the Unit System changes, and follows it elsewhere', async () => {
       const fixture = render();
       await fixture.whenStable();
 
@@ -924,7 +940,8 @@ describe('CutOptimizerPage', () => {
       TestBed.inject(SettingsStore).setUnitSystem('imperial');
       await fixture.whenStable();
 
-      expect(shownJobSettings(fixture)).toEqual(['2.5 mm', '0"', '12"']);
+      // 2.5 mm = 0.098" = 1.57 sixteenths, so 1/8".
+      expect(shownJobSettings(fixture)).toEqual(['1/8"', '0"', '12"']);
       expect(alerts(fixture)).toEqual([]);
     });
 
