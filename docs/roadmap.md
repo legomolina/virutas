@@ -10,7 +10,7 @@ Terms follow `GLOSSARY.md`. Items marked **needs a decision** change something a
 
 Save the Job in progress (Cutting Type, Stock, Cut List, Kerf, Strategy…) in the browser and restore it when the woodworker comes back, with a way to start a new Job.
 
-**Needs a decision.** ADR 0005 saves Settings only and says the Job is not saved, and the glossary says a Job "lasts only while the page is open". Write the ADR first: what is saved, how it is versioned and validated (the same way as Settings), and how it relates to Settings. This is the first, local-only step towards [Projects](#projects-synced-to-the-cloud).
+In progress: #245, decided in ADR 0010, after #244. This is the first, local-only step towards [Projects](#projects-synced-to-the-cloud).
 
 ### 2. Share a Job by link
 
