@@ -7,6 +7,7 @@ import {
   Injector,
   PendingTasks,
   signal,
+  untracked,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
@@ -163,6 +164,14 @@ export default class CutOptimizerPage {
     () => this.newJobAnnouncedFor() === this.job.inputSnapshot(),
   );
 
+  constructor() {
+    // A Job restored with an up-to-date Cutting Plan generates it again, as Generate does, but
+    // without moving focus: the woodworker did not ask for it.
+    if (untracked(this.job.cuttingPlanToRestore)) {
+      void this.generate({ focus: false });
+    }
+  }
+
   /**
    * Starts a new job on `cuttingType` (ADR 0007). A job with any Stock or Cut List entry typed
    * asks `question` first, and the selector stays on the job's Cutting Type unless the woodworker
@@ -225,7 +234,7 @@ export default class CutOptimizerPage {
    * previous plan is dropped, since it no longer matches what was asked for. The input is noted
    * before building, so a change made meanwhile marks the new plan out of date.
    */
-  protected async generate(): Promise<void> {
+  protected async generate(options: { focus: boolean } = { focus: true }): Promise<void> {
     const job = this.request();
     if (!job.request.ok || this.generation() === 'building') {
       return;
@@ -242,12 +251,14 @@ export default class CutOptimizerPage {
         this.job.keepCuttingPlan(await this.planner(input), input, inputSnapshot);
       }
       this.generation.set('idle');
-      afterNextRender(
-        () => {
-          (this.cuttingPlan() ?? this.sheetCuttingPlan())?.focusSummary();
-        },
-        { injector: this.injector },
-      );
+      if (options.focus) {
+        afterNextRender(
+          () => {
+            (this.cuttingPlan() ?? this.sheetCuttingPlan())?.focusSummary();
+          },
+          { injector: this.injector },
+        );
+      }
     } catch {
       this.job.dropCuttingPlan();
       this.generation.set('failed');

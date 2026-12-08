@@ -941,6 +941,28 @@ describe('CutOptimizerStore', () => {
         expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: false });
       });
 
+      it('a Cutting Plan to generate again only when the Job left with an up-to-date one', () => {
+        const upToDate = openWith(
+          new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true }),
+        );
+        expect(upToDate.cuttingPlanToRestore()).toBe(true);
+      });
+
+      it('no Cutting Plan to generate again when the Job left without an up-to-date one', () => {
+        const store = openWith(new FakeJobStorage(savedLinearJob));
+        expect(store.cuttingPlanToRestore()).toBe(false);
+      });
+
+      it('no Cutting Plan to generate again once the Job changes', () => {
+        const store = openWith(
+          new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true }),
+        );
+
+        store.setStrategy('fewest-stock');
+
+        expect(store.cuttingPlanToRestore()).toBe(false);
+      });
+
       it('that a restored Job had no Cutting Plan once a new Job starts', () => {
         const storage = new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true });
         const store = openWith(storage);

@@ -6,6 +6,7 @@ import { SettingsStore } from '../../core/settings/settings-store';
 import optimizerEn from '../../../../public/i18n/cut-optimizer/en.json';
 import optimizerEs from '../../../../public/i18n/cut-optimizer/es.json';
 import { expectNoAxeViolations } from '../../../testing/expect-no-axe-violations';
+import { FakeJobStorage, provideFakeJobStorage } from '../../../testing/fake-job-storage';
 import { translocoTesting } from '../../../testing/transloco-testing';
 import type { CutOptimizerInput, CuttingPlan } from './cut-optimizer.calc';
 import { planCuts } from './cut-optimizer.calc';
@@ -2162,6 +2163,105 @@ describe('CutOptimizerPage', () => {
         ['Part 1', 'leg', '720', '6'],
         ['Part 2', 'rail', '', ''],
       ]);
+    });
+  });
+
+  describe('opening a saved Job', () => {
+    /** A Linear Job saved by an earlier visit: three legs fit a 2400 board, so six need two. */
+    const saved = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'linear',
+      stock: [{ length: '2400', quantity: '' }],
+      cutList: [{ name: 'leg', length: '720', quantity: '6' }],
+      jobSettings: {},
+      strategy: 'fewest-stock',
+      cuttingPlanUpToDate: true,
+    } as const;
+
+    function open(
+      job: object,
+      planner: CuttingPlanner = planCutsInProcess,
+      chooseSettings: (settings: SettingsStore) => void = (): void => undefined,
+    ): ComponentFixture<CutOptimizerPage> {
+      TestBed.configureTestingModule({
+        imports: [
+          translocoTesting({
+            'cut-optimizer/en': optimizerEn,
+            'cut-optimizer/es': optimizerEs,
+          }),
+        ],
+        providers: [
+          provideRouter([]),
+          provideFakeJobStorage(new FakeJobStorage(job)),
+          { provide: CUTTING_PLANNER, useValue: planner },
+        ],
+      });
+      const settings = TestBed.inject(SettingsStore);
+      settings.setUnitSystem('metric');
+      chooseSettings(settings);
+      return TestBed.createComponent(CutOptimizerPage);
+    }
+
+    it('generates the Cutting Plan again when the Job left with an up-to-date one', async () => {
+      const fixture = open(saved);
+      await fixture.whenStable();
+
+      expect(totals(fixture)[0]).toEqual(['Stock used', '2 in total', '2 × 2400 mm']);
+      expect(textOf(plan(fixture).querySelector('#plan-out-of-date'))).toBe('');
+    });
+
+    it('does not move focus to the plan it generated again', async () => {
+      const fixture = open(saved);
+      await fixture.whenStable();
+
+      expect(document.activeElement).not.toBe(plan(fixture).querySelector('#plan-summary'));
+    });
+
+    it('builds it like Generate does, saying so while it is built', async () => {
+      const planner = new HeldPlanner();
+      const fixture = open(saved, planner.plan);
+      fixture.detectChanges();
+
+      expect(planner.requests).toHaveLength(1);
+      expect(generateButton(fixture).getAttribute('aria-disabled')).toBe('true');
+      expect(textOf(root(fixture).querySelector('[role="status"]'))).toBe(
+        'Building the Cutting Plan…',
+      );
+
+      planner.answer();
+      await fixture.whenStable();
+
+      expect(totals(fixture)[0]).toEqual(['Stock used', '2 in total', '2 × 2400 mm']);
+    });
+
+    it('says so when it could not be built, and can be generated again', async () => {
+      const planner = new HeldPlanner();
+      const fixture = open(saved, planner.plan);
+      fixture.detectChanges();
+
+      planner.fail();
+      await fixture.whenStable();
+
+      expect(alerts(fixture)).toEqual(['The Cutting Plan could not be built. Try again.']);
+      expect(root(fixture).querySelector('#plan-summary')).toBeNull();
+    });
+
+    it('comes back without a plan when the Job left without one', async () => {
+      const fixture = open({ ...saved, cuttingPlanUpToDate: false });
+      await fixture.whenStable();
+
+      expect(root(fixture).querySelector('#plan-summary')).toBeNull();
+      expect(root(fixture).querySelector('#plan-placeholder')).not.toBeNull();
+    });
+
+    it('generates the plan with a default changed in Settings meanwhile', async () => {
+      const fixture = open(saved, planCutsInProcess, (settings) => {
+        settings.setCutOptimizerKerf(2);
+      });
+      await fixture.whenStable();
+
+      expect(textOf(plan(fixture).querySelector('#plan-settings'))).toContain('Kerf 2 mm');
     });
   });
 
