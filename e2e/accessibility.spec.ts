@@ -57,6 +57,20 @@ const PAGE_STATES: readonly {
     },
   },
   {
+    name: 'the Cut Optimizer with the New Job confirmation open',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await page
+        .getByRole('region', { name: 'Stock', exact: true })
+        .getByRole('group', { name: 'Stock 1' })
+        .getByLabel('Length')
+        .fill('2400');
+      await page.getByRole('button', { name: 'New Job' }).click();
+      await expect(page.getByRole('alertdialog', { name: 'Start a new Job?' })).toBeVisible();
+    },
+  },
+  {
     name: 'the Settings page with the reset confirmation open',
     path: '/settings',
     heading: 'Settings',

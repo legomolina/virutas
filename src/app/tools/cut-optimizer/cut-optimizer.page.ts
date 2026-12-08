@@ -23,6 +23,7 @@ import { JobSettingsSection } from './components/job-settings-section/job-settin
 import { SheetCutListSection } from './components/sheet-cut-list-section/sheet-cut-list-section';
 import { SheetStockSection } from './components/sheet-stock-section/sheet-stock-section';
 import { StockSection } from './components/stock-section/stock-section';
+import type { InputSnapshot } from './cut-optimizer.store';
 import { CutOptimizerStore } from './cut-optimizer.store';
 import { SheetCuttingPlanView } from './components/sheet-cutting-plan/sheet-cutting-plan';
 import type { CuttingPlanRequest, SheetCuttingPlanRequest } from './cutting-plan-request.calc';
@@ -152,6 +153,17 @@ export default class CutOptimizerPage {
     return ids.length > 0 ? ids.join(' ') : null;
   });
 
+  /** The Job as New Job left it, while the live region beside New Job says so. */
+  private readonly newJobAnnouncedFor = signal<InputSnapshot | undefined>(undefined);
+
+  /**
+   * Whether the live region beside New Job says a new Job started: until the Job changes, so the
+   * page never says so about a Job the woodworker has since filled in.
+   */
+  protected readonly newJobStarted = computed(
+    () => this.newJobAnnouncedFor() === this.job.inputSnapshot(),
+  );
+
   constructor() {
     // A Job restored with an up-to-date Cutting Plan generates it again, as Generate does, but
     // without moving focus: the woodworker did not ask for it.
@@ -187,6 +199,33 @@ export default class CutOptimizerPage {
         .querySelector<HTMLInputElement>('input[name="cutting-type"]:checked')
         ?.focus();
     }
+  }
+
+  /**
+   * New Job: starts over on the Job's Cutting Type. A Job with any Stock or Cut List entry typed
+   * asks `question` first, as changing the Cutting Type does. Focus stays on, or comes back to,
+   * New Job (the confirmation gives it back), and the live region says the new Job started. The
+   * template translates the question, so its keys are checked with the others.
+   */
+  protected async startNewJob(
+    question: Pick<ConfirmOptions, 'heading' | 'message' | 'confirmLabel'>,
+  ): Promise<void> {
+    if (
+      this.job.hasEntries() &&
+      !(await this.confirm.confirm({ ...question, variant: 'danger' }))
+    ) {
+      return;
+    }
+    this.job.startNewJob();
+    // The new Job empties the region first; it is filled after that render, so a second New Job
+    // in a row changes its text and is announced again.
+    const started = this.job.inputSnapshot();
+    afterNextRender(
+      () => {
+        this.newJobAnnouncedFor.set(started);
+      },
+      { injector: this.injector },
+    );
   }
 
   /**

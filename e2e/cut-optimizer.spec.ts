@@ -473,7 +473,7 @@ test.describe('the Cutting Type', () => {
       .getByRole('region', { name: 'Cut List' })
       .getByRole('group', { name: 'Part 1' });
     const confirmation = page.getByRole('alertdialog', { name: 'Switch to Sheet?' });
-    await expect(cuttingType).toHaveAccessibleDescription(/Changing it starts a new job\./);
+    await expect(cuttingType).toHaveAccessibleDescription(/Changing it starts a new Job\./);
     await expect(linear).toBeChecked();
     await stock1.getByLabel('Length').fill('96');
 
@@ -1097,5 +1097,90 @@ test.describe('the Job, after a reload', () => {
     await expect(jobSettings.getByLabel('Minimum Offcut Width')).toHaveValue('100 mm');
     await expect(jobSettings.getByLabel('Kerf')).toHaveValue('3 mm');
     await expect(jobSettings.getByLabel('Strategy')).toHaveValue('simplest-cutting');
+  });
+
+  test('New Job asks first, empties the Job when confirmed, and a reload shows the new Job', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    const stock1 = page
+      .getByRole('region', { name: 'Stock', exact: true })
+      .getByRole('group', { name: 'Stock 1' });
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    const jobSettings = page.getByRole('region', { name: 'Job settings' });
+    const newJob = page.getByRole('button', { name: 'New Job' });
+    const confirmation = page.getByRole('alertdialog', { name: 'Start a new Job?' });
+    await expect(newJob).toHaveAccessibleDescription(
+      'Your Job is kept in this browser until you start a new one.',
+    );
+    await stock1.getByLabel('Length').fill('2400 mm');
+    await part1.getByLabel('Name (optional)').fill('leg');
+    await jobSettings.getByLabel('Kerf').fill('2.5 mm');
+    await jobSettings.getByLabel('Strategy').selectOption({ label: 'Largest Offcut' });
+
+    await newJob.focus();
+    await page.keyboard.press('Enter');
+
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('wt-confirm-dialog')).toHaveCount(0);
+    await expect(newJob).toBeFocused();
+    await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
+
+    await page.keyboard.press('Enter');
+    await expect(confirmation).toBeVisible();
+    await page.keyboard.press('Tab');
+    await expect(confirmation.getByRole('button', { name: 'Start a new Job' })).toBeFocused();
+    await page.keyboard.press('Enter');
+
+    await expect(confirmation).toHaveCount(0);
+    await expect(newJob).toBeFocused();
+    await expect(page.getByRole('status').filter({ hasText: 'New Job started.' })).toHaveCount(1);
+    await expect(stock1.getByLabel('Length')).toHaveValue('');
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('');
+    await expect(jobSettings.getByLabel('Kerf')).toHaveValue('3 mm');
+
+    await page.reload();
+
+    await expect(page.getByRole('radio', { name: 'Linear' })).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('');
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('');
+    await expect(jobSettings.getByLabel('Kerf')).toHaveValue('3 mm');
+    // The Strategy chosen last stays.
+    await expect(jobSettings.getByLabel('Strategy')).toHaveValue('largest-offcut');
+  });
+
+  test.describe('on a narrow screen', () => {
+    test.use({ viewport: { width: 375, height: 667 } });
+
+    test('stacks New Job and its note under the Cutting Type', async ({ page }) => {
+      await page.goto('/cut-optimizer');
+      const cuttingType = await page
+        .getByRole('radiogroup', { name: 'Cutting Type' })
+        .boundingBox();
+      const newJob = await page.getByRole('button', { name: 'New Job' }).boundingBox();
+
+      expect(cuttingType).not.toBeNull();
+      expect(newJob?.y).toBeGreaterThan(cuttingType!.y + cuttingType!.height);
+    });
+  });
+
+  test.describe('on a wide screen', () => {
+    test.use({ viewport: { width: 1280, height: 800 } });
+
+    test('puts New Job beside the Cutting Type, lined up with it', async ({ page }) => {
+      await page.goto('/cut-optimizer');
+      const cuttingType = await page
+        .getByRole('radiogroup', { name: 'Cutting Type' })
+        .boundingBox();
+      const newJob = await page.getByRole('button', { name: 'New Job' }).boundingBox();
+
+      expect(cuttingType).not.toBeNull();
+      expect(newJob?.x).toBeGreaterThan(cuttingType!.x + cuttingType!.width);
+      expect(Math.abs(newJob!.y - cuttingType!.y)).toBeLessThan(2);
+    });
   });
 });

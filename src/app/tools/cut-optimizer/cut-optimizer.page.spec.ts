@@ -1468,7 +1468,7 @@ describe('CutOptimizerPage', () => {
     }
 
     function status(fixture: ComponentFixture<CutOptimizerPage>): string {
-      return textOf(root(fixture).querySelector('[role="status"]'));
+      return textOf(root(fixture).querySelector('#generate [role="status"]'));
     }
 
     it('says the Cutting Plan is being built, and cannot be generated again meanwhile', async () => {
@@ -2225,7 +2225,7 @@ describe('CutOptimizerPage', () => {
 
       expect(planner.requests).toHaveLength(1);
       expect(generateButton(fixture).getAttribute('aria-disabled')).toBe('true');
-      expect(textOf(root(fixture).querySelector('[role="status"]'))).toBe(
+      expect(textOf(root(fixture).querySelector('[role="status"]:not(#new-job-status)'))).toBe(
         'Building the Cutting Plan…',
       );
 
@@ -2382,7 +2382,7 @@ describe('CutOptimizerPage', () => {
         root(fixture).querySelector(`#${group.getAttribute('aria-labelledby')}`)?.textContent,
       ).toBe('Cutting Type');
       expect(description(fixture, group)).toEqual([
-        'Linear for boards and battens, Sheet for plywood, MDF and other sheet goods. Changing it starts a new job.',
+        'Linear for boards and battens, Sheet for plywood, MDF and other sheet goods. Changing it starts a new Job.',
       ]);
       expect([...group.querySelectorAll('label')].map((l) => l.textContent.trim())).toEqual([
         'Linear',
@@ -2797,6 +2797,200 @@ describe('CutOptimizerPage', () => {
 
       expect(dialog()).not.toBeNull();
       await expectNoAxeViolations(document.body);
+    });
+
+    describe('New Job', () => {
+      function newJobButton(
+        fixture: ComponentFixture<CutOptimizerPage>,
+        name = 'New Job',
+      ): HTMLButtonElement {
+        return button(root(fixture), name);
+      }
+
+      /** What the live region beside New Job says. */
+      function announcement(fixture: ComponentFixture<CutOptimizerPage>): string {
+        const status = root(fixture).querySelector('#new-job-status[role="status"]');
+        if (!status) {
+          throw new Error('No New Job live region.');
+        }
+        return textOf(status);
+      }
+
+      async function startNewJob(fixture: ComponentFixture<CutOptimizerPage>): Promise<void> {
+        const target = newJobButton(fixture);
+        target.focus();
+        await press(fixture, target);
+      }
+
+      it('sits beside the Cutting Type, described by the note that the Job is kept here', async () => {
+        const fixture = await renderOn('linear');
+        const action = newJobButton(fixture);
+
+        expect(action.getAttribute('type')).toBe('button');
+        expect(action.getAttribute('variant')).toBe('secondary');
+        expect(description(fixture, action)).toEqual([
+          'Your Job is kept in this browser until you start a new one.',
+        ]);
+        expect(
+          cuttingTypeGroup(fixture).compareDocumentPosition(action) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(
+          action.compareDocumentPosition(root(fixture).querySelector('section#stock')!) &
+            Node.DOCUMENT_POSITION_FOLLOWING,
+        ).toBeTruthy();
+        expect(announcement(fixture)).toBe('');
+      });
+
+      it('starts over at once on a Job with no entries, keeping focus and announcing it', async () => {
+        const fixture = await renderOn('linear');
+        await type(fixture, field(jobSettings(fixture), 'Kerf'), '5');
+        await chooseStrategy(fixture, 'largest-offcut');
+
+        await startNewJob(fixture);
+
+        expect(dialog()).toBeNull();
+        expect(shownJobSettings(fixture)).toEqual(['3 mm', '0 mm', '300 mm']);
+        expect(strategySelect(fixture).value).toBe('largest-offcut');
+        expect(document.activeElement).toBe(newJobButton(fixture));
+        expect(announcement(fixture)).toBe('New Job started.');
+      });
+
+      it("asks first when the Job has an entry typed, with the Cutting Type's message", async () => {
+        const fixture = await renderOn('sheet');
+        await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Width'), '1220');
+
+        await startNewJob(fixture);
+
+        expect(dialog()?.getAttribute('role')).toBe('alertdialog');
+        expect(textOf(dialog()?.querySelector('h2'))).toBe('Start a new Job?');
+        expect(textOf(dialog())).toContain(
+          'Your Stock, Cut List and Cutting Plan are cleared and the job settings go back to your Sheet defaults. This cannot be undone.',
+        );
+        expect(document.activeElement?.textContent.trim()).toBe('Cancel');
+        expect(shownStock(fixture)).toEqual([['Stock 1', '', '1220', '']]);
+      });
+
+      it('leaves the Job untouched when cancelled', async () => {
+        const fixture = await renderOn('linear');
+        await fill(fixture, [['2400', '']], [['leg', '720', '2']]);
+        await type(fixture, field(jobSettings(fixture), 'Trim at each end'), '10');
+        await press(fixture, generateButton(fixture));
+
+        await startNewJob(fixture);
+        expect(textOf(dialog())).toContain(
+          'Your Stock, Cut List and Cutting Plan are cleared and the job settings go back to your Linear defaults. This cannot be undone.',
+        );
+        await answer(fixture, 'Cancel');
+
+        expect(dialog()).toBeNull();
+        expect(root(fixture).querySelector('section#cutting-plan')).not.toBeNull();
+        expect(shownStock(fixture)).toEqual([['Stock 1', '2400', '']]);
+        expect(shownParts(fixture)).toEqual([['Part 1', 'leg', '720', '2']]);
+        expect(shownJobSettings(fixture)).toEqual(['3 mm', '10', '300 mm']);
+        expect(document.activeElement).toBe(newJobButton(fixture));
+        expect(announcement(fixture)).toBe('');
+      });
+
+      it('empties the Job and keeps its Cutting Type when confirmed', async () => {
+        const fixture = await renderOn('sheet');
+        TestBed.inject(SettingsStore).setSheetCutOptimizerDefault('kerf', 2);
+        await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), '2440');
+        await type(fixture, field(jobSettings(fixture), 'Minimum Offcut Width'), '100');
+
+        await startNewJob(fixture);
+        await answer(fixture, 'Start a new Job');
+
+        expect(dialog()).toBeNull();
+        expect(checkedType(fixture)).toBe('Sheet');
+        expect(shownStock(fixture)).toEqual([['Stock 1', '', '', '']]);
+        expect(shownParts(fixture)).toEqual([['Part 1', '', '', '', '', 'on']]);
+        expect(shownJobSettings(fixture)).toEqual(['2 mm', '0 mm', '300 mm', '300 mm']);
+        expect(document.activeElement).toBe(newJobButton(fixture));
+        expect(announcement(fixture)).toBe('New Job started.');
+      });
+
+      it('stops saying a new Job started once the Job changes', async () => {
+        const fixture = await renderOn('linear');
+        await startNewJob(fixture);
+        expect(announcement(fixture)).toBe('New Job started.');
+
+        await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), '2400');
+
+        expect(announcement(fixture)).toBe('');
+      });
+
+      it('announces a second New Job in a row again, emptying the live region in between', async () => {
+        const fixture = await renderOn('linear');
+        await startNewJob(fixture);
+        const region = root(fixture).querySelector('#new-job-status')!;
+        // Each text the region lost and gained, in order: a region whose text stays put says nothing.
+        const changes: string[] = [];
+        const observer = new MutationObserver((records) => {
+          for (const record of records) {
+            changes.push(
+              ...[...record.removedNodes].map((node) => `- ${textOf(node as Element)}`),
+              ...[...record.addedNodes].map((node) => `+ ${textOf(node as Element)}`),
+            );
+          }
+        });
+        observer.observe(region, { childList: true, subtree: true });
+
+        await startNewJob(fixture);
+        observer.disconnect();
+
+        expect(changes.filter((change) => change.endsWith('New Job started.'))).toEqual([
+          '- New Job started.',
+          '+ New Job started.',
+        ]);
+        expect(announcement(fixture)).toBe('New Job started.');
+      });
+
+      it('drops the Cutting Plan when confirmed', async () => {
+        const fixture = await renderOn('linear');
+        await fill(fixture, [['2400', '']], [['leg', '720', '2']]);
+        await press(fixture, generateButton(fixture));
+
+        await startNewJob(fixture);
+        await answer(fixture, 'Start a new Job');
+
+        expect(root(fixture).querySelector('section#cutting-plan')).toBeNull();
+        expect(shownParts(fixture)).toEqual([['Part 1', '', '', '']]);
+      });
+
+      it('is in Spanish', async () => {
+        const fixture = await renderOn('linear');
+        TestBed.inject(TranslocoService).setActiveLang('es');
+        await fixture.whenStable();
+        await type(fixture, field(stockEntry(fixture, 'Material 1'), 'Longitud'), '2400');
+
+        const action = newJobButton(fixture, 'Nuevo trabajo');
+        expect(description(fixture, action)).toEqual([
+          'Tu trabajo se guarda en este navegador hasta que empieces otro.',
+        ]);
+        action.focus();
+        await press(fixture, action);
+        expect(textOf(dialog()?.querySelector('h2'))).toBe('¿Empezar un trabajo nuevo?');
+        expect(textOf(dialog())).toContain(
+          'Se borran tu material, tu lista de piezas y tu plan de corte, y los ajustes del trabajo vuelven a tus valores por defecto de Lineal. No se puede deshacer.',
+        );
+        await answer(fixture, 'Empezar un trabajo nuevo');
+
+        expect(announcement(fixture)).toBe('Has empezado un trabajo nuevo.');
+      });
+
+      it('has no accessibility violations, announced or with the confirmation open', async () => {
+        const fixture = await renderOn('linear');
+        await startNewJob(fixture);
+        expect(announcement(fixture)).toBe('New Job started.');
+        await expectNoAxeViolations(root(fixture));
+
+        await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), '2400');
+        await startNewJob(fixture);
+
+        expect(dialog()).not.toBeNull();
+        await expectNoAxeViolations(document.body);
+      });
     });
   });
 });
