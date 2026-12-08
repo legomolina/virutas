@@ -193,9 +193,10 @@ export default class CutOptimizerPage {
   }
 
   /**
-   * New Job: starts over on the job's Cutting Type. A job with any Stock or Cut List entry typed
+   * New Job: starts over on the Job's Cutting Type. A Job with any Stock or Cut List entry typed
    * asks `question` first, as changing the Cutting Type does. Focus stays on, or comes back to,
-   * New Job, and the live region says the new Job started.
+   * New Job (the confirmation gives it back), and the live region says the new Job started. The
+   * template translates the question, so its keys are checked with the others.
    */
   protected async startNewJob(
     question: Pick<ConfirmOptions, 'heading' | 'message' | 'confirmLabel'>,

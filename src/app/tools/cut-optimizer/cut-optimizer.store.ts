@@ -271,7 +271,7 @@ export class CutOptimizerStore {
   }
 
   /**
-   * New Job: starts over on the job's Cutting Type, as `startJob` does, so the saved Job is
+   * New Job: starts over on the Job's Cutting Type, as `startJob` does, so the saved Job is
    * emptied too and the Strategy is the one chosen last.
    */
   startNewJob(): void {
