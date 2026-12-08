@@ -1006,11 +1006,11 @@ test('a Cutting Plan generated again after a reload is the same, and none comes 
   await part1.getByLabel('Quantity').fill('6');
   await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
   await expect(cuttingPlan).toContainText('2 in total');
+  const planText = await cuttingPlan.innerText();
 
   await page.reload();
 
-  await expect(cuttingPlan).toContainText('2 in total');
-  await expect(cuttingPlan).toContainText('2 × 2400 mm');
+  await expect.poll(async () => cuttingPlan.innerText()).toBe(planText);
 
   await part1.getByLabel('Quantity').fill('3');
   await page.reload();
