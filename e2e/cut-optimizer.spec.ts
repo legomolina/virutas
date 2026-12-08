@@ -517,8 +517,9 @@ test.describe('the Cutting Type', () => {
 
     await page.reload();
 
+    // The Job comes back, and a Part that only Follows Grain is still blank.
     await expect(sheet).toBeChecked();
-    await expect(followsGrain).not.toBeChecked();
+    await expect(followsGrain).toBeChecked();
 
     // An empty job switches straight away.
     await sheet.focus();
@@ -978,10 +979,87 @@ test('the job and its Cutting Plan are still there after visiting the home page 
   await expect(part1.getByLabel('Quantity')).toHaveValue('3');
   await expect(cuttingPlan).toBeVisible();
   await expect(cuttingPlan.getByText('Out of date', { exact: true })).toHaveCount(0);
+});
 
-  await page.reload();
+test.describe('the Job, after a reload', () => {
+  // Metric, so the lengths read in millimetres.
+  test.use({ locale: 'en-GB' });
 
-  await expect(stock1.getByLabel('Length')).toHaveValue('');
-  await expect(part1.getByLabel('Name (optional)')).toHaveValue('');
-  await expect(cuttingPlan).toHaveCount(0);
+  test('a Linear Job comes back as typed, with its job settings and Strategy', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    const stock = page.getByRole('region', { name: 'Stock', exact: true });
+    const stock1 = stock.getByRole('group', { name: 'Stock 1' });
+    const stock2 = stock.getByRole('group', { name: 'Stock 2' });
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    const jobSettings = page.getByRole('region', { name: 'Job settings' });
+    await stock1.getByLabel('Length').fill('2400 mm');
+    await stock.getByRole('button', { name: 'Add Stock' }).click();
+    await stock2.getByLabel('Length').fill('long');
+    await stock2.getByLabel('Quantity').fill('2');
+    await part1.getByLabel('Name (optional)').fill('leg');
+    await part1.getByLabel('Length').fill('720 mm');
+    await part1.getByLabel('Quantity').fill('3');
+    await jobSettings.getByLabel('Kerf').fill('2.5 mm');
+    await jobSettings.getByLabel('Strategy').selectOption({ label: 'Largest Offcut' });
+
+    await page.reload();
+
+    await expect(page.getByRole('radio', { name: 'Linear' })).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
+    await expect(stock1.getByLabel('Quantity')).toHaveValue('');
+    // An entry with an error comes back as typed, with its message.
+    await expect(stock2.getByLabel('Length')).toHaveValue('long');
+    await expect(stock2.getByLabel('Length')).toHaveAccessibleDescription(
+      /That length can't be read\./,
+    );
+    await expect(stock2.getByLabel('Quantity')).toHaveValue('2');
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('leg');
+    await expect(part1.getByLabel('Length')).toHaveValue('720 mm');
+    await expect(part1.getByLabel('Quantity')).toHaveValue('3');
+    await expect(jobSettings.getByLabel('Kerf')).toHaveValue('2.5 mm');
+    // A job setting left alone keeps following its default.
+    await expect(jobSettings.getByLabel('Minimum Offcut Length')).toHaveValue('300 mm');
+    await expect(jobSettings.getByLabel('Strategy')).toHaveValue('largest-offcut');
+    // The Cutting Plan itself is not kept.
+    await expect(page.getByRole('region', { name: 'Cutting Plan' })).toHaveCount(0);
+  });
+
+  test('a Sheet Job comes back as typed, with its job settings and Strategy', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    await page.getByRole('radio', { name: 'Sheet' }).check();
+    const stock1 = page
+      .getByRole('region', { name: 'Stock', exact: true })
+      .getByRole('group', { name: 'Stock 1' });
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    const jobSettings = page.getByRole('region', { name: 'Job settings' });
+    // Linear has a "Stock 1" Length too: type only once the Sheet fields have replaced it.
+    await expect(stock1.getByLabel('Width')).toBeVisible();
+    await stock1.getByLabel('Length').fill('2440 mm');
+    await stock1.getByLabel('Width').fill('1220 mm');
+    await part1.getByLabel('Name (optional)').fill('side');
+    await part1.getByLabel('Length').fill('720 mm');
+    await part1.getByLabel('Width').fill('560 mm');
+    await part1.getByLabel('Quantity').fill('2');
+    await part1.getByRole('checkbox', { name: 'Follows Grain' }).check();
+    await jobSettings.getByLabel('Minimum Offcut Width').fill('100 mm');
+    await jobSettings.getByLabel('Strategy').selectOption({ label: 'Simplest Cutting' });
+
+    await page.reload();
+
+    await expect(page.getByRole('radio', { name: 'Sheet' })).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('2440 mm');
+    await expect(stock1.getByLabel('Width')).toHaveValue('1220 mm');
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('side');
+    await expect(part1.getByLabel('Length')).toHaveValue('720 mm');
+    await expect(part1.getByLabel('Width')).toHaveValue('560 mm');
+    await expect(part1.getByLabel('Quantity')).toHaveValue('2');
+    await expect(part1.getByRole('checkbox', { name: 'Follows Grain' })).toBeChecked();
+    await expect(jobSettings.getByLabel('Minimum Offcut Width')).toHaveValue('100 mm');
+    await expect(jobSettings.getByLabel('Kerf')).toHaveValue('3 mm');
+    await expect(jobSettings.getByLabel('Strategy')).toHaveValue('simplest-cutting');
+  });
 });
