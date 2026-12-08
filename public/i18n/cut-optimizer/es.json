@@ -18,6 +18,15 @@
       }
     }
   },
+  "newJob": {
+    "action": "Nuevo trabajo",
+    "note": "Tu trabajo se guarda en este navegador hasta que empieces otro.",
+    "confirm": {
+      "heading": "¿Empezar un trabajo nuevo?",
+      "action": "Empezar un trabajo nuevo"
+    },
+    "started": "Has empezado un trabajo nuevo."
+  },
   "settings": {
     "description": "Valores por defecto para cada trabajo nuevo, uno por tipo de despiece, porque cada uno suele usar una sierra distinta. El optimizador de cortes se abre con el último tipo de despiece que usaste.",
     "linear": "Lineal",

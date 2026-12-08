@@ -270,6 +270,14 @@ export class CutOptimizerStore {
     this.dropCuttingPlan();
   }
 
+  /**
+   * New Job: starts over on the job's Cutting Type, as `startJob` does, so the saved Job is
+   * emptied too and the Strategy is the one chosen last.
+   */
+  startNewJob(): void {
+    this.startJob(this.cuttingTypeState());
+  }
+
   setStock(entries: readonly TypedStockEntry[]): void {
     this.stockState.set(entries);
   }

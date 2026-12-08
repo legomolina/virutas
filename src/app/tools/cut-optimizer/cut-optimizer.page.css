@@ -14,8 +14,59 @@ p {
   color: var(--ink-muted);
 }
 
+/* The Cutting Type, with New Job beside it. */
+#job-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 216px);
+  gap: var(--space-4) var(--space-8);
+  align-items: start;
+}
+
+/*
+ * Down by the Cutting Type's label (one --text-label line, 20px) and the gap under it, so the
+ * button lines up with the segmented control.
+ */
+#new-job {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  align-items: flex-start;
+
+  padding-block-start: calc(20px + var(--space-2));
+}
+
+#new-job-note {
+  font: var(--text-caption);
+}
+
+/* Heard, not seen: the emptied form already shows the new Job. */
+#new-job-status {
+  position: absolute;
+
+  overflow: hidden;
+
+  inline-size: 1px;
+  block-size: 1px;
+
+  white-space: nowrap;
+
+  clip-path: inset(50%);
+}
+
+@media (width <= 600px) {
+  #job-start {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #new-job {
+    padding-block-start: 0;
+  }
+}
+
 /* Generate, with why it is disabled. */
-div {
+#generate {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
@@ -44,7 +95,7 @@ div {
   }
 
   hgroup,
-  wt-segmented-control,
+  #job-start,
   wt-stock-section,
   wt-cut-list-section,
   wt-sheet-stock-section,

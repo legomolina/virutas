@@ -15,19 +15,45 @@
     message: 'cutOptimizer.cuttingType.confirm.sheet.message' | transloco,
     confirmLabel: 'cutOptimizer.cuttingType.confirm.sheet.action' | transloco,
   };
-<wt-segmented-control
-  name="cutting-type"
-  [label]="'cutOptimizer.cuttingType.label' | transloco"
-  [hint]="'cutOptimizer.cuttingType.hint' | transloco"
-  [options]="[
-    { value: 'linear', label: 'cutOptimizer.cuttingType.linear' | transloco },
-    { value: 'sheet', label: 'cutOptimizer.cuttingType.sheet' | transloco },
-  ]"
-  [value]="job.cuttingType()"
-  (valueChange)="chooseCuttingType($event, $event === 'sheet' ? switchToSheet : switchToLinear)"
-/>
-
 @let sheet = job.cuttingType() === 'sheet';
+<!-- New Job asks with the message of changing to the job's own Cutting Type. -->
+@let newJobQuestion =
+  {
+    heading: 'cutOptimizer.newJob.confirm.heading' | transloco,
+    message: sheet ? switchToSheet.message : switchToLinear.message,
+    confirmLabel: 'cutOptimizer.newJob.confirm.action' | transloco,
+  };
+<div id="job-start">
+  <wt-segmented-control
+    name="cutting-type"
+    [label]="'cutOptimizer.cuttingType.label' | transloco"
+    [hint]="'cutOptimizer.cuttingType.hint' | transloco"
+    [options]="[
+      { value: 'linear', label: 'cutOptimizer.cuttingType.linear' | transloco },
+      { value: 'sheet', label: 'cutOptimizer.cuttingType.sheet' | transloco },
+    ]"
+    [value]="job.cuttingType()"
+    (valueChange)="chooseCuttingType($event, $event === 'sheet' ? switchToSheet : switchToLinear)"
+  />
+
+  <div id="new-job">
+    <button
+      wt-button
+      type="button"
+      aria-describedby="new-job-note"
+      (click)="startNewJob(newJobQuestion)"
+    >
+      {{ 'cutOptimizer.newJob.action' | transloco }}
+    </button>
+    <p id="new-job-note">{{ 'cutOptimizer.newJob.note' | transloco }}</p>
+    <p id="new-job-status" role="status">
+      @if (newJobStarted()) {
+        {{ 'cutOptimizer.newJob.started' | transloco }}
+      }
+    </p>
+  </div>
+</div>
+
 @if (sheet) {
   <wt-sheet-stock-section
     [entries]="job.sheetStock()"

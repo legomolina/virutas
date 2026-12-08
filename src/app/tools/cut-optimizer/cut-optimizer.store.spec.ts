@@ -844,6 +844,28 @@ describe('CutOptimizerStore', () => {
         });
       });
 
+      it('an empty Job of the same Cutting Type on New Job, on the Strategy chosen last', () => {
+        const storage = new FakeJobStorage({ ...savedSheetJob, cuttingPlanUpToDate: true });
+        const store = openWith(storage, (settings) => {
+          settings.setCuttingType('linear');
+        });
+        store.setSheetStrategy('largest-offcut');
+
+        store.startNewJob();
+
+        expect(store.cuttingType()).toBe('sheet');
+        expect(lastSaved(storage)).toEqual({
+          version: 1,
+          unitSystem: 'metric',
+          cuttingType: 'sheet',
+          stock: [{ length: '', width: '', quantity: '' }],
+          cutList: [{ name: '', length: '', width: '', quantity: '', followsGrain: false }],
+          jobSettings: {},
+          strategy: 'largest-offcut',
+          cuttingPlanUpToDate: false,
+        });
+      });
+
       it('whether the Job has an up-to-date Cutting Plan, not the plan itself', () => {
         const storage = new FakeJobStorage();
         const store = openWith(storage);

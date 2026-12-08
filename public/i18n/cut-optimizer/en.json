@@ -2,7 +2,7 @@
   "intro": "Plan how to cut your Parts out of your Stock with the least Waste.",
   "cuttingType": {
     "label": "Cutting Type",
-    "hint": "Linear for boards and battens, Sheet for plywood, MDF and other sheet goods. Changing it starts a new job.",
+    "hint": "Linear for boards and battens, Sheet for plywood, MDF and other sheet goods. Changing it starts a new Job.",
     "linear": "Linear",
     "sheet": "Sheet",
     "confirm": {
@@ -17,6 +17,15 @@
         "action": "Switch to Sheet"
       }
     }
+  },
+  "newJob": {
+    "action": "New Job",
+    "note": "Your Job is kept in this browser until you start a new one.",
+    "confirm": {
+      "heading": "Start a new Job?",
+      "action": "Start a new Job"
+    },
+    "started": "New Job started."
   },
   "settings": {
     "description": "Defaults for every new job, one set per Cutting Type, because the two usually mean different saws. The Cut Optimizer opens on the Cutting Type you used last.",
