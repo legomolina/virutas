@@ -50,7 +50,7 @@ import type { SheetJobSettingsTexts } from './job-settings.calc';
 })
 export default class CutOptimizerPage {
   protected readonly settings = inject(SettingsStore);
-  /** The job, kept for the session so it is still here when the woodworker comes back. */
+  /** The job, saved in the browser so it is still here when the woodworker comes back. */
   protected readonly job = inject(CutOptimizerStore);
   private readonly injector = inject(Injector);
   private readonly pendingTasks = inject(PendingTasks);

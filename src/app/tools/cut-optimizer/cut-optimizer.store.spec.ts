@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { SettingsStore } from '../../core/settings/settings-store';
+import { FakeJobStorage, provideFakeJobStorage } from '../../../testing/fake-job-storage';
 import { translocoTesting } from '../../../testing/transloco-testing';
 import type { CutOptimizerInput } from './cut-optimizer.calc';
 import { planCuts } from './cut-optimizer.calc';
 import { CutOptimizerStore } from './cut-optimizer.store';
+import { JobStorage } from './job-storage';
+import { LocalJobStorage } from './local-job-storage';
 import type { SheetCutOptimizerInput } from './sheet-cutting.calc';
 import { planSheetCuts } from './sheet-cutting.calc';
 
@@ -584,27 +587,457 @@ describe('CutOptimizerStore', () => {
     });
   });
 
-  it('starts a new job again in a fresh app', () => {
-    const first = TestBed.inject(CutOptimizerStore);
-    first.setStock([{ id: 1, length: '2400', quantity: '' }]);
-    first.setCutList([{ id: 1, name: 'leg', length: '720', quantity: '2' }]);
-    first.setJobSettingsEdits({ trim: '10 mm' });
-    first.keepCuttingPlan(planCuts(legs), legs, first.inputSnapshot());
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [translocoTesting()] });
+  describe('saved in the browser', () => {
+    /**
+     * The store of a Cut Optimizer opened with `storage` holding what an earlier visit saved, on
+     * Metric unless `chooseSettings` chooses otherwise before it opens.
+     */
+    function openWith(
+      storage: JobStorage,
+      chooseSettings: (settings: SettingsStore) => void = (): void => undefined,
+    ): CutOptimizerStore {
+      TestBed.configureTestingModule({ providers: [provideFakeJobStorage(storage)] });
+      const settings = TestBed.inject(SettingsStore);
+      settings.setUnitSystem('metric');
+      chooseSettings(settings);
+      return TestBed.inject(CutOptimizerStore);
+    }
 
-    const store = TestBed.inject(CutOptimizerStore);
+    /** What the store saved last, once the change has settled. */
+    function lastSaved(storage: FakeJobStorage): unknown {
+      TestBed.tick();
+      return storage.lastSaved;
+    }
 
-    expect({
-      stock: store.stock(),
-      cutList: store.cutList(),
-      jobSettingsEdits: store.jobSettingsEdits(),
-      generated: store.generated(),
-    }).toEqual({
-      stock: [{ id: 1, length: '', quantity: '' }],
-      cutList: [{ id: 1, name: '', length: '', quantity: '' }],
-      jobSettingsEdits: {},
-      generated: undefined,
+    /** A Linear Job saved by an earlier visit, in millimetres. */
+    const savedLinearJob = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'linear',
+      stock: [
+        { length: '2400', quantity: '' },
+        { length: 'long', quantity: '' },
+      ],
+      cutList: [{ name: 'leg', length: '720', quantity: '4' }],
+      jobSettings: { kerf: '2.5' },
+      strategy: 'largest-offcut',
+      cuttingPlanUpToDate: false,
+    } as const;
+
+    /** A Sheet Job saved by an earlier visit, in millimetres. */
+    const savedSheetJob = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'sheet',
+      stock: [{ length: '2440', width: '1220', quantity: '2' }],
+      cutList: [
+        { name: 'side', length: '720', width: '560', quantity: '2', followsGrain: true },
+        { name: '', length: '', width: '', quantity: '', followsGrain: false },
+      ],
+      jobSettings: { minimumOffcutWidth: '100' },
+      strategy: 'simplest-cutting',
+      cuttingPlanUpToDate: false,
+    } as const;
+
+    describe('restores', () => {
+      it('a Linear Job as typed, with its Cutting Type winning over the one used last', () => {
+        const store = openWith(new FakeJobStorage(savedLinearJob), (settings) => {
+          settings.setCuttingType('sheet');
+        });
+
+        expect({
+          cuttingType: store.cuttingType(),
+          stock: store.stock(),
+          cutList: store.cutList(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+          strategy: store.strategy(),
+          generated: store.generated(),
+        }).toEqual({
+          cuttingType: 'linear',
+          stock: [
+            { id: 1, length: '2400', quantity: '' },
+            { id: 2, length: 'long', quantity: '' },
+          ],
+          cutList: [{ id: 1, name: 'leg', length: '720', quantity: '4' }],
+          jobSettingsEdits: { kerf: '2.5' },
+          strategy: 'largest-offcut',
+          generated: undefined,
+        });
+      });
+
+      it('a Sheet Job as typed, the Linear side starting empty on the Strategy chosen last', () => {
+        const store = openWith(new FakeJobStorage(savedSheetJob), (settings) => {
+          settings.setLinearStrategy('largest-offcut');
+        });
+
+        expect({
+          cuttingType: store.cuttingType(),
+          sheetStock: store.sheetStock(),
+          sheetCutList: store.sheetCutList(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+          sheetStrategy: store.sheetStrategy(),
+          stock: store.stock(),
+          cutList: store.cutList(),
+          strategy: store.strategy(),
+        }).toEqual({
+          cuttingType: 'sheet',
+          sheetStock: [{ id: 1, length: '2440', width: '1220', quantity: '2' }],
+          sheetCutList: [
+            { id: 1, name: 'side', length: '720', width: '560', quantity: '2', followsGrain: true },
+            { id: 2, name: '', length: '', width: '', quantity: '', followsGrain: false },
+          ],
+          jobSettingsEdits: { minimumOffcutWidth: '100' },
+          sheetStrategy: 'simplest-cutting',
+          stock: [{ id: 1, length: '', quantity: '' }],
+          cutList: [{ id: 1, name: '', length: '', quantity: '' }],
+          strategy: 'largest-offcut',
+        });
+      });
+
+      it('the Strategy chosen last for the Cutting Type when the saved one is invalid', () => {
+        const store = openWith(
+          new FakeJobStorage({ ...savedSheetJob, strategy: 'cheapest' }),
+          (settings) => {
+            settings.setSheetStrategy('largest-offcut');
+          },
+        );
+
+        expect(store.sheetStrategy()).toBe('largest-offcut');
+      });
+
+      it('the lengths in the Unit System chosen since the Job was saved', () => {
+        const store = openWith(new FakeJobStorage(savedLinearJob), (settings) => {
+          settings.setUnitSystem('imperial');
+          settings.setImperialPrecision(16);
+        });
+
+        expect({
+          stock: store.stock(),
+          cutList: store.cutList(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+        }).toEqual({
+          // 2400 mm = 94.488", 720 mm = 28.346" and 2.5 mm = 0.098" (1.6 sixteenths), to the
+          // nearest 1/16".
+          stock: [
+            { id: 1, length: '94 1/2"', quantity: '' },
+            { id: 2, length: 'long', quantity: '' },
+          ],
+          cutList: [{ id: 1, name: 'leg', length: '28 3/8"', quantity: '4' }],
+          jobSettingsEdits: { kerf: '1/8"' },
+        });
+      });
+
+      it.each<[string, unknown]>([
+        ['nothing was saved', undefined],
+        ['the saved Job cannot be read', 'not a job'],
+        ['the saved Job has an unknown version', { ...savedLinearJob, version: 2 }],
+      ])('a new Job on the Cutting Type used last when %s', (_, saved) => {
+        const store = openWith(new FakeJobStorage(saved), (settings) => {
+          settings.setCuttingType('sheet');
+        });
+
+        expect({
+          cuttingType: store.cuttingType(),
+          stock: store.stock(),
+          sheetStock: store.sheetStock(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+        }).toEqual({
+          cuttingType: 'sheet',
+          stock: [{ id: 1, length: '', quantity: '' }],
+          sheetStock: [{ id: 1, length: '', width: '', quantity: '' }],
+          jobSettingsEdits: {},
+        });
+      });
+
+      it('the Job left in an earlier app, without its Cutting Plan', () => {
+        const storage = new FakeJobStorage();
+        const first = openWith(storage);
+        first.setStock([{ id: 1, length: '2400', quantity: '' }]);
+        first.setCutList([{ id: 3, name: 'leg', length: '720', quantity: '2' }]);
+        first.setJobSettingsEdits({ trim: '10 mm' });
+        first.keepCuttingPlan(planCuts(legs), legs, first.inputSnapshot());
+        TestBed.tick();
+        TestBed.resetTestingModule();
+        TestBed.configureTestingModule({ imports: [translocoTesting()] });
+
+        const store = openWith(storage);
+
+        expect({
+          stock: store.stock(),
+          cutList: store.cutList(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+          generated: store.generated(),
+        }).toEqual({
+          stock: [{ id: 1, length: '2400', quantity: '' }],
+          cutList: [{ id: 1, name: 'leg', length: '720', quantity: '2' }],
+          jobSettingsEdits: { trim: '10 mm' },
+          generated: undefined,
+        });
+      });
+    });
+
+    describe('saves', () => {
+      it('every change, as typed: blank entries and entries with errors too', () => {
+        const storage = new FakeJobStorage();
+        const store = openWith(storage);
+
+        store.setStock([
+          { id: 1, length: '2400', quantity: '' },
+          { id: 2, length: '', quantity: '' },
+        ]);
+        store.setCutList([{ id: 1, name: 'leg', length: 'long', quantity: '-1' }]);
+        store.setJobSettingsEdits({ kerf: '' });
+        store.setStrategy('largest-offcut');
+
+        expect(lastSaved(storage)).toEqual({
+          version: 1,
+          unitSystem: 'metric',
+          cuttingType: 'linear',
+          stock: [
+            { length: '2400', quantity: '' },
+            { length: '', quantity: '' },
+          ],
+          cutList: [{ name: 'leg', length: 'long', quantity: '-1' }],
+          jobSettings: { kerf: '' },
+          strategy: 'largest-offcut',
+          cuttingPlanUpToDate: false,
+        });
+
+        store.setCutList([{ id: 1, name: 'leg', length: '720', quantity: '2' }]);
+
+        expect(lastSaved(storage)).toMatchObject({
+          cutList: [{ name: 'leg', length: '720', quantity: '2' }],
+        });
+      });
+
+      it('a Sheet Job with its own Stock, Cut List and Strategy', () => {
+        const storage = new FakeJobStorage();
+        const store = openWith(storage);
+        store.startJob('sheet');
+
+        store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '2' }]);
+        store.setSheetCutList([
+          { id: 1, name: 'side', length: '720', width: '560', quantity: '2', followsGrain: true },
+          { id: 2, name: '', length: '', width: '', quantity: '', followsGrain: false },
+        ]);
+        store.setJobSettingsEdits({ minimumOffcutWidth: '100' });
+        store.setSheetStrategy('simplest-cutting');
+
+        expect(lastSaved(storage)).toEqual(savedSheetJob);
+      });
+
+      it('the new Job when the Cutting Type changes', () => {
+        const storage = new FakeJobStorage(savedLinearJob);
+        const store = openWith(storage);
+
+        store.startJob('sheet');
+
+        expect(lastSaved(storage)).toEqual({
+          version: 1,
+          unitSystem: 'metric',
+          cuttingType: 'sheet',
+          stock: [{ length: '', width: '', quantity: '' }],
+          cutList: [{ name: '', length: '', width: '', quantity: '', followsGrain: false }],
+          jobSettings: {},
+          strategy: 'fewest-stock',
+          cuttingPlanUpToDate: false,
+        });
+      });
+
+      it('whether the Job has an up-to-date Cutting Plan, not the plan itself', () => {
+        const storage = new FakeJobStorage();
+        const store = openWith(storage);
+
+        store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+        const kept = lastSaved(storage);
+        store.setStock([{ id: 1, length: '1200', quantity: '' }]);
+        const edited = lastSaved(storage);
+
+        expect(kept).toMatchObject({ cuttingPlanUpToDate: true });
+        expect(kept).not.toHaveProperty('plan');
+        expect(edited).toMatchObject({ cuttingPlanUpToDate: false });
+      });
+
+      it('the Cutting Plan as out of date once a default the Job follows changes', () => {
+        const storage = new FakeJobStorage();
+        const store = openWith(storage);
+        store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: true });
+
+        TestBed.inject(SettingsStore).setCutOptimizerKerf(2);
+
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: false });
+      });
+
+      it('no Cutting Plan once it is dropped', () => {
+        const storage = new FakeJobStorage();
+        const store = openWith(storage);
+        store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: true });
+
+        store.dropCuttingPlan();
+
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: false });
+      });
+
+      it('nothing when the Cut Optimizer opens, so a restored Job keeps its up-to-date Cutting Plan', () => {
+        const saved = { ...savedLinearJob, cuttingPlanUpToDate: true };
+        const storage = new FakeJobStorage(saved);
+        openWith(storage);
+
+        TestBed.tick();
+
+        expect(storage.saves).toEqual([]);
+        expect(storage.load()).toBe(saved);
+      });
+
+      it('nothing when the Cut Optimizer opens on a Job it cannot read, which is not lost', () => {
+        const later = { ...savedLinearJob, version: 2 };
+        const storage = new FakeJobStorage(later);
+        openWith(storage);
+
+        TestBed.tick();
+
+        expect(storage.load()).toBe(later);
+      });
+
+      it('that a restored Job had an up-to-date Cutting Plan until the Job changes', () => {
+        const storage = new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true });
+        const store = openWith(storage);
+
+        store.setStrategy('fewest-stock');
+
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: false });
+      });
+
+      it('that a restored Job had an up-to-date Cutting Plan until a default it follows changes', () => {
+        const storage = new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true });
+        openWith(storage);
+
+        TestBed.inject(SettingsStore).setCutOptimizerTrim(5);
+
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: false });
+      });
+
+      it('that a restored Job had no Cutting Plan once a new Job starts', () => {
+        const storage = new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true });
+        const store = openWith(storage);
+
+        store.startJob('linear');
+
+        expect(lastSaved(storage)).toMatchObject({ cuttingPlanUpToDate: false });
+      });
+
+      it('the lengths with the Unit System they are typed in', () => {
+        const storage = new FakeJobStorage();
+        const store = openWith(storage);
+        store.setStock([{ id: 1, length: '2440', quantity: '' }]);
+
+        TestBed.inject(SettingsStore).setUnitSystem('imperial');
+
+        expect(lastSaved(storage)).toMatchObject({
+          unitSystem: 'imperial',
+          stock: [{ length: '96 1/16"', quantity: '' }],
+        });
+      });
+
+      it('the Job apart from the Settings: resetting them leaves it', () => {
+        const storage = new FakeJobStorage(savedLinearJob);
+        const store = openWith(storage);
+
+        TestBed.inject(SettingsStore).resetAll();
+        TestBed.tick();
+
+        // The Unit System goes back to the browser's, so only the lengths may change.
+        expect(store.cutList()).toMatchObject([{ id: 1, name: 'leg', quantity: '4' }]);
+        expect(store.strategy()).toBe('largest-offcut');
+        expect(storage.load()).toMatchObject({
+          cuttingType: 'linear',
+          cutList: [{ name: 'leg', quantity: '4' }],
+          strategy: 'largest-offcut',
+        });
+        expect(Object.keys(store.jobSettingsEdits())).toEqual(['kerf']);
+      });
+    });
+
+    it('reads the lengths of a Job saved without a known Unit System in the current one', () => {
+      const store = openWith(
+        new FakeJobStorage({ ...savedLinearJob, unitSystem: undefined }),
+        (settings) => {
+          settings.setUnitSystem('imperial');
+        },
+      );
+
+      expect(store.stock()).toEqual([
+        { id: 1, length: '2400', quantity: '' },
+        { id: 2, length: 'long', quantity: '' },
+      ]);
+    });
+
+    it('does not follow a Job saved in another tab', () => {
+      localStorage.clear();
+      TestBed.configureTestingModule({
+        providers: [{ provide: JobStorage, useClass: LocalJobStorage }],
+      });
+      TestBed.inject(SettingsStore).setUnitSystem('metric');
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setStock([{ id: 1, length: '2400', quantity: '' }]);
+      TestBed.tick();
+      const anotherTab = JSON.stringify({
+        ...savedLinearJob,
+        stock: [{ length: '900', quantity: '' }],
+      });
+
+      localStorage.setItem('virutas.cut-optimizer.job', anotherTab);
+      window.dispatchEvent(
+        new StorageEvent('storage', {
+          key: 'virutas.cut-optimizer.job',
+          newValue: anotherTab,
+          storageArea: localStorage,
+        }),
+      );
+      TestBed.tick();
+
+      expect(store.stock()).toEqual([{ id: 1, length: '2400', quantity: '' }]);
+      localStorage.clear();
+    });
+
+    describe('when browser storage throws', () => {
+      class UnreadableJobStorage extends FakeJobStorage {
+        override load(): unknown {
+          throw new DOMException('The operation is insecure.', 'SecurityError');
+        }
+      }
+
+      class FullJobStorage extends FakeJobStorage {
+        override save(): void {
+          throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+        }
+      }
+
+      it('starts a new Job, and still saves it, when reading throws', () => {
+        const storage = new UnreadableJobStorage();
+        const store = openWith(storage, (settings) => {
+          settings.setCuttingType('sheet');
+        });
+
+        store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '' }]);
+
+        expect(store.cuttingType()).toBe('sheet');
+        expect(lastSaved(storage)).toMatchObject({
+          stock: [{ length: '2440', width: '1220', quantity: '' }],
+        });
+      });
+
+      it('keeps the Job in memory, without an error, when saving throws', () => {
+        const store = openWith(new FullJobStorage(savedLinearJob));
+
+        store.setStock([{ id: 1, length: '1200', quantity: '' }]);
+        TestBed.tick();
+
+        expect(store.stock()).toEqual([{ id: 1, length: '1200', quantity: '' }]);
+        expect(store.cutList()).toEqual([{ id: 1, name: 'leg', length: '720', quantity: '4' }]);
+      });
     });
   });
 });

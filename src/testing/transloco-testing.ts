@@ -6,6 +6,7 @@ import es from '../../public/i18n/es.json';
 import type { Lang } from '../app/core/i18n/langs';
 import { SOURCE_LANG } from '../app/core/i18n/langs';
 import { translocoAppConfig } from '../app/core/i18n/transloco-app-config';
+import { provideFakeJobStorage } from './fake-job-storage';
 import { provideFakeSettingsStorage } from './fake-settings-storage';
 import { TEST_TOOL_TRANSLATIONS } from './test-tool/test-tool';
 
@@ -40,7 +41,9 @@ const APP_WIDE: Readonly<Record<Lang, Translation>> = {
  * It also saves Settings to an empty in-memory storage rather than the
  * browser's, which every spec file shares: the settings store follows
  * Transloco's language and saves it. A spec that needs saved Settings
- * provides its own with `provideFakeSettingsStorage()`.
+ * provides its own with `provideFakeSettingsStorage()`. Likewise the Cut
+ * Optimizer's Job is saved to an empty in-memory storage; a spec that needs a
+ * saved Job provides its own with `provideFakeJobStorage()`.
  */
 export function translocoTesting(
   scopes: Readonly<Record<string, Translation>> = {},
@@ -53,6 +56,10 @@ export function translocoTesting(
   const transloco = TranslocoTestingModule.forRoot(options);
   return {
     ...transloco,
-    providers: [...(transloco.providers ?? []), provideFakeSettingsStorage()],
+    providers: [
+      ...(transloco.providers ?? []),
+      provideFakeSettingsStorage(),
+      provideFakeJobStorage(),
+    ],
   };
 }
