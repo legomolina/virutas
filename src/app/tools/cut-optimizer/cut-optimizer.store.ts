@@ -231,6 +231,17 @@ export class CutOptimizerStore {
     unitSystem: this.settings.unitSystem(),
   }));
 
+  /**
+   * Whether the Job was restored with an up-to-date Cutting Plan that has not been generated again
+   * yet, so the page must generate it (ADR 0010).
+   */
+  readonly cuttingPlanToRestore = computed(
+    () =>
+      this.generatedState() === undefined &&
+      this.restoredPlanInputState() !== undefined &&
+      this.restoredPlanInputState() === this.inputSnapshot(),
+  );
+
   /** Whether any input changed since the Cutting Plan was generated. Undoing it does not count. */
   readonly outOfDate = computed(() => {
     const generated = this.generatedState();
