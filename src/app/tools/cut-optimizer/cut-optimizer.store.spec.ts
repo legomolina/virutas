@@ -75,6 +75,108 @@ describe('CutOptimizerStore', () => {
     expect(store.generated()).toMatchObject({ cuttingType: 'linear', plan, input: legs });
   });
 
+  describe('when the Unit System changes', () => {
+    function metricStore(): { store: CutOptimizerStore; settings: SettingsStore } {
+      const settings = TestBed.inject(SettingsStore);
+      settings.setUnitSystem('metric');
+      settings.setImperialPrecision(16);
+      return { store: TestBed.inject(CutOptimizerStore), settings };
+    }
+
+    it('converts the Stock, the Cut List and the job settings changed in a Linear job', () => {
+      const { store, settings } = metricStore();
+      store.setStock([{ id: 1, length: '2440', quantity: '' }]);
+      store.setCutList([{ id: 2, name: 'leg', length: '600', quantity: '2' }]);
+      store.setJobSettingsEdits({ kerf: '3.2' });
+
+      settings.setUnitSystem('imperial');
+
+      expect({
+        stock: store.stock(),
+        cutList: store.cutList(),
+        jobSettingsEdits: store.jobSettingsEdits(),
+      }).toEqual({
+        // 2440 mm = 96.063" and 600 mm = 23.622", to the nearest 1/16"; 3.2 mm = 0.126", so 1/8".
+        stock: [{ id: 1, length: '96 1/16"', quantity: '' }],
+        cutList: [{ id: 2, name: 'leg', length: '23 5/8"', quantity: '2' }],
+        jobSettingsEdits: { kerf: '1/8"' },
+      });
+    });
+
+    it('converts the Stock and the Cut List of a Sheet job', () => {
+      const { store, settings } = metricStore();
+      store.startJob('sheet');
+      store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '3' }]);
+      store.setSheetCutList([
+        { id: 2, name: 'side', length: '600', width: 'wide', quantity: '2', followsGrain: true },
+      ]);
+
+      settings.setUnitSystem('imperial');
+
+      expect({ sheetStock: store.sheetStock(), sheetCutList: store.sheetCutList() }).toEqual({
+        // 1220 mm = 48.031", to the nearest 1/16"; `wide` is not a length, so it stays.
+        sheetStock: [{ id: 1, length: '96 1/16"', width: '48 1/16"', quantity: '3' }],
+        sheetCutList: [
+          {
+            id: 2,
+            name: 'side',
+            length: '23 5/8"',
+            width: 'wide',
+            quantity: '2',
+            followsGrain: true,
+          },
+        ],
+      });
+    });
+
+    it('writes the lengths at the Imperial precision and in the language chosen in Settings', () => {
+      const { store, settings } = metricStore();
+      settings.setImperialPrecision(8);
+      settings.setLanguage('es');
+      store.setStock([{ id: 1, length: '2440', quantity: '' }]);
+      settings.setUnitSystem('imperial');
+      // 2440 mm = 96.063" = 768.5 eighths, so 96 1/8" (it would be 96 1/16" at 1/16").
+      expect(store.stock()).toEqual([{ id: 1, length: '96 1/8"', quantity: '' }]);
+      store.setCutList([{ id: 2, name: '', length: '23 5/8', quantity: '1' }]);
+
+      settings.setUnitSystem('metric');
+
+      // 23 5/8" = 600.075 mm, with the Spanish decimal comma.
+      expect(store.cutList()).toEqual([{ id: 2, name: '', length: '600,1 mm', quantity: '1' }]);
+    });
+
+    it('leaves the Job and its Cutting Plan alone when only the precision or the language changes afterwards', () => {
+      const { store, settings } = metricStore();
+      store.setStock([{ id: 1, length: '2440', quantity: '' }]);
+      settings.setUnitSystem('imperial');
+      store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+
+      settings.setImperialPrecision(8);
+      settings.setLanguage('es');
+
+      expect({ stock: store.stock(), outOfDate: store.outOfDate() }).toEqual({
+        stock: [{ id: 1, length: '96 1/16"', quantity: '' }],
+        outOfDate: false,
+      });
+    });
+
+    it('converts lengths converted before, and those typed since, when it changes back', () => {
+      const { store, settings } = metricStore();
+      store.setStock([{ id: 1, length: '2440', quantity: '' }]);
+      settings.setUnitSystem('imperial');
+      expect(store.stock()).toEqual([{ id: 1, length: '96 1/16"', quantity: '' }]);
+      store.setCutList([{ id: 2, name: '', length: '24', quantity: '1' }]);
+
+      settings.setUnitSystem('metric');
+
+      expect({ stock: store.stock(), cutList: store.cutList() }).toEqual({
+        // 96 1/16" = 2439.9875 mm and 24" = 609.6 mm, to the nearest tenth of a millimetre.
+        stock: [{ id: 1, length: '2440 mm', quantity: '' }],
+        cutList: [{ id: 2, name: '', length: '609.6 mm', quantity: '1' }],
+      });
+    });
+  });
+
   describe('out of date', () => {
     function withPlan(): CutOptimizerStore {
       const store = TestBed.inject(CutOptimizerStore);

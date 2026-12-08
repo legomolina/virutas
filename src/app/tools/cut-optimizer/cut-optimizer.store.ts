@@ -1,4 +1,5 @@
-import { computed, inject, Service, signal } from '@angular/core';
+import type { WritableSignal } from '@angular/core';
+import { computed, inject, linkedSignal, Service, signal, untracked } from '@angular/core';
 import type {
   CutOptimizerDefaults,
   CuttingType,
@@ -9,7 +10,7 @@ import type { UnitSystem } from '../../shared/measurement/unit-system';
 import type { TypedCutListEntry } from './cut-list-entry.calc';
 import { emptyCutListEntry } from './cut-list-entry.calc';
 import type { CutOptimizerInput, CuttingPlan, StrategyId } from './cut-optimizer.calc';
-import type { SheetJobSettingsTexts } from './job-settings.calc';
+import type { JobSettingsEdits } from './job-settings.calc';
 import type { TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
 import { emptySheetCutListEntry } from './sheet-cut-list-entry.calc';
 import type {
@@ -22,9 +23,8 @@ import { emptySheetStockEntry } from './sheet-stock-entry.calc';
 import type { TypedStockEntry } from './stock-entry.calc';
 import { emptyStockEntry } from './stock-entry.calc';
 import { isBlank } from './typed-entry.calc';
-
-/** The job settings changed in a job, as typed; a Linear job has no Minimum Offcut Width. */
-export type JobSettingsEdits = Partial<SheetJobSettingsTexts>;
+import type { UnitSystemChange } from './job-lengths.calc';
+import { convertEntryLengths, convertJobSettingsEdits } from './job-lengths.calc';
 
 /**
  * Everything the engine's input is read from, at one moment. Compared by identity: any change
@@ -62,9 +62,11 @@ export type GeneratedPlan = (
 
 /**
  * The Cut Optimizer job: its Cutting Type, the Stock, Cut List and job settings as typed, and the
- * last Cutting Plan. It lives in memory for the browser session: it survives leaving the Tool and
- * coming back, not a reload, and nothing of it is written to browser storage. Only the Cutting
- * Type and the Strategy of each Cutting Type are remembered, as Settings, for the next job.
+ * last Cutting Plan. When the Unit System changes, the lengths typed are converted to it, so they
+ * keep meaning the same lengths (to the Imperial precision). It lives in memory for the browser
+ * session: it survives leaving the Tool and coming back, not a reload, and nothing of it is written
+ * to browser storage. Only the Cutting Type and the Strategy of each Cutting Type are remembered,
+ * as Settings, for the next job.
  */
 @Service()
 export class CutOptimizerStore {
@@ -72,15 +74,26 @@ export class CutOptimizerStore {
 
   /** Chosen once, when the job starts: a Cutting Type chosen later in another tab is not followed. */
   private readonly cuttingTypeState = signal<CuttingType>(this.settings.cuttingType());
-  private readonly stockState = signal<readonly TypedStockEntry[]>([emptyStockEntry([])]);
-  private readonly cutListState = signal<readonly TypedCutListEntry[]>([emptyCutListEntry([])]);
-  private readonly sheetStockState = signal<readonly TypedSheetStockEntry[]>([
-    emptySheetStockEntry([]),
-  ]);
-  private readonly sheetCutListState = signal<readonly TypedSheetCutListEntry[]>([
-    emptySheetCutListEntry([]),
-  ]);
-  private readonly jobSettingsEditsState = signal<JobSettingsEdits>({});
+  private readonly stockState = this.typedLengthsState<readonly TypedStockEntry[]>(
+    () => [emptyStockEntry([])],
+    convertEntryLengths,
+  );
+  private readonly cutListState = this.typedLengthsState<readonly TypedCutListEntry[]>(
+    () => [emptyCutListEntry([])],
+    convertEntryLengths,
+  );
+  private readonly sheetStockState = this.typedLengthsState<readonly TypedSheetStockEntry[]>(
+    () => [emptySheetStockEntry([])],
+    convertEntryLengths,
+  );
+  private readonly sheetCutListState = this.typedLengthsState<readonly TypedSheetCutListEntry[]>(
+    () => [emptySheetCutListEntry([])],
+    convertEntryLengths,
+  );
+  private readonly jobSettingsEditsState = this.typedLengthsState<JobSettingsEdits>(
+    () => ({}),
+    convertJobSettingsEdits,
+  );
   private readonly strategyState = signal<StrategyId>(this.settings.linearStrategy());
   private readonly sheetStrategyState = signal<SheetStrategyId>(this.settings.sheetStrategy());
   private readonly generatedState = signal<GeneratedPlan | undefined>(undefined);
@@ -219,5 +232,33 @@ export class CutOptimizerStore {
   /** Drops the last Cutting Plan, when it no longer matches what was asked for. */
   dropCuttingPlan(): void {
     this.generatedState.set(undefined);
+  }
+
+  /**
+   * Job state holding typed lengths, which starts as `initial()`. When the Unit System changes,
+   * its lengths are converted to the new one, so the Job still means the same lengths: typed text
+   * is read in the current Unit System, and a bare `2440` would otherwise turn from millimetres
+   * into inches.
+   */
+  private typedLengthsState<T>(
+    initial: () => T,
+    convert: (value: T, change: UnitSystemChange) => T,
+  ): WritableSignal<T> {
+    return linkedSignal<UnitSystem, T>({
+      source: this.settings.unitSystem,
+      computation: (unitSystem, previous) =>
+        previous === undefined
+          ? initial()
+          : convert(previous.value, {
+              from: previous.source,
+              to: unitSystem,
+              // Only a change of Unit System converts. The precision and language are those in force
+              // when the Job is next read after it, and changing them alone leaves the Job as typed.
+              options: untracked(() => ({
+                precision: this.settings.imperialPrecision(),
+                language: this.settings.language(),
+              })),
+            }),
+    });
   }
 }

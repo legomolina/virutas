@@ -15,6 +15,9 @@ export type JobSettingsTexts = Readonly<Record<JobSetting, string>>;
 /** The job settings of a Sheet Job exactly as typed. */
 export type SheetJobSettingsTexts = Readonly<Record<SheetJobSetting, string>>;
 
+/** The job settings changed in a Job, as typed; a Linear Job has no Minimum Offcut Width. */
+export type JobSettingsEdits = Partial<SheetJobSettingsTexts>;
+
 /** What is wrong with each job setting that cannot be used. */
 export type JobSettingsErrors = Readonly<Partial<Record<SheetJobSetting, ReadLengthError>>>;
 
