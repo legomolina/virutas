@@ -979,6 +979,13 @@ test('the job and its Cutting Plan are still there after visiting the home page 
   await expect(part1.getByLabel('Quantity')).toHaveValue('3');
   await expect(cuttingPlan).toBeVisible();
   await expect(cuttingPlan.getByText('Out of date', { exact: true })).toHaveCount(0);
+
+  await page.reload();
+
+  // The Job comes back after a reload; the Cutting Plan itself is not kept.
+  await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
+  await expect(part1.getByLabel('Name (optional)')).toHaveValue('leg');
+  await expect(cuttingPlan).toHaveCount(0);
 });
 
 test.describe('the Job, after a reload', () => {
@@ -1022,8 +1029,6 @@ test.describe('the Job, after a reload', () => {
     // A job setting left alone keeps following its default.
     await expect(jobSettings.getByLabel('Minimum Offcut Length')).toHaveValue('300 mm');
     await expect(jobSettings.getByLabel('Strategy')).toHaveValue('largest-offcut');
-    // The Cutting Plan itself is not kept.
-    await expect(page.getByRole('region', { name: 'Cutting Plan' })).toHaveCount(0);
   });
 
   test('a Sheet Job comes back as typed, with its job settings and Strategy', async ({ page }) => {

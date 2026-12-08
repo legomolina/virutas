@@ -241,8 +241,14 @@ export class CutOptimizerStore {
     if (this.restored?.cuttingPlanUpToDate === true) {
       this.restoredPlanInputState.set(untracked(this.inputSnapshot));
     }
+    // Opening the Cut Optimizer changes nothing, so it saves nothing: a saved Job this version
+    // cannot read, such as one from a later version, stays until the woodworker changes the Job.
+    const opened = untracked(this.jobToSave);
     effect(() => {
-      this.save(this.jobToSave());
+      const job = this.jobToSave();
+      if (job !== opened) {
+        this.save(job);
+      }
     });
   }
 
