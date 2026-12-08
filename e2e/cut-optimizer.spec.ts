@@ -982,9 +982,40 @@ test('the job and its Cutting Plan are still there after visiting the home page 
 
   await page.reload();
 
-  // The Job comes back after a reload; the Cutting Plan itself is not kept.
+  // The Job comes back after a reload, and its up-to-date Cutting Plan is generated again.
   await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
   await expect(part1.getByLabel('Name (optional)')).toHaveValue('leg');
+  await expect(cuttingPlan).toBeVisible();
+  await expect(cuttingPlan.getByText('Out of date', { exact: true })).toHaveCount(0);
+});
+
+test('a Cutting Plan generated again after a reload is the same, and none comes back once an entry changed', async ({
+  page,
+}) => {
+  await page.goto('/cut-optimizer');
+  const part1 = page
+    .getByRole('region', { name: 'Cut List' })
+    .getByRole('group', { name: 'Part 1' });
+  const cuttingPlan = page.getByRole('region', { name: 'Cutting Plan' });
+  await page
+    .getByRole('region', { name: 'Stock', exact: true })
+    .getByRole('group', { name: 'Stock 1' })
+    .getByLabel('Length')
+    .fill('2400 mm');
+  await part1.getByLabel('Length').fill('720 mm');
+  await part1.getByLabel('Quantity').fill('6');
+  await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+  await expect(cuttingPlan).toContainText('2 in total');
+
+  await page.reload();
+
+  await expect(cuttingPlan).toContainText('2 in total');
+  await expect(cuttingPlan).toContainText('2 × 2400 mm');
+
+  await part1.getByLabel('Quantity').fill('3');
+  await page.reload();
+
+  await expect(part1.getByLabel('Quantity')).toHaveValue('3');
   await expect(cuttingPlan).toHaveCount(0);
 });
 
