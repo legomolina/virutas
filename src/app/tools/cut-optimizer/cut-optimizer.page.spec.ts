@@ -2225,7 +2225,7 @@ describe('CutOptimizerPage', () => {
 
       expect(planner.requests).toHaveLength(1);
       expect(generateButton(fixture).getAttribute('aria-disabled')).toBe('true');
-      expect(textOf(root(fixture).querySelector('[role="status"]'))).toBe(
+      expect(textOf(root(fixture).querySelector('[role="status"]:not(#new-job-status)'))).toBe(
         'Building the Cutting Plan…',
       );
 
