@@ -17,7 +17,7 @@ _Avoid_: Project, session, work, using "job" for Settings
 _Spanish_: Trabajo
 
 **Job Link**:
-A link that holds a whole Job, so opening it on any device opens that same Job in place of the one in progress there. It carries only the Job, never the Settings of whoever shared it or of whoever opens it.
+A link that holds a whole Job, so opening it on any device opens that same Job in place of the one in progress there. It carries only the Job, with every job setting it uses, and opening it never changes the Settings of whoever opens it.
 _Avoid_: Share URL, permalink, shared project
 _Spanish_: Enlace del trabajo
 
