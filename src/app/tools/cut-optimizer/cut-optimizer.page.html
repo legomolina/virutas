@@ -37,14 +37,20 @@
   />
 
   <div id="new-job">
-    <button
-      wt-button
-      type="button"
-      aria-describedby="new-job-note"
-      (click)="startNewJob(newJobQuestion)"
-    >
-      {{ 'cutOptimizer.newJob.action' | transloco }}
-    </button>
+    <div id="job-actions">
+      <button
+        wt-button
+        type="button"
+        aria-describedby="new-job-note"
+        (click)="startNewJob(newJobQuestion)"
+      >
+        {{ 'cutOptimizer.newJob.action' | transloco }}
+      </button>
+      <button wt-button type="button" [disabled]="!job.hasEntries()" (click)="share()">
+        <wt-icon name="share" />
+        {{ 'cutOptimizer.share.action' | transloco }}
+      </button>
+    </div>
     <p id="new-job-note">{{ 'cutOptimizer.newJob.note' | transloco }}</p>
     <p id="new-job-status" role="status">
       @switch (announced()) {
@@ -153,6 +159,7 @@
       [unitSystem]="settings.unitSystem()"
       [lengthOptions]="lengthOptions()"
       [outOfDate]="job.outOfDate()"
+      (share)="share()"
     />
   } @else {
     <wt-cutting-plan
@@ -161,6 +168,7 @@
       [unitSystem]="settings.unitSystem()"
       [lengthOptions]="lengthOptions()"
       [outOfDate]="job.outOfDate()"
+      (share)="share()"
     />
   }
 } @else {

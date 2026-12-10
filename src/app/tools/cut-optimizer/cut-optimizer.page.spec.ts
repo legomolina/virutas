@@ -1,7 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import type { Routes } from '@angular/router';
 import { Location } from '@angular/common';
+import type { Routes } from '@angular/router';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslocoService } from '@jsverse/transloco';
@@ -18,7 +18,8 @@ import { CutOptimizerStore } from './cut-optimizer.store';
 import type { CuttingPlanner, SheetCuttingPlanner } from './cutting-planner';
 import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
 import type { JobToSave } from './job-document.calc';
-import { writeJobLink } from './job-link.calc';
+import { readJobLink, writeJobLink } from './job-link.calc';
+import { ToastStore } from '../../core/toast/toast-store';
 import { planSheetCuts } from './sheet-cutting.calc';
 
 /** Runs the engine in-process: jsdom has no Web Worker. */
@@ -118,6 +119,54 @@ function render(planner: CuttingPlanner = planCutsInProcess): ComponentFixture<C
   });
   TestBed.inject(SettingsStore).setUnitSystem('metric');
   return TestBed.createComponent(CutOptimizerPage);
+}
+
+interface Opened {
+  readonly fixture: ComponentFixture<CutOptimizerPage>;
+  readonly router: Router;
+}
+
+/**
+ * Opens `url` in the app, through the Cut Optimizer's routes and its resolver, with `storage`
+ * holding what an earlier visit saved, on Metric unless `chooseSettings` chooses otherwise.
+ */
+async function openAt(
+  url: string,
+  storage: FakeJobStorage = new FakeJobStorage(),
+  chooseSettings: (settings: SettingsStore) => void = (): void => undefined,
+): Promise<Opened> {
+  TestBed.configureTestingModule({
+    imports: [
+      translocoTesting({
+        'cut-optimizer/en': optimizerEn,
+        'cut-optimizer/es': optimizerEs,
+      }),
+    ],
+    providers: [
+      provideRouter([
+        // The page the woodworker was on before opening the link.
+        { path: '', children: [] },
+        {
+          path: 'cut-optimizer',
+          loadChildren: async (): Promise<Routes> =>
+            (await import('./cut-optimizer.routes')).default,
+        },
+      ]),
+      provideFakeJobStorage(storage),
+      { provide: CUTTING_PLANNER, useValue: planCutsInProcess },
+      { provide: SHEET_CUTTING_PLANNER, useValue: planSheetCutsInProcess },
+    ],
+  });
+  const settings = TestBed.inject(SettingsStore);
+  settings.setUnitSystem('metric');
+  chooseSettings(settings);
+  const harness = await RouterTestingHarness.create('/');
+  await harness.navigateByUrl(url, CutOptimizerPage);
+  // The page is inside the harness's root, so the page's helpers can read it from there.
+  const fixture =
+    harness.fixture as ComponentFixture<unknown> as ComponentFixture<CutOptimizerPage>;
+  await fixture.whenStable();
+  return { fixture, router: TestBed.inject(Router) };
 }
 
 function root(fixture: ComponentFixture<CutOptimizerPage>): HTMLElement {
@@ -2367,54 +2416,6 @@ describe('CutOptimizerPage', () => {
       cuttingPlanUpToDate: true,
     } as const;
 
-    interface Opened {
-      readonly fixture: ComponentFixture<CutOptimizerPage>;
-      readonly router: Router;
-    }
-
-    /**
-     * Opens `url` in the app, through the Cut Optimizer's routes and its resolver, with `storage`
-     * holding what an earlier visit saved, on Metric unless `chooseSettings` chooses otherwise.
-     */
-    async function open(
-      url: string,
-      storage: FakeJobStorage = new FakeJobStorage(),
-      chooseSettings: (settings: SettingsStore) => void = (): void => undefined,
-    ): Promise<Opened> {
-      TestBed.configureTestingModule({
-        imports: [
-          translocoTesting({
-            'cut-optimizer/en': optimizerEn,
-            'cut-optimizer/es': optimizerEs,
-          }),
-        ],
-        providers: [
-          provideRouter([
-            // The page the woodworker was on before opening the link.
-            { path: '', children: [] },
-            {
-              path: 'cut-optimizer',
-              loadChildren: async (): Promise<Routes> =>
-                (await import('./cut-optimizer.routes')).default,
-            },
-          ]),
-          provideFakeJobStorage(storage),
-          { provide: CUTTING_PLANNER, useValue: planCutsInProcess },
-          { provide: SHEET_CUTTING_PLANNER, useValue: planSheetCutsInProcess },
-        ],
-      });
-      const settings = TestBed.inject(SettingsStore);
-      settings.setUnitSystem('metric');
-      chooseSettings(settings);
-      const harness = await RouterTestingHarness.create('/');
-      await harness.navigateByUrl(url, CutOptimizerPage);
-      // The page is inside the harness's root, so the page's helpers can read it from there.
-      const fixture =
-        harness.fixture as ComponentFixture<unknown> as ComponentFixture<CutOptimizerPage>;
-      await fixture.whenStable();
-      return { fixture, router: TestBed.inject(Router) };
-    }
-
     /** What the live region beside New Job says. */
     function announcement(fixture: ComponentFixture<CutOptimizerPage>): string {
       return textOf(root(fixture).querySelector('#new-job-status[role="status"]'));
@@ -2431,7 +2432,7 @@ describe('CutOptimizerPage', () => {
     ];
 
     it("opens the link's Job straight away when the Job in progress has no entries", async () => {
-      const { fixture, router } = await open(await jobLink());
+      const { fixture, router } = await openAt(await jobLink());
 
       expect(dialog()).toBeNull();
       expect(shownSheetJob(fixture)).toEqual(sharedJobShown);
@@ -2441,21 +2442,21 @@ describe('CutOptimizerPage', () => {
     });
 
     it('generates the Cutting Plan again when the shared Job had an up-to-date one', async () => {
-      const { fixture } = await open(await jobLink());
+      const { fixture } = await openAt(await jobLink());
 
       expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2440 mm × 1220 mm']);
       expect(textOf(plan(fixture).querySelector('#plan-settings'))).toContain('Kerf 5 mm');
     });
 
     it('comes without a Cutting Plan when the shared Job had none', async () => {
-      const { fixture } = await open(await jobLink({ ...sharedJob, cuttingPlanUpToDate: false }));
+      const { fixture } = await openAt(await jobLink({ ...sharedJob, cuttingPlanUpToDate: false }));
 
       expect(root(fixture).querySelector('#plan-placeholder')).not.toBeNull();
     });
 
     it('saves the Job opened, changing no Setting', async () => {
       const storage = new FakeJobStorage();
-      const { fixture } = await open(await jobLink(), storage);
+      const { fixture } = await openAt(await jobLink(), storage);
       const settings = TestBed.inject(SettingsStore);
 
       expect(storage.lastSaved).toMatchObject({
@@ -2469,7 +2470,7 @@ describe('CutOptimizerPage', () => {
     });
 
     it('asks first, on the Job in progress, when that Job has entries', async () => {
-      const { fixture, router } = await open(await jobLink(), new FakeJobStorage(jobInProgress));
+      const { fixture, router } = await openAt(await jobLink(), new FakeJobStorage(jobInProgress));
 
       expect(dialog()?.getAttribute('role')).toBe('alertdialog');
       expect(textOf(dialog()?.querySelector('h2'))).toBe('Open the shared Job?');
@@ -2485,7 +2486,7 @@ describe('CutOptimizerPage', () => {
 
     it("replaces the Job in progress with the link's Job when confirmed", async () => {
       const storage = new FakeJobStorage(jobInProgress);
-      const { fixture } = await open(await jobLink(), storage);
+      const { fixture } = await openAt(await jobLink(), storage);
 
       await answer(fixture, 'Open Job');
 
@@ -2499,7 +2500,7 @@ describe('CutOptimizerPage', () => {
 
     it('keeps the Job in progress, saying nothing, when cancelled', async () => {
       const storage = new FakeJobStorage(jobInProgress);
-      const { fixture, router } = await open(await jobLink(), storage);
+      const { fixture, router } = await openAt(await jobLink(), storage);
 
       await answer(fixture, 'Cancel');
 
@@ -2518,7 +2519,7 @@ describe('CutOptimizerPage', () => {
       ['is empty', '/cut-optimizer?job='],
     ])('keeps the Job in progress, for now silently, when the link %s', async (_, url) => {
       const storage = new FakeJobStorage(jobInProgress);
-      const { fixture, router } = await open(url, storage);
+      const { fixture, router } = await openAt(url, storage);
 
       expect(dialog()).toBeNull();
       expect(shownStock(fixture)).toEqual([['Stock 1', '2400', '']]);
@@ -2528,7 +2529,7 @@ describe('CutOptimizerPage', () => {
     });
 
     it('removes only the Job Link from the address, leaving no history entry that holds it', async () => {
-      const { fixture, router } = await open(`${await jobLink()}&from=chat#plan`);
+      const { fixture, router } = await openAt(`${await jobLink()}&from=chat#plan`);
       const location = TestBed.inject(Location);
 
       expect(router.url).toBe('/cut-optimizer?from=chat#plan');
@@ -2542,7 +2543,7 @@ describe('CutOptimizerPage', () => {
     });
 
     it('converts the lengths to the Unit System of whoever opens it', async () => {
-      const { fixture } = await open(
+      const { fixture } = await openAt(
         await jobLink({
           ...sharedJob,
           unitSystem: 'imperial',
@@ -2555,7 +2556,7 @@ describe('CutOptimizerPage', () => {
     });
 
     it('is in Spanish', async () => {
-      const { fixture } = await open(
+      const { fixture } = await openAt(
         await jobLink(),
         new FakeJobStorage(jobInProgress),
         (settings) => {
@@ -2573,16 +2574,326 @@ describe('CutOptimizerPage', () => {
     });
 
     it('has no accessibility violations, announced or with the confirmation open', async () => {
-      const opened = await open(await jobLink());
+      const opened = await openAt(await jobLink());
       expect(announcement(opened.fixture)).toBe('Shared Job opened.');
       await expectNoAxeViolations(root(opened.fixture));
       TestBed.resetTestingModule();
 
-      const asking = await open(await jobLink(), new FakeJobStorage(jobInProgress));
+      const asking = await openAt(await jobLink(), new FakeJobStorage(jobInProgress));
 
       expect(dialog()).not.toBeNull();
       await expectNoAxeViolations(document.body);
       await answer(asking.fixture, 'Cancel');
+    });
+  });
+
+  describe('Share', () => {
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    /**
+     * A Linear Job saved by an earlier visit, with an up-to-date Cutting Plan, its Kerf changed and
+     * the Largest Offcut Strategy: two legs from a 2400 board.
+     */
+    const jobToShare = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'linear',
+      stock: [{ length: '2400', quantity: '' }],
+      cutList: [{ name: 'leg', length: '720', quantity: '2' }],
+      jobSettings: { kerf: '4 mm' },
+      strategy: 'largest-offcut',
+      cuttingPlanUpToDate: true,
+    } as const;
+
+    /** A Sheet Job saved by an earlier visit, with an up-to-date Cutting Plan: four shelves. */
+    const sheetJobToShare = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'sheet',
+      stock: [{ length: '2440', width: '1220', quantity: '1' }],
+      cutList: [{ name: 'shelf', length: '800', width: '300', quantity: '4', followsGrain: false }],
+      jobSettings: {},
+      strategy: 'fewest-stock',
+      cuttingPlanUpToDate: true,
+    } as const;
+
+    /** The Share action beside New Job. */
+    function jobRowShare(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      name = 'Share',
+    ): HTMLButtonElement {
+      return button(root(fixture).querySelector<HTMLElement>('#job-start')!, name);
+    }
+
+    /** The browser's own navigator with `features` laid over it, such as a clipboard. */
+    function stubNavigator(features: object): void {
+      vi.stubGlobal('navigator', Object.assign(Object.create(navigator) as Navigator, features));
+    }
+
+    /** A browser without the Web Share API, whose clipboard writes with `writeText`. */
+    function stubClipboard(
+      writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined),
+    ): typeof writeText {
+      stubNavigator({ share: undefined, clipboard: { writeText } });
+      return writeText;
+    }
+
+    /** The toasts open, as the woodworker reads them. */
+    function toasts(): { variant?: string; title: string; description?: string }[] {
+      const transloco = TestBed.inject(TranslocoService);
+      return TestBed.inject(ToastStore)
+        .toasts()
+        .map((toast) => ({
+          variant: toast.variant,
+          title: transloco.translate(toast.title.key),
+          description:
+            toast.description === undefined
+              ? undefined
+              : transloco.translate(toast.description.key),
+        }));
+    }
+
+    const copied = {
+      variant: 'success',
+      title: 'Job Link copied',
+      description: 'Paste it anywhere to open this Job on another device.',
+    };
+
+    const copyFailed = {
+      variant: 'error',
+      title: "Couldn't copy the Job Link",
+      description: "Your browser didn't allow it. Try Share again.",
+    };
+
+    /** The Job a Job Link holds, read as the Cut Optimizer reads it. */
+    async function jobIn(link: string): Promise<unknown> {
+      const url = new URL(link);
+      expect(url.origin).toBe(document.location.origin);
+      expect(url.pathname).toBe('/cut-optimizer');
+      return readJobLink(url.searchParams.get('job') ?? '');
+    }
+
+    it('is disabled while the Job has no entries, as Generate is', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+
+      expect(jobRowShare(fixture).disabled).toBe(true);
+    });
+
+    it('is available once an entry has anything typed, even something that cannot be read', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+
+      await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), 'plank');
+
+      expect(jobRowShare(fixture).disabled).toBe(false);
+      const writeText = stubClipboard();
+      await press(fixture, jobRowShare(fixture));
+      expect(await jobIn(writeText.mock.calls[0][0])).toMatchObject({
+        stock: [{ length: 'plank', quantity: '' }],
+      });
+    });
+
+    it('shares a Job whose Cutting Plan is out of date without one, so none comes back where it opens', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const writeText = stubClipboard();
+      expect(totals(fixture)).not.toEqual([]);
+
+      await type(fixture, field(part(fixture, 'Part 1'), 'Quantity'), '3');
+      await press(fixture, jobRowShare(fixture));
+
+      expect(await jobIn(writeText.mock.calls[0][0])).toMatchObject({
+        cuttingPlanUpToDate: false,
+      });
+    });
+
+    it('copies the Job Link, which opens the same Job and Cutting Plan on another device', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const sharerPlan = totals(fixture);
+      const writeText = stubClipboard();
+
+      await press(fixture, jobRowShare(fixture));
+
+      expect(writeText).toHaveBeenCalledOnce();
+      const [[link]] = writeText.mock.calls;
+      vi.unstubAllGlobals();
+      TestBed.resetTestingModule();
+      // Another device, with nothing saved and its own defaults.
+      const other = await openAt(
+        new URL(link).pathname + new URL(link).search,
+        new FakeJobStorage(),
+        (settings) => {
+          settings.setCutOptimizerKerf(2);
+          settings.setCutOptimizerMinimumOffcutLength(500);
+          settings.setLinearStrategy('fewest-stock');
+        },
+      );
+
+      expect(shownStock(other.fixture)).toEqual([['Stock 1', '2400', '']]);
+      expect(shownParts(other.fixture)).toEqual([['Part 1', 'leg', '720', '2']]);
+      // Every job setting in effect where it was shared, not the defaults where it opens.
+      expect(shownJobSettings(other.fixture)).toEqual(['4 mm', '0 mm', '300 mm']);
+      expect(strategySelect(other.fixture).value).toBe('largest-offcut');
+      expect(totals(other.fixture)).toEqual(sharerPlan);
+    });
+
+    it('says the Job Link is copied in a toast, which pressing Share again replaces', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      stubClipboard();
+
+      await press(fixture, jobRowShare(fixture));
+      expect(toasts()).toEqual([copied]);
+
+      await press(fixture, jobRowShare(fixture));
+      expect(toasts()).toEqual([copied]);
+    });
+
+    it('says so in the same toast when the clipboard refuses', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const writeText = stubClipboard();
+      await press(fixture, jobRowShare(fixture));
+
+      writeText.mockRejectedValue(new DOMException('Denied.', 'NotAllowedError'));
+      await press(fixture, jobRowShare(fixture));
+
+      expect(toasts()).toEqual([copyFailed]);
+    });
+
+    it('says so when the browser has no clipboard', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      stubNavigator({ share: undefined, clipboard: undefined });
+
+      await press(fixture, jobRowShare(fixture));
+
+      expect(toasts()).toEqual([copyFailed]);
+    });
+
+    it('opens the share sheet with the Job Link when the browser offers it, and nothing more', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const share = vi.fn<(data: ShareData) => Promise<void>>().mockResolvedValue(undefined);
+      const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+      stubNavigator({ share, clipboard: { writeText } });
+
+      await press(fixture, jobRowShare(fixture));
+
+      expect(share).toHaveBeenCalledOnce();
+      const [[data]] = share.mock.calls;
+      expect(Object.keys(data)).toEqual(['url']);
+      expect(await jobIn(data.url ?? '')).toMatchObject({
+        cuttingType: 'linear',
+        stock: jobToShare.stock,
+        cutList: jobToShare.cutList,
+      });
+      expect(writeText).not.toHaveBeenCalled();
+      expect(toasts()).toEqual([]);
+    });
+
+    it('shows nothing when the share sheet is cancelled', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+      stubNavigator({
+        share: vi.fn().mockRejectedValue(new DOMException('Cancelled.', 'AbortError')),
+        clipboard: { writeText },
+      });
+
+      await press(fixture, jobRowShare(fixture));
+
+      expect(writeText).not.toHaveBeenCalled();
+      expect(toasts()).toEqual([]);
+    });
+
+    it('copies the Job Link instead when the share sheet cannot open', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const writeText = vi.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined);
+      stubNavigator({
+        share: vi.fn().mockRejectedValue(new DOMException('No activation.', 'NotAllowedError')),
+        clipboard: { writeText },
+      });
+
+      await press(fixture, jobRowShare(fixture));
+
+      expect(writeText).toHaveBeenCalledOnce();
+      expect(toasts()).toEqual([copied]);
+    });
+
+    it('shares a change made just before Share is pressed', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const writeText = stubClipboard();
+      await fixture.whenStable();
+
+      const quantity = field(part(fixture, 'Part 1'), 'Quantity');
+      quantity.value = '3';
+      quantity.dispatchEvent(new Event('input'));
+      await press(fixture, jobRowShare(fixture));
+
+      expect(await jobIn(writeText.mock.calls[0][0])).toMatchObject({
+        cutList: [{ name: 'leg', length: '720', quantity: '3' }],
+      });
+    });
+
+    it('leaves focus on the Share button pressed', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      stubClipboard();
+      const share = jobRowShare(fixture);
+      share.focus();
+
+      await press(fixture, share);
+
+      expect(document.activeElement).toBe(share);
+    });
+
+    it.each([
+      ['Linear', jobToShare],
+      ['Sheet', sheetJobToShare],
+    ])('shares from the header of a %s Cutting Plan too', async (_, saved) => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(saved));
+      const writeText = stubClipboard();
+
+      await press(fixture, button(plan(fixture), 'Share'));
+
+      expect(writeText).toHaveBeenCalledOnce();
+      expect(await jobIn(writeText.mock.calls[0][0])).toMatchObject({
+        cuttingType: saved.cuttingType,
+        stock: saved.stock,
+      });
+      expect(toasts()).toEqual([copied]);
+    });
+
+    it('is in Spanish', async () => {
+      const { fixture } = await openAt(
+        '/cut-optimizer',
+        new FakeJobStorage(jobToShare),
+        (settings) => {
+          settings.setLanguage('es');
+        },
+      );
+      const writeText = stubClipboard();
+
+      await press(fixture, jobRowShare(fixture, 'Compartir'));
+      expect(toasts()).toEqual([
+        {
+          variant: 'success',
+          title: 'Enlace del trabajo copiado',
+          description: 'Pégalo donde quieras para abrir este trabajo en otro dispositivo.',
+        },
+      ]);
+
+      writeText.mockRejectedValue(new DOMException('Denied.', 'NotAllowedError'));
+      await press(fixture, button(plan(fixture), 'Compartir'));
+      expect(toasts()).toEqual([
+        {
+          variant: 'error',
+          title: 'No se ha podido copiar el enlace del trabajo',
+          description: 'Tu navegador no lo ha permitido. Vuelve a pulsar Compartir.',
+        },
+      ]);
+    });
+
+    it('has no accessibility violations, with the Cutting Plan shown', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+
+      expect(button(plan(fixture), 'Share').disabled).toBe(false);
+      await expectNoAxeViolations(root(fixture));
     });
   });
 

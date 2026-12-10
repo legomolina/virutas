@@ -40,8 +40,11 @@ section {
   align-items: center;
 }
 
-/* Print Cutting Plan, at the end of the heading row. */
-#plan-heading button {
+/* Share and Print Cutting Plan, at the end of the heading row. */
+#plan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
   margin-inline-start: auto;
 }
 
@@ -246,7 +249,7 @@ article dt {
  * never splits across pages and a heading stays with what follows it.
  */
 @media print {
-  #plan-heading button,
+  #plan-actions,
   wt-checkbox {
     display: none;
   }

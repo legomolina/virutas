@@ -177,6 +177,10 @@ test.describe('the Cutting Plan', () => {
     await expect(headings).toHaveCount(1);
 
     await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('region', { name: 'Cutting Plan' }).getByRole('button', { name: 'Share' }),
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Print Cutting Plan' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(toggle).toBeFocused();
@@ -1268,6 +1272,75 @@ test.describe('a Job Link', () => {
     await expect(stock1.getByLabel('Width')).toHaveValue('1220 mm');
     await expect(page.getByRole('status').filter({ hasText: 'Shared Job opened.' })).toHaveCount(1);
     await expect(page.getByRole('region', { name: 'Cutting Plan' })).toContainText('1 in total');
+  });
+
+  test('Share copies the Job Link, which opens the same Job and Cutting Plan in a fresh browser', async ({
+    page,
+    context,
+    browser,
+  }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    // The clipboard path: a browser without the Web Share API.
+    await context.addInitScript('delete Navigator.prototype.share');
+    const stock1 = page
+      .getByRole('region', { name: 'Stock', exact: true })
+      .getByRole('group', { name: 'Stock 1' });
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    const cuttingPlan = page.getByRole('region', { name: 'Cutting Plan' });
+    const share = page.getByRole('button', { name: 'Share' });
+    await page.goto('/cut-optimizer');
+    await expect(share).toBeDisabled();
+
+    await stock1.getByLabel('Length').fill('2400 mm');
+    await part1.getByLabel('Name (optional)').fill('leg');
+    await part1.getByLabel('Length').fill('720 mm');
+    await part1.getByLabel('Quantity').fill('2');
+    await page.getByRole('region', { name: 'Job settings' }).getByLabel('Kerf').fill('2.5 mm');
+    await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+    await expect(cuttingPlan).toContainText('1 in total');
+    const planText = await cuttingPlan.innerText();
+
+    // Share beside New Job, and in the Cutting Plan's header.
+    await expect(share).toHaveCount(2);
+    await share.first().focus();
+    await page.keyboard.press('Enter');
+
+    const notifications = page.getByRole('region', { name: 'Notifications' });
+    await expect(notifications.getByRole('listitem')).toHaveCount(1);
+    await expect(notifications.getByRole('listitem')).toContainText('Job Link copied');
+    // Announced politely by the toaster's live region.
+    await expect(notifications.locator('[aria-live="polite"]')).toContainText('Job Link copied');
+    await expect(share.first()).toBeFocused();
+    const link = await page.evaluate(async () => navigator.clipboard.readText());
+    expect(new URL(link).pathname).toBe('/cut-optimizer');
+
+    // Another device: nothing saved, and its own Settings.
+    const other = await browser.newContext({ locale: 'en-GB', serviceWorkers: 'block' });
+    try {
+      const otherPage = await other.newPage();
+      await otherPage.goto(link);
+
+      const otherStock1 = otherPage
+        .getByRole('region', { name: 'Stock', exact: true })
+        .getByRole('group', { name: 'Stock 1' });
+      const otherPart1 = otherPage
+        .getByRole('region', { name: 'Cut List' })
+        .getByRole('group', { name: 'Part 1' });
+      await expect(otherPage.getByRole('radio', { name: 'Linear' })).toBeChecked();
+      await expect(otherStock1.getByLabel('Length')).toHaveValue('2400 mm');
+      await expect(otherPart1.getByLabel('Name (optional)')).toHaveValue('leg');
+      await expect(otherPart1.getByLabel('Quantity')).toHaveValue('2');
+      await expect(
+        otherPage.getByRole('region', { name: 'Job settings' }).getByLabel('Kerf'),
+      ).toHaveValue('2.5 mm');
+      const otherPlan = otherPage.getByRole('region', { name: 'Cutting Plan' });
+      await expect(otherPlan).toContainText('1 in total');
+      await expect.poll(async () => otherPlan.innerText()).toBe(planText);
+    } finally {
+      await other.close();
+    }
   });
 
   test('keeps the Job in progress when the link cannot be read', async ({ page }) => {
