@@ -16,6 +16,11 @@ The woodworking task the woodworker is working out right now in a Tool, and the 
 _Avoid_: Project, session, work, using "job" for Settings
 _Spanish_: Trabajo
 
+**Job Link**:
+A link that holds a whole Job, so opening it on any device opens that same Job in place of the one in progress there. It carries only the Job, with every job setting it uses, and opening it never changes the Settings of whoever opens it.
+_Avoid_: Share URL, permalink, shared project
+_Spanish_: Enlace del trabajo
+
 **Unit Converter**:
 The tool that converts a measurement between units and unit systems.
 _Avoid_: Unit calculator, converter
