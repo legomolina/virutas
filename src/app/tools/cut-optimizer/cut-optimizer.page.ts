@@ -250,7 +250,7 @@ export default class CutOptimizerPage {
     if (link !== undefined) {
       afterNextRender(
         () => {
-          void this.settleJobLink(opensAtOnce ? undefined : sharedJob);
+          void this.settleJobLink(opensAtOnce ? undefined : sharedJob, sharedJob === undefined);
         },
         { injector: this.injector },
       );
@@ -377,7 +377,7 @@ export default class CutOptimizerPage {
    * then asks whether `sharedJob` replaces the Job in progress, when it has to. Cancelling keeps
    * that Job, and its Cutting Plan comes back as it would without the link.
    */
-  private async settleJobLink(sharedJob: SavedJob | undefined): Promise<void> {
+  private async settleJobLink(sharedJob: SavedJob | undefined, unreadable: boolean): Promise<void> {
     // The page is not stable until the question is asked.
     const done = this.pendingTasks.add();
     let question: Pick<ConfirmOptions, 'heading' | 'message' | 'confirmLabel'>;
@@ -390,6 +390,14 @@ export default class CutOptimizerPage {
         preserveFragment: true,
         replaceUrl: true,
       });
+      if (unreadable) {
+        this.toasts.show({
+          key: 'job-link-unreadable',
+          variant: 'error',
+          title: { key: 'app.jobLinkUnreadable.title' },
+          description: { key: 'app.jobLinkUnreadable.description' },
+        });
+      }
       if (sharedJob === undefined) {
         return;
       }

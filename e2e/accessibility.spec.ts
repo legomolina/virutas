@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { WCAG_AA_TAGS } from '../src/testing/wcag-aa-tags';
 import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
 import { offerInstallPrompt, openInstallDialog, USER_AGENTS } from './install-prompt';
-import { jobLinkTo } from './job-link';
+import { jobLinkTo, SHARED_SHEET_JOB } from './job-link';
 import { appRoutes } from './routes';
 
 /**
@@ -95,6 +95,22 @@ const PAGE_STATES: readonly {
         page.getByRole('status').filter({ hasText: 'Shared Job opened.' }),
       ).toBeVisible();
       await expect(page.getByRole('region', { name: 'Cutting Plan' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the Cut Optimizer saying a Job Link could not be opened',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await page
+        .getByRole('region', { name: 'Stock', exact: true })
+        .getByRole('group', { name: 'Stock 1' })
+        .getByLabel('Length')
+        .fill('2400');
+      await page.goto(jobLinkTo({ ...SHARED_SHEET_JOB, version: 99 }));
+      await expect(
+        page.getByRole('region', { name: 'Notifications' }).getByRole('listitem'),
+      ).toContainText("Couldn't open the Job Link");
     },
   },
   {

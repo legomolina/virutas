@@ -6,6 +6,7 @@ import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { SettingsStore } from '../../core/settings/settings-store';
+import { ToastStore } from '../../core/toast/toast-store';
 import optimizerEn from '../../../../public/i18n/cut-optimizer/en.json';
 import optimizerEs from '../../../../public/i18n/cut-optimizer/es.json';
 import { expectNoAxeViolations } from '../../../testing/expect-no-axe-violations';
@@ -19,7 +20,6 @@ import type { CuttingPlanner, SheetCuttingPlanner } from './cutting-planner';
 import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
 import type { JobToSave } from './job-document.calc';
 import { readJobLink, writeJobLink } from './job-link.calc';
-import { ToastStore } from '../../core/toast/toast-store';
 import { planSheetCuts } from './sheet-cutting.calc';
 
 /** Runs the engine in-process: jsdom has no Web Worker. */
@@ -2416,6 +2416,13 @@ describe('CutOptimizerPage', () => {
       cuttingPlanUpToDate: true,
     } as const;
 
+    /** The toasts that say a Job Link could not be opened. */
+    function unreadableToasts(): readonly unknown[] {
+      return TestBed.inject(ToastStore)
+        .toasts()
+        .filter((toast) => toast.title.key === 'app.jobLinkUnreadable.title');
+    }
+
     /** What the live region beside New Job says. */
     function announcement(fixture: ComponentFixture<CutOptimizerPage>): string {
       return textOf(root(fixture).querySelector('#new-job-status[role="status"]'));
@@ -2517,7 +2524,7 @@ describe('CutOptimizerPage', () => {
     it.each([
       ['cannot be read', '/cut-optimizer?job=not-a-job'],
       ['is empty', '/cut-optimizer?job='],
-    ])('keeps the Job in progress, for now silently, when the link %s', async (_, url) => {
+    ])('keeps the Job in progress and says so in a toast when the link %s', async (_, url) => {
       const storage = new FakeJobStorage(jobInProgress);
       const { fixture, router } = await openAt(url, storage);
 
@@ -2526,6 +2533,40 @@ describe('CutOptimizerPage', () => {
       expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2400 mm']);
       expect(announcement(fixture)).toBe('');
       expect(router.url).toBe('/cut-optimizer');
+      expect(unreadableToasts()).toHaveLength(1);
+      expect(storage.saves).toEqual([]);
+    });
+
+    it('says in an error toast, with no actions, that the link could not be opened', async () => {
+      await openAt('/cut-optimizer?job=not-a-job', new FakeJobStorage(jobInProgress));
+
+      expect(TestBed.inject(ToastStore).toasts()).toMatchObject([
+        {
+          variant: 'error',
+          title: { key: 'app.jobLinkUnreadable.title' },
+          description: { key: 'app.jobLinkUnreadable.description' },
+        },
+      ]);
+      expect(TestBed.inject(ToastStore).toasts()[0].actions).toBeUndefined();
+    });
+
+    it.each([
+      ['whole', {}, undefined],
+      [
+        'in part',
+        {
+          cutList: [
+            ...sharedJob.cutList,
+            { name: 'broken', length: 'abc', width: '300', quantity: '4', followsGrain: false },
+          ],
+        },
+        undefined,
+      ],
+      ['over a Job in progress', {}, jobInProgress],
+    ])('says nothing when the link is read %s', async (_, changes, inProgress) => {
+      await openAt(await jobLink({ ...sharedJob, ...changes }), new FakeJobStorage(inProgress));
+
+      expect(unreadableToasts()).toHaveLength(0);
     });
 
     it('removes only the Job Link from the address, leaving no history entry that holds it', async () => {

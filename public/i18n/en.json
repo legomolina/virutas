@@ -3,6 +3,10 @@
     "name": "Virutas",
     "pageTitle": "{{ page }} – {{ appName }}",
     "description": "Woodworking calculators that run in your browser: convert measurements, set the Fence for a Bevel Cut and plan your Cuts with the least Waste.",
+    "jobLinkUnreadable": {
+      "title": "Couldn't open the Job Link",
+      "description": "It may be incomplete or damaged. Your Job in progress is unchanged."
+    },
     "update": {
       "title": "A new version of Virutas is ready",
       "description": "Reloading clears the current Job.",

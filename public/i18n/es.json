@@ -3,6 +3,10 @@
     "name": "Virutas",
     "pageTitle": "{{ page }} – {{ appName }}",
     "description": "Calculadoras de carpintería que funcionan en tu navegador: convierte medidas, coloca la guía paralela para un corte a bisel y planifica tus cortes con el menor desperdicio.",
+    "jobLinkUnreadable": {
+      "title": "No se ha podido abrir el enlace del trabajo",
+      "description": "Puede que esté incompleto o dañado. Tu trabajo actual no ha cambiado."
+    },
     "update": {
       "title": "Hay una versión nueva de Virutas",
       "description": "Al recargar se borran los datos del trabajo actual.",
