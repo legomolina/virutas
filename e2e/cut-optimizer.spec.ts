@@ -1415,6 +1415,8 @@ test.describe('exporting the Cut List', () => {
     const part1 = page
       .getByRole('region', { name: 'Cut List' })
       .getByRole('group', { name: 'Part 1' });
+    // The Sheet Cut List replaces the Linear one: type into it only once it is there.
+    await expect(part1.getByLabel('Width')).toBeVisible();
     await part1.getByLabel('Name (optional)').fill('shelf');
     await part1.getByLabel('Length').fill('800');
     await part1.getByLabel('Width').fill('30 cm');
