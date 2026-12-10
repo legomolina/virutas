@@ -10,6 +10,8 @@ Terms follow `GLOSSARY.md`. Items marked **needs a decision** change something a
 
 Paste or load a Cut List from a spreadsheet or a 3D modelling program, and export it back.
 
+In progress: #265.
+
 ## Later
 
 ### New Tools
