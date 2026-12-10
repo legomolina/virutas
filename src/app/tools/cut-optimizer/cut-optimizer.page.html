@@ -47,8 +47,13 @@
     </button>
     <p id="new-job-note">{{ 'cutOptimizer.newJob.note' | transloco }}</p>
     <p id="new-job-status" role="status">
-      @if (newJobStarted()) {
-        {{ 'cutOptimizer.newJob.started' | transloco }}
+      @switch (announced()) {
+        @case ('newJobStarted') {
+          {{ 'cutOptimizer.newJob.started' | transloco }}
+        }
+        @case ('sharedJobOpened') {
+          {{ 'cutOptimizer.jobLink.opened' | transloco }}
+        }
       }
     </p>
   </div>

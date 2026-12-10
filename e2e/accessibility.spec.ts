@@ -4,6 +4,7 @@ import { expect, test } from './fixtures';
 import { WCAG_AA_TAGS } from '../src/testing/wcag-aa-tags';
 import { generateCuttingPlan, generateSheetCuttingPlan } from './cutting-plan';
 import { offerInstallPrompt, openInstallDialog, USER_AGENTS } from './install-prompt';
+import { jobLinkTo } from './job-link';
 import { appRoutes } from './routes';
 
 /**
@@ -68,6 +69,32 @@ const PAGE_STATES: readonly {
         .fill('2400');
       await page.getByRole('button', { name: 'New Job' }).click();
       await expect(page.getByRole('alertdialog', { name: 'Start a new Job?' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the Cut Optimizer asking whether a Job Link replaces the Job in progress',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await page
+        .getByRole('region', { name: 'Stock', exact: true })
+        .getByRole('group', { name: 'Stock 1' })
+        .getByLabel('Length')
+        .fill('2400');
+      await page.goto(jobLinkTo());
+      await expect(page.getByRole('alertdialog', { name: 'Open the shared Job?' })).toBeVisible();
+    },
+  },
+  {
+    name: 'the Cut Optimizer with a Job Link opened',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await page.goto(jobLinkTo());
+      await expect(
+        page.getByRole('status').filter({ hasText: 'Shared Job opened.' }),
+      ).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Cutting Plan' })).toBeVisible();
     },
   },
   {

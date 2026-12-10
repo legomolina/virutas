@@ -78,60 +78,38 @@ function identified<T extends object>(entries: readonly T[]): readonly (T & Iden
  * Optimizer opens (ADR 0010): everything typed, the Strategy and whether the Cutting Plan was up
  * to date, not the plan itself. When storage fails, the Job stays in memory for the browser
  * session. A Job saved in another tab is not followed. The Cutting Type and the Strategy of each
- * Cutting Type are also remembered, as Settings, for the next job.
+ * Cutting Type are also remembered, as Settings, for the next job. A Job Link's Job opens through
+ * `openJob`, as a restored Job does, without changing any Setting (ADR 0011).
  */
 @Service()
 export class CutOptimizerStore {
   private readonly settings = inject(SettingsStore);
   private readonly storage = inject(JobStorage);
 
-  /** The Job an earlier visit saved, read once when the Cut Optimizer opens. */
-  private readonly restored = this.loadSaved();
-
   /** Chosen once, when the job starts: a Cutting Type chosen later in another tab is not followed. */
-  private readonly cuttingTypeState = signal<CuttingType>(
-    this.restored?.cuttingType ?? this.settings.cuttingType(),
-  );
+  private readonly cuttingTypeState = signal<CuttingType>(this.settings.cuttingType());
   private readonly stockState = this.typedLengthsState<readonly TypedStockEntry[]>(
-    () =>
-      this.restored?.cuttingType === 'linear'
-        ? identified(this.restored.stock)
-        : [emptyStockEntry([])],
+    [emptyStockEntry([])],
     convertEntryLengths,
   );
   private readonly cutListState = this.typedLengthsState<readonly TypedCutListEntry[]>(
-    () =>
-      this.restored?.cuttingType === 'linear'
-        ? identified(this.restored.cutList)
-        : [emptyCutListEntry([])],
+    [emptyCutListEntry([])],
     convertEntryLengths,
   );
   private readonly sheetStockState = this.typedLengthsState<readonly TypedSheetStockEntry[]>(
-    () =>
-      this.restored?.cuttingType === 'sheet'
-        ? identified(this.restored.stock)
-        : [emptySheetStockEntry([])],
+    [emptySheetStockEntry([])],
     convertEntryLengths,
   );
   private readonly sheetCutListState = this.typedLengthsState<readonly TypedSheetCutListEntry[]>(
-    () =>
-      this.restored?.cuttingType === 'sheet'
-        ? identified(this.restored.cutList)
-        : [emptySheetCutListEntry([])],
+    [emptySheetCutListEntry([])],
     convertEntryLengths,
   );
   private readonly jobSettingsEditsState = this.typedLengthsState<JobSettingsEdits>(
-    () => this.restored?.jobSettings ?? {},
+    {},
     convertJobSettingsEdits,
   );
-  private readonly strategyState = signal<StrategyId>(
-    (this.restored?.cuttingType === 'linear' ? this.restored.strategy : undefined) ??
-      this.settings.linearStrategy(),
-  );
-  private readonly sheetStrategyState = signal<SheetStrategyId>(
-    (this.restored?.cuttingType === 'sheet' ? this.restored.strategy : undefined) ??
-      this.settings.sheetStrategy(),
-  );
+  private readonly strategyState = signal<StrategyId>(this.settings.linearStrategy());
+  private readonly sheetStrategyState = signal<SheetStrategyId>(this.settings.sheetStrategy());
   private readonly generatedState = signal<GeneratedPlan | undefined>(undefined);
 
   /**
@@ -249,8 +227,10 @@ export class CutOptimizerStore {
   });
 
   constructor() {
-    if (this.restored?.cuttingPlanUpToDate === true) {
-      this.restoredPlanInputState.set(untracked(this.inputSnapshot));
+    // The Job an earlier visit saved wins over the "Cutting Type used last" (ADR 0010).
+    const restored = this.loadSaved();
+    if (restored !== undefined) {
+      this.openJob(restored);
     }
     // Opening the Cut Optimizer changes nothing, so it saves nothing: a saved Job this version
     // cannot read, such as one from a later version, stays until the woodworker changes the Job.
@@ -279,6 +259,51 @@ export class CutOptimizerStore {
     this.strategyState.set(this.settings.linearStrategy());
     this.sheetStrategyState.set(this.settings.sheetStrategy());
     this.dropCuttingPlan();
+  }
+
+  /**
+   * Opens `job`, read from a saved Job or a Job Link, in place of the Job in progress: its Cutting
+   * Type, its entries and job settings as typed, converted to the current Unit System, and its
+   * Strategy, or the one chosen last when it has none. The other Cutting Type's side starts empty.
+   * When it had an up-to-date Cutting Plan, `cuttingPlanToRestore` says to generate it again.
+   * Unlike `startJob`, it changes no Setting: whoever opens a Job Link keeps their own (ADR 0011).
+   */
+  openJob(job: SavedJob): void {
+    // Without a Unit System it can read, the lengths are read in the current one.
+    const change =
+      job.unitSystem === undefined
+        ? undefined
+        : this.unitSystemChange(job.unitSystem, untracked(this.settings.unitSystem));
+    const converted = <T>(value: T, convert: (value: T, change: UnitSystemChange) => T): T =>
+      change === undefined ? value : convert(value, change);
+    const sheet = job.cuttingType === 'sheet';
+
+    this.cuttingTypeState.set(job.cuttingType);
+    this.stockState.set(
+      sheet ? [emptyStockEntry([])] : converted(identified(job.stock), convertEntryLengths),
+    );
+    this.cutListState.set(
+      sheet ? [emptyCutListEntry([])] : converted(identified(job.cutList), convertEntryLengths),
+    );
+    this.sheetStockState.set(
+      sheet ? converted(identified(job.stock), convertEntryLengths) : [emptySheetStockEntry([])],
+    );
+    this.sheetCutListState.set(
+      sheet
+        ? converted(identified(job.cutList), convertEntryLengths)
+        : [emptySheetCutListEntry([])],
+    );
+    this.jobSettingsEditsState.set(converted(job.jobSettings, convertJobSettingsEdits));
+    this.strategyState.set(
+      (sheet ? undefined : job.strategy) ?? untracked(this.settings.linearStrategy),
+    );
+    this.sheetStrategyState.set(
+      (sheet ? job.strategy : undefined) ?? untracked(this.settings.sheetStrategy),
+    );
+    this.generatedState.set(undefined);
+    this.restoredPlanInputState.set(
+      job.cuttingPlanUpToDate ? untracked(this.inputSnapshot) : undefined,
+    );
   }
 
   /**
@@ -345,35 +370,38 @@ export class CutOptimizerStore {
   }
 
   /**
-   * Job state holding typed lengths, which starts as `initial()`, typed in the Unit System the
-   * restored Job was saved in, if any. Whenever the Unit System differs from the one the lengths
-   * are typed in, they are converted to it, so the Job still means the same lengths: typed text is
-   * read in the current Unit System, and a bare `2440` would otherwise turn from millimetres into
-   * inches.
+   * Job state holding typed lengths, which starts as `initial`, typed in the current Unit System.
+   * Whenever the Unit System changes, they are converted to it, so the Job still means the same
+   * lengths: typed text is read in the current Unit System, and a bare `2440` would otherwise turn
+   * from millimetres into inches.
    */
   private typedLengthsState<T>(
-    initial: () => T,
+    initial: T,
     convert: (value: T, change: UnitSystemChange) => T,
   ): WritableSignal<T> {
     return linkedSignal<UnitSystem, T>({
       source: this.settings.unitSystem,
-      computation: (unitSystem, previous) => {
-        const value = previous === undefined ? initial() : previous.value;
-        const from = previous === undefined ? this.restored?.unitSystem : previous.source;
-        return from === undefined
-          ? value
-          : convert(value, {
-              from,
-              to: unitSystem,
-              // Only a change of Unit System converts. The precision and language are those in force
-              // when the Job is next read after it, and changing them alone leaves the Job as typed.
-              options: untracked(() => ({
-                precision: this.settings.imperialPrecision(),
-                language: this.settings.language(),
-              })),
-            });
-      },
+      computation: (unitSystem, previous) =>
+        previous === undefined
+          ? initial
+          : convert(previous.value, this.unitSystemChange(previous.source, unitSystem)),
     });
+  }
+
+  /**
+   * The change from the Unit System lengths were typed in, `from`, to `to`. Only a change of Unit
+   * System converts: the precision and language are those in force when it happens, and changing
+   * them alone leaves the Job as typed.
+   */
+  private unitSystemChange(from: UnitSystem, to: UnitSystem): UnitSystemChange {
+    return {
+      from,
+      to,
+      options: untracked(() => ({
+        precision: this.settings.imperialPrecision(),
+        language: this.settings.language(),
+      })),
+    };
   }
 
   /** The Job an earlier visit saved, or none when there is none, it cannot be read or storage fails. */

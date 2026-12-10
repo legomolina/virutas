@@ -1083,5 +1083,231 @@ describe('CutOptimizerStore', () => {
         expect(store.cutList()).toEqual([{ id: 1, name: 'leg', length: '720', quantity: '4' }]);
       });
     });
+
+    describe('opening a Job Link', () => {
+      /** The Sheet Job a Job Link holds, read like a saved Job, with every job setting in effect. */
+      const sharedSheetJob = {
+        unitSystem: 'metric',
+        cuttingType: 'sheet',
+        stock: [{ length: '2440', width: '1220', quantity: '1' }],
+        cutList: [
+          { name: 'shelf', length: '800', width: '300', quantity: '4', followsGrain: true },
+        ],
+        jobSettings: {
+          kerf: '3.2',
+          trim: '10',
+          minimumOffcutLength: '200',
+          minimumOffcutWidth: '100',
+        },
+        strategy: 'largest-offcut',
+        cuttingPlanUpToDate: false,
+      } as const;
+
+      /** The entries of a Linear Job, to open a Linear Job Link. */
+      function linearEntries(): Pick<typeof savedLinearJob, 'stock' | 'cutList' | 'strategy'> {
+        const { stock, cutList, strategy } = savedLinearJob;
+        return { stock, cutList, strategy };
+      }
+
+      it("replaces the Job in progress with the link's Job, Cutting Type and all", () => {
+        const store = openWith(new FakeJobStorage(savedLinearJob));
+
+        store.openJob(sharedSheetJob);
+
+        expect({
+          cuttingType: store.cuttingType(),
+          sheetStock: store.sheetStock(),
+          sheetCutList: store.sheetCutList(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+          sheetStrategy: store.sheetStrategy(),
+          stock: store.stock(),
+          cutList: store.cutList(),
+          strategy: store.strategy(),
+          generated: store.generated(),
+        }).toEqual({
+          cuttingType: 'sheet',
+          sheetStock: [{ id: 1, length: '2440', width: '1220', quantity: '1' }],
+          sheetCutList: [
+            {
+              id: 1,
+              name: 'shelf',
+              length: '800',
+              width: '300',
+              quantity: '4',
+              followsGrain: true,
+            },
+          ],
+          jobSettingsEdits: {
+            kerf: '3.2',
+            trim: '10',
+            minimumOffcutLength: '200',
+            minimumOffcutWidth: '100',
+          },
+          sheetStrategy: 'largest-offcut',
+          // The Linear side of the Job in progress goes, as when a new Job starts.
+          stock: [{ id: 1, length: '', quantity: '' }],
+          cutList: [{ id: 1, name: '', length: '', quantity: '' }],
+          strategy: 'fewest-stock',
+          generated: undefined,
+        });
+      });
+
+      it('drops the Cutting Plan of the Job in progress', () => {
+        const store = openWith(new FakeJobStorage());
+        store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+
+        store.openJob({ ...sharedSheetJob, cuttingType: 'linear', ...linearEntries() });
+
+        expect(store.generated()).toBeUndefined();
+      });
+
+      it('saves it as the Job in progress', () => {
+        const storage = new FakeJobStorage(savedLinearJob);
+        const store = openWith(storage);
+
+        store.openJob(sharedSheetJob);
+
+        expect(lastSaved(storage)).toEqual({ version: 1, ...sharedSheetJob });
+      });
+
+      it('changes no Setting: not the Cutting Type used last, a Strategy or the Unit System', () => {
+        const store = openWith(new FakeJobStorage(), (settings) => {
+          settings.setLinearStrategy('largest-offcut');
+          settings.setSheetStrategy('simplest-cutting');
+        });
+        const settings = TestBed.inject(SettingsStore);
+        const before = {
+          cuttingType: settings.cuttingType(),
+          linearStrategy: settings.linearStrategy(),
+          sheetStrategy: settings.sheetStrategy(),
+          unitSystem: settings.unitSystem(),
+          sheetDefaults: settings.sheetCutOptimizerDefaults(),
+        };
+
+        store.openJob({ ...sharedSheetJob, strategy: 'fewest-stock', unitSystem: 'imperial' });
+        TestBed.tick();
+
+        expect({
+          cuttingType: settings.cuttingType(),
+          linearStrategy: settings.linearStrategy(),
+          sheetStrategy: settings.sheetStrategy(),
+          unitSystem: settings.unitSystem(),
+          sheetDefaults: settings.sheetCutOptimizerDefaults(),
+        }).toEqual(before);
+        expect(before).toMatchObject({ cuttingType: 'linear', sheetStrategy: 'simplest-cutting' });
+      });
+
+      it('starts on the Strategy chosen last when the link has none it can read', () => {
+        const store = openWith(new FakeJobStorage(), (settings) => {
+          settings.setSheetStrategy('simplest-cutting');
+        });
+        const { strategy: _, ...withoutStrategy } = sharedSheetJob;
+
+        store.openJob(withoutStrategy);
+
+        expect(store.sheetStrategy()).toBe('simplest-cutting');
+      });
+
+      it('converts the lengths to the current Unit System', () => {
+        const store = openWith(new FakeJobStorage(), (settings) => {
+          settings.setUnitSystem('imperial');
+          settings.setImperialPrecision(16);
+        });
+
+        store.openJob(sharedSheetJob);
+
+        expect({
+          sheetStock: store.sheetStock(),
+          sheetCutList: store.sheetCutList(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+        }).toEqual({
+          // 2440 mm = 96.063", 1220 mm = 48.031", 800 mm = 31.496", 300 mm = 11.811",
+          // 3.2 mm = 0.126", 10 mm = 0.394", 200 mm = 7.874" and 100 mm = 3.937", to the
+          // nearest 1/16".
+          sheetStock: [{ id: 1, length: '96 1/16"', width: '48 1/16"', quantity: '1' }],
+          sheetCutList: [
+            {
+              id: 1,
+              name: 'shelf',
+              length: '31 1/2"',
+              width: '11 13/16"',
+              quantity: '4',
+              followsGrain: true,
+            },
+          ],
+          jobSettingsEdits: {
+            kerf: '1/8"',
+            trim: '3/8"',
+            minimumOffcutLength: '7 7/8"',
+            minimumOffcutWidth: '3 15/16"',
+          },
+        });
+      });
+
+      it('reads the lengths of a link without a known Unit System in the current one', () => {
+        const store = openWith(new FakeJobStorage(), (settings) => {
+          settings.setUnitSystem('imperial');
+        });
+        const { unitSystem: _, ...withoutUnitSystem } = sharedSheetJob;
+
+        store.openJob(withoutUnitSystem);
+
+        expect(store.sheetStock()).toEqual([
+          { id: 1, length: '2440', width: '1220', quantity: '1' },
+        ]);
+      });
+
+      it('has a Cutting Plan to generate again when the shared Job had an up-to-date one', () => {
+        const store = openWith(new FakeJobStorage());
+
+        store.openJob({ ...sharedSheetJob, cuttingPlanUpToDate: true });
+
+        expect(store.cuttingPlanToRestore()).toBe(true);
+      });
+
+      it('has no Cutting Plan to generate again when the shared Job had none', () => {
+        const store = openWith(
+          new FakeJobStorage({ ...savedLinearJob, cuttingPlanUpToDate: true }),
+        );
+
+        store.openJob(sharedSheetJob);
+
+        expect(store.cuttingPlanToRestore()).toBe(false);
+      });
+
+      it('opens a Linear Job, the Sheet side starting empty', () => {
+        const store = openWith(new FakeJobStorage(savedSheetJob));
+
+        store.openJob({
+          ...sharedSheetJob,
+          cuttingType: 'linear',
+          ...linearEntries(),
+          jobSettings: { kerf: '2.5', trim: '0', minimumOffcutLength: '300' },
+        });
+
+        expect({
+          cuttingType: store.cuttingType(),
+          stock: store.stock(),
+          cutList: store.cutList(),
+          strategy: store.strategy(),
+          jobSettingsEdits: store.jobSettingsEdits(),
+          sheetStock: store.sheetStock(),
+          sheetCutList: store.sheetCutList(),
+        }).toEqual({
+          cuttingType: 'linear',
+          stock: [
+            { id: 1, length: '2400', quantity: '' },
+            { id: 2, length: 'long', quantity: '' },
+          ],
+          cutList: [{ id: 1, name: 'leg', length: '720', quantity: '4' }],
+          strategy: 'largest-offcut',
+          jobSettingsEdits: { kerf: '2.5', trim: '0', minimumOffcutLength: '300' },
+          sheetStock: [{ id: 1, length: '', width: '', quantity: '' }],
+          sheetCutList: [
+            { id: 1, name: '', length: '', width: '', quantity: '', followsGrain: false },
+          ],
+        });
+      });
+    });
   });
 });

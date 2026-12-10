@@ -6,6 +6,7 @@ import {
   generateSheetCuttingPlan,
   generateStripsCuttingPlan,
 } from './cutting-plan';
+import { jobLinkTo, SHARED_SHEET_JOB } from './job-link';
 
 test.use({ locale: 'en-US' });
 
@@ -1182,5 +1183,105 @@ test.describe('the Job, after a reload', () => {
       expect(newJob?.x).toBeGreaterThan(cuttingType!.x + cuttingType!.width);
       expect(Math.abs(newJob!.y - cuttingType!.y)).toBeLessThan(2);
     });
+  });
+});
+
+test.describe('a Job Link', () => {
+  // Metric, so the lengths read in millimetres.
+  test.use({ locale: 'en-GB' });
+
+  test('opens the shared Job and its Cutting Plan, saves it, and leaves the link out of the address and history', async ({
+    page,
+  }) => {
+    const stock1 = page
+      .getByRole('region', { name: 'Stock', exact: true })
+      .getByRole('group', { name: 'Stock 1' });
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    const jobSettings = page.getByRole('region', { name: 'Job settings' });
+    const cuttingPlan = page.getByRole('region', { name: 'Cutting Plan' });
+    await page.goto('/');
+
+    await page.goto(jobLinkTo());
+
+    await expect(page.getByRole('radio', { name: 'Sheet' })).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('2440 mm');
+    await expect(stock1.getByLabel('Width')).toHaveValue('1220 mm');
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('shelf');
+    await expect(part1.getByLabel('Width')).toHaveValue('300 mm');
+    await expect(part1.getByRole('checkbox', { name: 'Follows Grain' })).toBeChecked();
+    await expect(jobSettings.getByLabel('Kerf')).toHaveValue('4 mm');
+    await expect(jobSettings.getByLabel('Trim at each edge')).toHaveValue('10 mm');
+    await expect(page.getByRole('status').filter({ hasText: 'Shared Job opened.' })).toHaveCount(1);
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(page).toHaveURL(/\/cut-optimizer$/);
+    // The Cutting Plan generated again is the one Generate gives for the same Job.
+    await expect(cuttingPlan).toContainText('1 in total');
+    const planText = await cuttingPlan.innerText();
+    await page.getByRole('button', { name: 'Generate Cutting Plan' }).click();
+    await expect.poll(async () => cuttingPlan.innerText()).toBe(planText);
+
+    // Saved as the Job in progress, without the link opening again.
+    await part1.getByLabel('Quantity').fill('3');
+    await page.reload();
+    await expect(part1.getByLabel('Quantity')).toHaveValue('3');
+    await expect(page.getByRole('status').filter({ hasText: 'Shared Job opened.' })).toHaveCount(0);
+
+    // Back leaves the Cut Optimizer instead of opening the link again.
+    await page.goBack();
+    await expect(page).toHaveURL(/\/$/);
+  });
+
+  test('asks first over a Job with entries: cancelling keeps that Job, confirming opens the link', async ({
+    page,
+  }) => {
+    const stock1 = page
+      .getByRole('region', { name: 'Stock', exact: true })
+      .getByRole('group', { name: 'Stock 1' });
+    const confirmation = page.getByRole('alertdialog', { name: 'Open the shared Job?' });
+    await page.goto('/cut-optimizer');
+    await stock1.getByLabel('Length').fill('2400 mm');
+
+    await page.goto(jobLinkTo());
+
+    await expect(confirmation).toBeVisible();
+    await expect(confirmation).toContainText('It replaces the Job in progress');
+    await expect(confirmation.getByRole('button', { name: 'Cancel' })).toBeFocused();
+    await expect(page.getByRole('radio', { name: 'Linear' })).toBeChecked();
+    await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
+    await page.keyboard.press('Escape');
+
+    await expect(confirmation).toHaveCount(0);
+    await expect(page).toHaveURL(/\/cut-optimizer$/);
+    await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
+    await expect(page.getByRole('status').filter({ hasText: 'Shared Job opened.' })).toHaveCount(0);
+    await page.reload();
+    await expect(stock1.getByLabel('Length')).toHaveValue('2400 mm');
+    await expect(confirmation).toHaveCount(0);
+
+    await page.goto(jobLinkTo());
+    await confirmation.getByRole('button', { name: 'Open Job' }).click();
+
+    await expect(confirmation).toHaveCount(0);
+    await expect(page.getByRole('radio', { name: 'Sheet' })).toBeChecked();
+    await expect(stock1.getByLabel('Width')).toHaveValue('1220 mm');
+    await expect(page.getByRole('status').filter({ hasText: 'Shared Job opened.' })).toHaveCount(1);
+    await expect(page.getByRole('region', { name: 'Cutting Plan' })).toContainText('1 in total');
+  });
+
+  test('keeps the Job in progress when the link cannot be read', async ({ page }) => {
+    const stock1Length = page
+      .getByRole('region', { name: 'Stock', exact: true })
+      .getByRole('group', { name: 'Stock 1' })
+      .getByLabel('Length');
+    await page.goto('/cut-optimizer');
+    await stock1Length.fill('2400 mm');
+
+    await page.goto(jobLinkTo({ ...SHARED_SHEET_JOB, version: 99 }));
+
+    await expect(page).toHaveURL(/\/cut-optimizer$/);
+    await expect(stock1Length).toHaveValue('2400 mm');
+    await expect(page.getByRole('alertdialog')).toHaveCount(0);
   });
 });
