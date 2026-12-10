@@ -177,6 +177,10 @@ test.describe('the Cutting Plan', () => {
     await expect(headings).toHaveCount(1);
 
     await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('region', { name: 'Cutting Plan' }).getByRole('button', { name: 'Share' }),
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Print Cutting Plan' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(toggle).toBeFocused();
