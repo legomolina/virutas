@@ -35,6 +35,9 @@
     },
     "opened": "Shared Job opened."
   },
+  "share": {
+    "action": "Share"
+  },
   "settings": {
     "description": "Defaults for every new job, one set per Cutting Type, because the two usually mean different saws. The Cut Optimizer opens on the Cutting Type you used last.",
     "linear": "Linear",

@@ -35,6 +35,9 @@
     },
     "opened": "Has abierto el trabajo compartido."
   },
+  "share": {
+    "action": "Compartir"
+  },
   "settings": {
     "description": "Valores por defecto para cada trabajo nuevo, uno por tipo de despiece, porque cada uno suele usar una sierra distinta. El optimizador de cortes se abre con el último tipo de despiece que usaste.",
     "linear": "Lineal",

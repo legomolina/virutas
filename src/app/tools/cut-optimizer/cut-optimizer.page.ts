@@ -1,7 +1,10 @@
+import { Location } from '@angular/common';
 import {
   afterNextRender,
   Component,
   computed,
+  DOCUMENT,
+  effect,
   ElementRef,
   inject,
   Injector,
@@ -15,7 +18,10 @@ import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
 import { firstValueFrom } from 'rxjs';
 import type { CuttingType } from '../../core/settings/cut-optimizer-defaults.calc';
 import { SettingsStore } from '../../core/settings/settings-store';
+import type { NewToast } from '../../core/toast/toast-store';
+import { ToastStore } from '../../core/toast/toast-store';
 import { Button } from '../../shared/ui/button/button';
+import { Icon } from '../../shared/ui/icon/icon';
 import type { ConfirmOptions } from '../../shared/ui/confirm-dialog/confirm';
 import { ConfirmService } from '../../shared/ui/confirm-dialog/confirm';
 import { SegmentedControl } from '../../shared/ui/segmented-control/segmented-control';
@@ -32,12 +38,38 @@ import type { CuttingPlanRequest, SheetCuttingPlanRequest } from './cutting-plan
 import { readCuttingPlanRequest, readSheetCuttingPlanRequest } from './cutting-plan-request.calc';
 import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
 import { editableLength } from './editable-length';
-import type { SavedJob } from './job-document.calc';
+import type { JobToSave, SavedJob } from './job-document.calc';
+import { writeJobLink } from './job-link.calc';
 import { JOB_LINK_PARAMETER, jobLinkIn } from './job-link.resolver';
 import type { SheetJobSettingsTexts } from './job-settings.calc';
 
 /** What the live region beside New Job can say. */
 type Announcement = 'newJobStarted' | 'sharedJobOpened';
+
+/** What a Job Link is written from: the Job in progress and the job settings it does not change. */
+interface JobLinkSource {
+  readonly job: JobToSave;
+  readonly jobSettingsDefaults: SheetJobSettingsTexts;
+}
+
+/** The key of the Share toast: pressing Share again replaces it instead of stacking another. */
+const SHARE_TOAST_KEY = 'cut-optimizer-share';
+
+/** The Share toast once the Job Link is copied, or when it could not be. */
+const SHARE_TOASTS: Readonly<Record<'copied' | 'copyFailed', NewToast>> = {
+  copied: {
+    key: SHARE_TOAST_KEY,
+    variant: 'success',
+    title: { key: 'jobLink.copied.title' },
+    description: { key: 'jobLink.copied.description' },
+  },
+  copyFailed: {
+    key: SHARE_TOAST_KEY,
+    variant: 'error',
+    title: { key: 'jobLink.copyFailed.title' },
+    description: { key: 'jobLink.copyFailed.description' },
+  },
+};
 
 /** The Cut Optimizer's page. */
 @Component({
@@ -45,6 +77,7 @@ type Announcement = 'newJobStarted' | 'sharedJobOpened';
   imports: [
     TranslocoPipe,
     Button,
+    Icon,
     SegmentedControl,
     StockSection,
     CutListSection,
@@ -70,6 +103,9 @@ export default class CutOptimizerPage {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly transloco = inject(TranslocoService);
+  private readonly location = inject(Location);
+  private readonly document = inject(DOCUMENT);
+  private readonly toasts = inject(ToastStore);
 
   private readonly cuttingPlan = viewChild(CuttingPlanView);
   private readonly sheetCuttingPlan = viewChild(SheetCuttingPlanView);
@@ -177,7 +213,31 @@ export default class CutOptimizerPage {
     return announcement?.about === this.job.inputSnapshot() ? announcement.message : undefined;
   });
 
+  /** What the Job Link of the Job in progress is written from, as it is now. */
+  private readonly jobLinkSource = computed<JobLinkSource>(() => ({
+    job: this.job.jobToSave(),
+    jobSettingsDefaults: this.jobSettingsDefaults(),
+  }));
+
+  /**
+   * The Job Link data of the Job in progress, written ahead whenever the Job changes. Share opens
+   * the share sheet or writes to the clipboard only while the press still counts as the
+   * woodworker's, and some browsers stop counting it sooner than writing the link could take.
+   */
+  private writtenJobLink: { readonly source: JobLinkSource; readonly data: string } | undefined;
+
   constructor() {
+    effect(() => {
+      const source = this.jobLinkSource();
+      // The page is not stable until the link is written.
+      const done = this.pendingTasks.add();
+      void writeJobLink(source.job, source.jobSettingsDefaults)
+        .then((data) => {
+          this.writtenJobLink = { source, data };
+        })
+        .finally(done);
+    });
+
     const link = jobLinkIn(this.route.snapshot.data);
     const sharedJob = link?.job;
     // With nothing to lose, the link's Job opens before the page shows.
@@ -243,6 +303,71 @@ export default class CutOptimizerPage {
     }
     this.job.startNewJob();
     this.announce('newJobStarted');
+  }
+
+  /**
+   * Share: hands the Job Link of the Job in progress to the device's share sheet when the browser
+   * offers one, or else copies it and says so in a toast (ADR 0011). Cancelling the share sheet
+   * says nothing, and focus stays on the Share button pressed.
+   */
+  protected async share(): Promise<void> {
+    const done = this.pendingTasks.add();
+    try {
+      const url = this.jobLinkUrl(await this.jobLinkData());
+      if (await this.openShareSheet(url)) {
+        return;
+      }
+      this.toasts.show((await this.copy(url)) ? SHARE_TOASTS.copied : SHARE_TOASTS.copyFailed);
+    } finally {
+      done();
+    }
+  }
+
+  /** The Job Link data of the Job in progress: the one written ahead, unless the Job changed since. */
+  private async jobLinkData(): Promise<string> {
+    const source = this.jobLinkSource();
+    const written = this.writtenJobLink;
+    return written?.source === source
+      ? written.data
+      : writeJobLink(source.job, source.jobSettingsDefaults);
+  }
+
+  /** The full address of the Job Link with `data`, to open on any device. */
+  private jobLinkUrl(data: string): string {
+    const tree = this.router.createUrlTree([], {
+      relativeTo: this.route,
+      queryParams: { [JOB_LINK_PARAMETER]: data },
+    });
+    const path = this.location.prepareExternalUrl(this.router.serializeUrl(tree));
+    return new URL(path, this.document.baseURI).href;
+  }
+
+  /**
+   * Opens the device's share sheet with `url`. Whether it took it: shared, or cancelled by the
+   * woodworker. `false` when the browser offers no share sheet or it could not open.
+   */
+  private async openShareSheet(url: string): Promise<boolean> {
+    const navigator = this.document.defaultView?.navigator;
+    if (typeof navigator?.share !== 'function') {
+      return false;
+    }
+    try {
+      await navigator.share({ url });
+      return true;
+    } catch (error) {
+      return error instanceof DOMException && error.name === 'AbortError';
+    }
+  }
+
+  /** Copies `url` to the clipboard. Whether it was copied: `false` with no clipboard or when it refuses. */
+  private async copy(url: string): Promise<boolean> {
+    const clipboard = this.document.defaultView?.navigator.clipboard;
+    try {
+      await clipboard?.writeText(url);
+      return clipboard !== undefined;
+    } catch {
+      return false;
+    }
   }
 
   /**
