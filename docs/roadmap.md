@@ -6,21 +6,11 @@ Terms follow `GLOSSARY.md`. Items marked **needs a decision** change something a
 
 ## Next
 
-### 2. Share a Job by link
-
-Encode the Job in the URL (compressed), so opening the link opens the same Job on another device, with no account and no backend. Builds on the Job saved in the browser (ADR 0010, #245).
-
-In progress: #255, decided in ADR 0011.
-
-## Later
-
-### 3. Print the Cutting Plan
-
-A print stylesheet (or a PDF) for the Cutting Plan and its Cut Sequence, to take to the workshop.
-
 ### 4. Import and export the Cut List as CSV
 
 Paste or load a Cut List from a spreadsheet or a 3D modelling program, and export it back.
+
+## Later
 
 ### New Tools
 
@@ -38,4 +28,4 @@ Each is one Tool, independent of the others; pick by interest.
 
 Projects that group Jobs and Parts, saved in the browser first and later synced to a backend (for example Supabase) through an account, so they follow the woodworker across devices.
 
-**Needs a decision.** It is large: it adds a backend, accounts and sync to a site that today is static (ADR 0002) and local-first (ADR 0005), and "Project" is a term the glossary currently avoids. Keeping the Job in the browser (ADR 0010) and sharing it by link come first, and their serialised Job is the building block.
+**Needs a decision.** It is large: it adds a backend, accounts and sync to a site that today is static (ADR 0002) and local-first (ADR 0005), and "Project" is a term the glossary currently avoids. The Job kept in the browser (ADR 0010) and shared by link (ADR 0011) is its building block.
