@@ -6,15 +6,11 @@ Terms follow `GLOSSARY.md`. Items marked **needs a decision** change something a
 
 ## Next
 
-### 1. Keep the Cut Optimizer's Job between visits
-
-Save the Job in progress (Cutting Type, Stock, Cut List, Kerf, Strategy…) in the browser and restore it when the woodworker comes back, with a way to start a new Job.
-
-In progress: #245, decided in ADR 0010, after #244. This is the first, local-only step towards [Projects](#projects-synced-to-the-cloud).
-
 ### 2. Share a Job by link
 
-Encode the Job in the URL (compressed), so opening the link opens the same Job on another device, with no account and no backend. Builds on the serialised Job of item 1.
+Encode the Job in the URL (compressed), so opening the link opens the same Job on another device, with no account and no backend. Builds on the Job saved in the browser (ADR 0010, #245).
+
+In progress: #255, decided in ADR 0011.
 
 ## Later
 
@@ -42,4 +38,4 @@ Each is one Tool, independent of the others; pick by interest.
 
 Projects that group Jobs and Parts, saved in the browser first and later synced to a backend (for example Supabase) through an account, so they follow the woodworker across devices.
 
-**Needs a decision.** It is large: it adds a backend, accounts and sync to a site that today is static (ADR 0002) and local-first (ADR 0005), and "Project" is a term the glossary currently avoids. Items 1 and 2 come first, and their serialised Job is the building block.
+**Needs a decision.** It is large: it adds a backend, accounts and sync to a site that today is static (ADR 0002) and local-first (ADR 0005), and "Project" is a term the glossary currently avoids. Keeping the Job in the browser (ADR 0010) and sharing it by link come first, and their serialised Job is the building block.
