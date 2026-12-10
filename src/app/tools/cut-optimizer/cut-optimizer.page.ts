@@ -317,7 +317,9 @@ export default class CutOptimizerPage {
       if (await this.openShareSheet(url)) {
         return;
       }
-      this.toasts.show((await this.copy(url)) ? SHARE_TOASTS.copied : SHARE_TOASTS.copyFailed);
+      this.toasts.show(
+        (await this.copyToClipboard(url)) ? SHARE_TOASTS.copied : SHARE_TOASTS.copyFailed,
+      );
     } finally {
       done();
     }
@@ -360,7 +362,7 @@ export default class CutOptimizerPage {
   }
 
   /** Copies `url` to the clipboard. Whether it was copied: `false` with no clipboard or when it refuses. */
-  private async copy(url: string): Promise<boolean> {
+  private async copyToClipboard(url: string): Promise<boolean> {
     const clipboard = this.document.defaultView?.navigator.clipboard;
     try {
       await clipboard?.writeText(url);

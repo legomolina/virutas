@@ -2687,6 +2687,24 @@ describe('CutOptimizerPage', () => {
       await type(fixture, field(stockEntry(fixture, 'Stock 1'), 'Length'), 'plank');
 
       expect(jobRowShare(fixture).disabled).toBe(false);
+      const writeText = stubClipboard();
+      await press(fixture, jobRowShare(fixture));
+      expect(await jobIn(writeText.mock.calls[0][0])).toMatchObject({
+        stock: [{ length: 'plank', quantity: '' }],
+      });
+    });
+
+    it('shares a Job whose Cutting Plan is out of date without one, so none comes back where it opens', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
+      const writeText = stubClipboard();
+      expect(totals(fixture)).not.toEqual([]);
+
+      await type(fixture, field(part(fixture, 'Part 1'), 'Quantity'), '3');
+      await press(fixture, jobRowShare(fixture));
+
+      expect(await jobIn(writeText.mock.calls[0][0])).toMatchObject({
+        cuttingPlanUpToDate: false,
+      });
     });
 
     it('copies the Job Link, which opens the same Job and Cutting Plan on another device', async () => {
@@ -2874,7 +2892,7 @@ describe('CutOptimizerPage', () => {
     it('has no accessibility violations, with the Cutting Plan shown', async () => {
       const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(jobToShare));
 
-      expect(button(plan(fixture), 'Share')).toBeDefined();
+      expect(button(plan(fixture), 'Share').disabled).toBe(false);
       await expectNoAxeViolations(root(fixture));
     });
   });
