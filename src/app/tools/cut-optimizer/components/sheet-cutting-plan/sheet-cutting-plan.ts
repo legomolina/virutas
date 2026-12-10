@@ -1,5 +1,14 @@
 import type { ElementRef } from '@angular/core';
-import { Component, computed, DOCUMENT, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  computed,
+  DOCUMENT,
+  inject,
+  input,
+  output,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import { showArea } from '../../../../shared/measurement/show-area.calc';
 import type { ShowLengthOptions } from '../../../../shared/measurement/show-length.calc';
@@ -135,6 +144,9 @@ export class SheetCuttingPlanView {
 
   /** Whether the input changed after the plan was generated, so it must not be cut from. */
   readonly outOfDate = input(false);
+
+  /** Emits when Share is pressed: the page shares the Job as a Job Link. */
+  readonly share = output();
 
   /** Whether each group of identical layouts is expanded into its individual Stock. */
   protected readonly showEveryStock = signal(false);

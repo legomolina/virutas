@@ -106,6 +106,16 @@
       "description": "Ábrelo desde tus aplicaciones, como cualquier otra."
     }
   },
+  "jobLink": {
+    "copied": {
+      "title": "Enlace del trabajo copiado",
+      "description": "Pégalo donde quieras para abrir este trabajo en otro dispositivo."
+    },
+    "copyFailed": {
+      "title": "No se ha podido copiar el enlace del trabajo",
+      "description": "Tu navegador no lo ha permitido. Vuelve a pulsar Compartir."
+    }
+  },
   "settings": {
     "title": "Ajustes",
     "description": "Elige el sistema de medida, la precisión imperial, el idioma y los valores con los que empiezan las herramientas.",

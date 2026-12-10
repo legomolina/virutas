@@ -114,6 +114,21 @@ const PAGE_STATES: readonly {
     },
   },
   {
+    name: 'the Cut Optimizer with its Job Link copied',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+      await page.goto(jobLinkTo());
+      // The clipboard path: a browser without the Web Share API.
+      await page.evaluate('delete Navigator.prototype.share');
+      await page.getByRole('button', { name: 'Share' }).first().click();
+      await expect(
+        page.getByRole('region', { name: 'Notifications' }).getByRole('listitem'),
+      ).toContainText('Job Link copied');
+    },
+  },
+  {
     name: 'the Settings page with the reset confirmation open',
     path: '/settings',
     heading: 'Settings',

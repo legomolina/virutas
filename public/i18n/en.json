@@ -106,6 +106,16 @@
       "description": "Open it from your apps, like any other."
     }
   },
+  "jobLink": {
+    "copied": {
+      "title": "Job Link copied",
+      "description": "Paste it anywhere to open this Job on another device."
+    },
+    "copyFailed": {
+      "title": "Couldn't copy the Job Link",
+      "description": "Your browser didn't allow it. Try Share again."
+    }
+  },
   "settings": {
     "title": "Settings",
     "description": "Choose the Unit System, Imperial precision, language and defaults the Tools start with.",

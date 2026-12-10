@@ -127,8 +127,8 @@ export class CutOptimizerStore {
     return generatedFrom !== undefined && generatedFrom === this.inputSnapshot();
   });
 
-  /** The Job as it is saved. */
-  private readonly jobToSave = computed<JobToSave>(() => {
+  /** The Job as it is saved, and as its Job Link writes it. */
+  readonly jobToSave = computed<JobToSave>(() => {
     const common = {
       unitSystem: this.settings.unitSystem(),
       jobSettings: this.jobSettingsEditsState(),

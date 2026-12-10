@@ -17,7 +17,7 @@ p {
 /* The Cutting Type, with New Job beside it. */
 #job-start {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 216px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 304px);
   gap: var(--space-4) var(--space-8);
   align-items: start;
 }
@@ -35,6 +35,13 @@ p {
   align-items: flex-start;
 
   padding-block-start: calc(20px + var(--space-2));
+}
+
+/* New Job and Share, in one row that wraps when the words are long. */
+#job-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
 }
 
 #new-job-note {
