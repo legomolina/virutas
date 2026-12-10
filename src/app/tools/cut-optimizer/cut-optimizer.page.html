@@ -75,6 +75,7 @@
   <wt-sheet-cut-list-section
     [entries]="job.sheetCutList()"
     (entriesChange)="job.setSheetCutList($event)"
+    (exported)="exportCutList()"
     [unitSystem]="settings.unitSystem()"
   />
 } @else {
@@ -87,6 +88,7 @@
   <wt-cut-list-section
     [entries]="job.cutList()"
     (entriesChange)="job.setCutList($event)"
+    (exported)="exportCutList()"
     [unitSystem]="settings.unitSystem()"
   />
 }

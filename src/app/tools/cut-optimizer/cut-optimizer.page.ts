@@ -37,6 +37,7 @@ import { SheetCuttingPlanView } from './components/sheet-cutting-plan/sheet-cutt
 import type { CuttingPlanRequest, SheetCuttingPlanRequest } from './cutting-plan-request.calc';
 import { readCuttingPlanRequest, readSheetCuttingPlanRequest } from './cutting-plan-request.calc';
 import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
+import { writeCutListCsv } from './cut-list-csv.calc';
 import { editableLength } from './editable-length';
 import type { JobToSave, SavedJob } from './job-document.calc';
 import { writeJobLink } from './job-link.calc';
@@ -323,6 +324,28 @@ export default class CutOptimizerPage {
     } finally {
       done();
     }
+  }
+
+  /**
+   * Export: downloads the Cut List as typed, as a CSV file in the app's language, and shows
+   * nothing more. It changes nothing in the Job or the Settings.
+   */
+  protected exportCutList(): void {
+    const language = this.settings.language();
+    const file =
+      this.job.cuttingType() === 'sheet'
+        ? writeCutListCsv({
+            cuttingType: 'sheet',
+            entries: this.job.sheetCutList(),
+            language,
+          })
+        : writeCutListCsv({ cuttingType: 'linear', entries: this.job.cutList(), language });
+    const url = URL.createObjectURL(new Blob([file.content], { type: 'text/csv;charset=utf-8' }));
+    const link = this.document.createElement('a');
+    link.href = url;
+    link.download = file.fileName;
+    link.click();
+    URL.revokeObjectURL(url);
   }
 
   /** The Job Link data of the Job in progress: the one written ahead, unless the Job changed since. */
