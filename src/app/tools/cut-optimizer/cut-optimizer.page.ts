@@ -271,7 +271,6 @@ export default class CutOptimizerPage {
           variant: 'error',
           title: { key: 'app.jobLinkUnreadable.title' },
           description: { key: 'app.jobLinkUnreadable.description' },
-          actions: [],
         });
       }
       if (sharedJob === undefined) {

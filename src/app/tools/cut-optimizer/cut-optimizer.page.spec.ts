@@ -2547,27 +2547,25 @@ describe('CutOptimizerPage', () => {
           description: { key: 'app.jobLinkUnreadable.description' },
         },
       ]);
-      expect(TestBed.inject(ToastStore).toasts()[0].actions ?? []).toEqual([]);
+      expect(TestBed.inject(ToastStore).toasts()[0].actions).toBeUndefined();
     });
 
-    it('says nothing when the link is read, whole or in part', async () => {
-      await open(await jobLink());
-      expect(unreadableToasts()).toHaveLength(0);
-      TestBed.resetTestingModule();
-
-      await open(
-        await jobLink({
-          ...sharedJob,
+    it.each([
+      ['whole', {}, undefined],
+      [
+        'in part',
+        {
           cutList: [
             ...sharedJob.cutList,
             { name: 'broken', length: 'abc', width: '300', quantity: '4', followsGrain: false },
           ],
-        }),
-      );
-      expect(unreadableToasts()).toHaveLength(0);
-      TestBed.resetTestingModule();
+        },
+        undefined,
+      ],
+      ['over a Job in progress', {}, jobInProgress],
+    ])('says nothing when the link is read %s', async (_, changes, inProgress) => {
+      await open(await jobLink({ ...sharedJob, ...changes }), new FakeJobStorage(inProgress));
 
-      await open(await jobLink(), new FakeJobStorage(jobInProgress));
       expect(unreadableToasts()).toHaveLength(0);
     });
 
