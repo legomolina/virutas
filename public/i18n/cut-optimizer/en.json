@@ -27,6 +27,14 @@
     },
     "started": "New Job started."
   },
+  "jobLink": {
+    "confirm": {
+      "heading": "Open the shared Job?",
+      "message": "It replaces the Job in progress: your Stock, Cut List and Cutting Plan are cleared. This cannot be undone.",
+      "action": "Open Job"
+    },
+    "opened": "Shared Job opened."
+  },
   "settings": {
     "description": "Defaults for every new job, one set per Cutting Type, because the two usually mean different saws. The Cut Optimizer opens on the Cutting Type you used last.",
     "linear": "Linear",

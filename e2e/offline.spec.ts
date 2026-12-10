@@ -5,6 +5,7 @@ import es from '../public/i18n/es.json';
 import { TOOLS } from '../src/app/core/tool-registry/tools';
 import type { AppPage } from '../src/testing/tool-pages';
 import { toolPages, translationAt } from '../src/testing/tool-pages';
+import { jobLinkTo } from './job-link';
 
 /*
  * Runs only in the `offline` project, against a production build with service
@@ -113,3 +114,27 @@ for (const { locale, lang, pages } of LANGUAGES) {
     });
   });
 }
+
+test.describe('a Job Link', () => {
+  // Read by its English names, in millimetres.
+  test.use({ locale: 'en-GB' });
+
+  test('opens offline after one visit', async ({ context, page, request }) => {
+    // Only the home page is visited online: the Cut Optimizer has not been opened yet.
+    await page.goto('/');
+    await waitUntilPrecached(page, await precachedFiles(request));
+
+    await context.setOffline(true);
+    await page.goto(jobLinkTo());
+
+    await expect(page.getByRole('radio', { name: 'Sheet' })).toBeChecked();
+    await expect(
+      page
+        .getByRole('region', { name: 'Cut List' })
+        .getByRole('group', { name: 'Part 1' })
+        .getByLabel('Name (optional)'),
+    ).toHaveValue('shelf');
+    await expect(page.getByRole('region', { name: 'Cutting Plan' })).toContainText('1 in total');
+    await expect(page).toHaveURL(/\/cut-optimizer$/);
+  });
+});

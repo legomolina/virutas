@@ -10,7 +10,9 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { TranslocoPipe } from '@jsverse/transloco';
+import { ActivatedRoute, Router } from '@angular/router';
+import { TranslocoPipe, TranslocoService } from '@jsverse/transloco';
+import { firstValueFrom } from 'rxjs';
 import type { CuttingType } from '../../core/settings/cut-optimizer-defaults.calc';
 import { SettingsStore } from '../../core/settings/settings-store';
 import { Button } from '../../shared/ui/button/button';
@@ -30,7 +32,12 @@ import type { CuttingPlanRequest, SheetCuttingPlanRequest } from './cutting-plan
 import { readCuttingPlanRequest, readSheetCuttingPlanRequest } from './cutting-plan-request.calc';
 import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
 import { editableLength } from './editable-length';
+import type { SavedJob } from './job-document.calc';
+import { JOB_LINK_PARAMETER, jobLinkIn } from './job-link.resolver';
 import type { SheetJobSettingsTexts } from './job-settings.calc';
+
+/** What the live region beside New Job can say. */
+type Announcement = 'newJobStarted' | 'sharedJobOpened';
 
 /** The Cut Optimizer's page. */
 @Component({
@@ -60,6 +67,9 @@ export default class CutOptimizerPage {
   private readonly sheetPlanner = inject(SHEET_CUTTING_PLANNER);
   private readonly confirm = inject(ConfirmService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly transloco = inject(TranslocoService);
 
   private readonly cuttingPlan = viewChild(CuttingPlanView);
   private readonly sheetCuttingPlan = viewChild(SheetCuttingPlanView);
@@ -153,22 +163,37 @@ export default class CutOptimizerPage {
     return ids.length > 0 ? ids.join(' ') : null;
   });
 
-  /** The Job as New Job left it, while the live region beside New Job says so. */
-  private readonly newJobAnnouncedFor = signal<InputSnapshot | undefined>(undefined);
+  /** What the live region beside New Job says, and the Job it says it about. */
+  private readonly announcement = signal<
+    { readonly message: Announcement; readonly about: InputSnapshot } | undefined
+  >(undefined);
 
   /**
-   * Whether the live region beside New Job says a new Job started: until the Job changes, so the
-   * page never says so about a Job the woodworker has since filled in.
+   * What the live region beside New Job says: that a new Job started or the shared Job opened,
+   * until the Job changes, so the page never says so about a Job the woodworker has since changed.
    */
-  protected readonly newJobStarted = computed(
-    () => this.newJobAnnouncedFor() === this.job.inputSnapshot(),
-  );
+  protected readonly announced = computed(() => {
+    const announcement = this.announcement();
+    return announcement?.about === this.job.inputSnapshot() ? announcement.message : undefined;
+  });
 
   constructor() {
-    // A Job restored with an up-to-date Cutting Plan generates it again, as Generate does, but
-    // without moving focus: the woodworker did not ask for it.
-    if (untracked(this.job.cuttingPlanToRestore)) {
-      void this.generate({ focus: false });
+    const link = jobLinkIn(this.route.snapshot.data);
+    const sharedJob = link?.job;
+    // With nothing to lose, the link's Job opens before the page shows.
+    const opensAtOnce = sharedJob !== undefined && !untracked(this.job.hasEntries);
+    if (opensAtOnce) {
+      this.openSharedJob(sharedJob);
+    } else if (sharedJob === undefined) {
+      this.generateRestoredPlan();
+    }
+    if (link !== undefined) {
+      afterNextRender(
+        () => {
+          void this.settleJobLink(opensAtOnce ? undefined : sharedJob);
+        },
+        { injector: this.injector },
+      );
     }
   }
 
@@ -217,12 +242,94 @@ export default class CutOptimizerPage {
       return;
     }
     this.job.startNewJob();
-    // The new Job empties the region first; it is filled after that render, so a second New Job
-    // in a row changes its text and is announced again.
-    const started = this.job.inputSnapshot();
+    this.announce('newJobStarted');
+  }
+
+  /**
+   * Removes the Job Link from the address, so a reload or Back does not apply it again (ADR 0011),
+   * then asks whether `sharedJob` replaces the Job in progress, when it has to. Cancelling keeps
+   * that Job, and its Cutting Plan comes back as it would without the link.
+   */
+  private async settleJobLink(sharedJob: SavedJob | undefined): Promise<void> {
+    // The page is not stable until the question is asked.
+    const done = this.pendingTasks.add();
+    let question: Pick<ConfirmOptions, 'heading' | 'message' | 'confirmLabel'>;
+    try {
+      // Before asking: the confirmation closes on any navigation.
+      await this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { [JOB_LINK_PARAMETER]: null },
+        queryParamsHandling: 'merge',
+        preserveFragment: true,
+        replaceUrl: true,
+      });
+      if (sharedJob === undefined) {
+        return;
+      }
+      question = await this.jobLinkQuestion();
+    } finally {
+      done();
+    }
+    const confirmed = await this.confirm.confirm({ ...question, variant: 'danger' });
+    if (confirmed) {
+      this.openSharedJob(sharedJob);
+    } else {
+      this.generateRestoredPlan();
+    }
+  }
+
+  /**
+   * Whether a Job Link replaces the Job in progress, asked once the Tool's translations are
+   * loaded: it is asked from here, not from the template, as soon as the page shows.
+   */
+  private async jobLinkQuestion(): Promise<
+    Pick<ConfirmOptions, 'heading' | 'message' | 'confirmLabel'>
+  > {
+    // The keys are in the Tool's scope, named as its third argument so `pnpm i18n:check` sees them.
+    const [heading, message, confirmLabel] = await Promise.all([
+      firstValueFrom(
+        this.transloco.selectTranslate<string>('jobLink.confirm.heading', {}, 'cut-optimizer'),
+      ),
+      firstValueFrom(
+        this.transloco.selectTranslate<string>('jobLink.confirm.message', {}, 'cut-optimizer'),
+      ),
+      firstValueFrom(
+        this.transloco.selectTranslate<string>('jobLink.confirm.action', {}, 'cut-optimizer'),
+      ),
+    ]);
+    return { heading, message, confirmLabel };
+  }
+
+  /**
+   * Opens the Job of a Job Link as the Job in progress, generating its Cutting Plan again when it
+   * had an up-to-date one, and says so.
+   */
+  private openSharedJob(sharedJob: SavedJob): void {
+    this.job.openJob(sharedJob);
+    this.generateRestoredPlan();
+    this.announce('sharedJobOpened');
+  }
+
+  /**
+   * A Job opened with an up-to-date Cutting Plan generates it again, as Generate does, but without
+   * moving focus: the woodworker did not ask for it.
+   */
+  private generateRestoredPlan(): void {
+    if (untracked(this.job.cuttingPlanToRestore)) {
+      void this.generate({ focus: false });
+    }
+  }
+
+  /**
+   * Says `message` in the live region beside New Job, about the Job as it is now. A change of Job
+   * empties the region first; it is filled after that render, so the same message twice in a row
+   * changes its text and is announced again.
+   */
+  private announce(message: Announcement): void {
+    const about = this.job.inputSnapshot();
     afterNextRender(
       () => {
-        this.newJobAnnouncedFor.set(started);
+        this.announcement.set({ message, about });
       },
       { injector: this.injector },
     );

@@ -27,6 +27,14 @@
     },
     "started": "Has empezado un trabajo nuevo."
   },
+  "jobLink": {
+    "confirm": {
+      "heading": "¿Abrir el trabajo compartido?",
+      "message": "Sustituye al trabajo en curso: se borran tu material, tu lista de piezas y tu plan de corte. No se puede deshacer.",
+      "action": "Abrir el trabajo"
+    },
+    "opened": "Has abierto el trabajo compartido."
+  },
   "settings": {
     "description": "Valores por defecto para cada trabajo nuevo, uno por tipo de despiece, porque cada uno suele usar una sierra distinta. El optimizador de cortes se abre con el último tipo de despiece que usaste.",
     "linear": "Lineal",

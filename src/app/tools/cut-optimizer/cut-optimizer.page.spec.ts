@@ -1,6 +1,9 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import type { Routes } from '@angular/router';
+import { Location } from '@angular/common';
+import { provideRouter, Router } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { TranslocoService } from '@jsverse/transloco';
 import { SettingsStore } from '../../core/settings/settings-store';
 import optimizerEn from '../../../../public/i18n/cut-optimizer/en.json';
@@ -12,11 +15,18 @@ import type { CutOptimizerInput, CuttingPlan } from './cut-optimizer.calc';
 import { planCuts } from './cut-optimizer.calc';
 import CutOptimizerPage from './cut-optimizer.page';
 import { CutOptimizerStore } from './cut-optimizer.store';
-import type { CuttingPlanner } from './cutting-planner';
-import { CUTTING_PLANNER } from './cutting-planner';
+import type { CuttingPlanner, SheetCuttingPlanner } from './cutting-planner';
+import { CUTTING_PLANNER, SHEET_CUTTING_PLANNER } from './cutting-planner';
+import type { JobToSave } from './job-document.calc';
+import { writeJobLink } from './job-link.calc';
+import { planSheetCuts } from './sheet-cutting.calc';
 
 /** Runs the engine in-process: jsdom has no Web Worker. */
 const planCutsInProcess: CuttingPlanner = async (input) => Promise.resolve(planCuts(input));
+
+/** Runs the Sheet engine in-process too. */
+const planSheetCutsInProcess: SheetCuttingPlanner = async (input) =>
+  Promise.resolve(planSheetCuts(input));
 
 interface HeldRequest {
   readonly input: CutOptimizerInput;
@@ -51,6 +61,49 @@ class HeldPlanner {
     }
     return request;
   }
+}
+
+/**
+ * jsdom lacks `showModal()` and `close()`. This gives every `<dialog>` the browser's behaviour:
+ * `showModal()` opens it and focuses its `autofocus` element, `close()` closes it and fires
+ * `close`.
+ * @returns a function that takes the stand-ins away again.
+ */
+function stubDialogApi(): () => void {
+  const { prototype } = HTMLDialogElement;
+  Object.assign(prototype, {
+    showModal(this: HTMLDialogElement): void {
+      this.setAttribute('open', '');
+      this.querySelector<HTMLElement>('[autofocus]')?.focus();
+    },
+    close(this: HTMLDialogElement): void {
+      if (this.hasAttribute('open')) {
+        this.removeAttribute('open');
+        this.dispatchEvent(new Event('close'));
+      }
+    },
+  });
+  return (): void => {
+    Reflect.deleteProperty(prototype, 'showModal');
+    Reflect.deleteProperty(prototype, 'close');
+  };
+}
+
+/** The open confirmation, if any. */
+function dialog(): HTMLDialogElement | null {
+  return document.querySelector('dialog');
+}
+
+/** Answers the open confirmation with the button labelled `label`. */
+async function answer(fixture: ComponentFixture<CutOptimizerPage>, label: string): Promise<void> {
+  const match = [...document.querySelectorAll('dialog button')].find(
+    (candidate) => candidate.textContent.trim() === label,
+  );
+  if (!(match instanceof HTMLButtonElement)) {
+    throw new Error(`No dialog button "${label}".`);
+  }
+  match.click();
+  await fixture.whenStable();
 }
 
 function render(planner: CuttingPlanner = planCutsInProcess): ComponentFixture<CutOptimizerPage> {
@@ -2265,32 +2318,279 @@ describe('CutOptimizerPage', () => {
     });
   });
 
+  describe('opening a Job Link', () => {
+    let restoreDialogApi: () => void;
+
+    beforeEach(() => {
+      restoreDialogApi = stubDialogApi();
+    });
+
+    afterEach(() => {
+      // A confirmation left open would block the next test's.
+      document.querySelector<HTMLButtonElement>('dialog button[autofocus]')?.click();
+      restoreDialogApi();
+    });
+
+    /** A Sheet Job shared with an up-to-date Cutting Plan: four shelves from one sheet. */
+    const sharedJob = {
+      unitSystem: 'metric',
+      cuttingType: 'sheet',
+      stock: [{ length: '2440', width: '1220', quantity: '1' }],
+      cutList: [{ name: 'shelf', length: '800', width: '300', quantity: '4', followsGrain: false }],
+      jobSettings: {},
+      strategy: 'fewest-stock',
+      cuttingPlanUpToDate: true,
+    } as const;
+
+    /** The defaults of whoever shared the Job, which the Job Link carries. */
+    const sharerDefaults = {
+      kerf: '5 mm',
+      trim: '0 mm',
+      minimumOffcutLength: '300 mm',
+      minimumOffcutWidth: '300 mm',
+    };
+
+    /** The address of the Job Link of `job`. */
+    async function jobLink(job: JobToSave = sharedJob): Promise<string> {
+      return `/cut-optimizer?job=${await writeJobLink(job, sharerDefaults)}`;
+    }
+
+    /** A Linear Job in progress, saved by an earlier visit: two legs from a 2400 board. */
+    const jobInProgress = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'linear',
+      stock: [{ length: '2400', quantity: '' }],
+      cutList: [{ name: 'leg', length: '720', quantity: '2' }],
+      jobSettings: {},
+      strategy: 'fewest-stock',
+      cuttingPlanUpToDate: true,
+    } as const;
+
+    interface Opened {
+      readonly fixture: ComponentFixture<CutOptimizerPage>;
+      readonly router: Router;
+    }
+
+    /**
+     * Opens `url` in the app, through the Cut Optimizer's routes and its resolver, with `storage`
+     * holding what an earlier visit saved, on Metric unless `chooseSettings` chooses otherwise.
+     */
+    async function open(
+      url: string,
+      storage: FakeJobStorage = new FakeJobStorage(),
+      chooseSettings: (settings: SettingsStore) => void = (): void => undefined,
+    ): Promise<Opened> {
+      TestBed.configureTestingModule({
+        imports: [
+          translocoTesting({
+            'cut-optimizer/en': optimizerEn,
+            'cut-optimizer/es': optimizerEs,
+          }),
+        ],
+        providers: [
+          provideRouter([
+            // The page the woodworker was on before opening the link.
+            { path: '', children: [] },
+            {
+              path: 'cut-optimizer',
+              loadChildren: async (): Promise<Routes> =>
+                (await import('./cut-optimizer.routes')).default,
+            },
+          ]),
+          provideFakeJobStorage(storage),
+          { provide: CUTTING_PLANNER, useValue: planCutsInProcess },
+          { provide: SHEET_CUTTING_PLANNER, useValue: planSheetCutsInProcess },
+        ],
+      });
+      const settings = TestBed.inject(SettingsStore);
+      settings.setUnitSystem('metric');
+      chooseSettings(settings);
+      const harness = await RouterTestingHarness.create('/');
+      await harness.navigateByUrl(url, CutOptimizerPage);
+      // The page is inside the harness's root, so the page's helpers can read it from there.
+      const fixture =
+        harness.fixture as ComponentFixture<unknown> as ComponentFixture<CutOptimizerPage>;
+      await fixture.whenStable();
+      return { fixture, router: TestBed.inject(Router) };
+    }
+
+    /** What the live region beside New Job says. */
+    function announcement(fixture: ComponentFixture<CutOptimizerPage>): string {
+      return textOf(root(fixture).querySelector('#new-job-status[role="status"]'));
+    }
+
+    /** The Sheet entries the woodworker sees: its Stock and Cut List. */
+    function shownSheetJob(fixture: ComponentFixture<CutOptimizerPage>): string[][][] {
+      return [shownStock(fixture), shownParts(fixture)];
+    }
+
+    const sharedJobShown = [
+      [['Stock 1', '2440', '1220', '1']],
+      [['Part 1', 'shelf', '800', '300', '4', 'on']],
+    ];
+
+    it("opens the link's Job straight away when the Job in progress has no entries", async () => {
+      const { fixture, router } = await open(await jobLink());
+
+      expect(dialog()).toBeNull();
+      expect(shownSheetJob(fixture)).toEqual(sharedJobShown);
+      expect(shownJobSettings(fixture)).toEqual(['5 mm', '0 mm', '300 mm', '300 mm']);
+      expect(announcement(fixture)).toBe('Shared Job opened.');
+      expect(router.url).toBe('/cut-optimizer');
+    });
+
+    it('generates the Cutting Plan again when the shared Job had an up-to-date one', async () => {
+      const { fixture } = await open(await jobLink());
+
+      expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2440 mm × 1220 mm']);
+      expect(textOf(plan(fixture).querySelector('#plan-settings'))).toContain('Kerf 5 mm');
+    });
+
+    it('comes without a Cutting Plan when the shared Job had none', async () => {
+      const { fixture } = await open(await jobLink({ ...sharedJob, cuttingPlanUpToDate: false }));
+
+      expect(root(fixture).querySelector('#plan-placeholder')).not.toBeNull();
+    });
+
+    it('saves the Job opened, changing no Setting', async () => {
+      const storage = new FakeJobStorage();
+      const { fixture } = await open(await jobLink(), storage);
+      const settings = TestBed.inject(SettingsStore);
+
+      expect(storage.lastSaved).toMatchObject({
+        cuttingType: 'sheet',
+        stock: sharedJob.stock,
+        cuttingPlanUpToDate: true,
+      });
+      expect(settings.cuttingType()).toBe('linear');
+      expect(settings.sheetCutOptimizerDefaults().kerfMillimetres).toBe(3);
+      expect(shownJobSettings(fixture)).toEqual(['5 mm', '0 mm', '300 mm', '300 mm']);
+    });
+
+    it('asks first, on the Job in progress, when that Job has entries', async () => {
+      const { fixture, router } = await open(await jobLink(), new FakeJobStorage(jobInProgress));
+
+      expect(dialog()?.getAttribute('role')).toBe('alertdialog');
+      expect(textOf(dialog()?.querySelector('h2'))).toBe('Open the shared Job?');
+      expect(textOf(dialog())).toContain(
+        'It replaces the Job in progress: your Stock, Cut List and Cutting Plan are cleared. This cannot be undone.',
+      );
+      expect(document.activeElement?.textContent.trim()).toBe('Cancel');
+      // The danger variant, as New Job asks.
+      expect(button(dialog()!, 'Open Job').getAttribute('variant')).toBe('danger');
+      expect(shownStock(fixture)).toEqual([['Stock 1', '2400', '']]);
+      expect(router.url).toBe('/cut-optimizer');
+    });
+
+    it("replaces the Job in progress with the link's Job when confirmed", async () => {
+      const storage = new FakeJobStorage(jobInProgress);
+      const { fixture } = await open(await jobLink(), storage);
+
+      await answer(fixture, 'Open Job');
+
+      expect(dialog()).toBeNull();
+      expect(shownSheetJob(fixture)).toEqual(sharedJobShown);
+      expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2440 mm × 1220 mm']);
+      expect(announcement(fixture)).toBe('Shared Job opened.');
+      expect(storage.lastSaved).toMatchObject({ cuttingType: 'sheet' });
+      expect(TestBed.inject(SettingsStore).cuttingType()).toBe('linear');
+    });
+
+    it('keeps the Job in progress, saying nothing, when cancelled', async () => {
+      const storage = new FakeJobStorage(jobInProgress);
+      const { fixture, router } = await open(await jobLink(), storage);
+
+      await answer(fixture, 'Cancel');
+
+      expect(dialog()).toBeNull();
+      expect(shownStock(fixture)).toEqual([['Stock 1', '2400', '']]);
+      expect(shownParts(fixture)).toEqual([['Part 1', 'leg', '720', '2']]);
+      // Its up-to-date Cutting Plan comes back, as when the link is not there.
+      expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2400 mm']);
+      expect(announcement(fixture)).toBe('');
+      expect(storage.saves).toEqual([]);
+      expect(router.url).toBe('/cut-optimizer');
+    });
+
+    it.each([
+      ['cannot be read', '/cut-optimizer?job=not-a-job'],
+      ['is empty', '/cut-optimizer?job='],
+    ])('keeps the Job in progress, for now silently, when the link %s', async (_, url) => {
+      const storage = new FakeJobStorage(jobInProgress);
+      const { fixture, router } = await open(url, storage);
+
+      expect(dialog()).toBeNull();
+      expect(shownStock(fixture)).toEqual([['Stock 1', '2400', '']]);
+      expect(totals(fixture)[0]).toEqual(['Stock used', '1 in total', '1 × 2400 mm']);
+      expect(announcement(fixture)).toBe('');
+      expect(router.url).toBe('/cut-optimizer');
+    });
+
+    it('removes only the Job Link from the address, leaving no history entry that holds it', async () => {
+      const { fixture, router } = await open(`${await jobLink()}&from=chat#plan`);
+      const location = TestBed.inject(Location);
+
+      expect(router.url).toBe('/cut-optimizer?from=chat#plan');
+      expect(location.path(true)).toBe('/cut-optimizer?from=chat#plan');
+
+      // Back goes to the page before the link, not to the link again.
+      location.back();
+      await fixture.whenStable();
+
+      expect(location.path(true)).toBe('');
+    });
+
+    it('converts the lengths to the Unit System of whoever opens it', async () => {
+      const { fixture } = await open(
+        await jobLink({
+          ...sharedJob,
+          unitSystem: 'imperial',
+          stock: [{ length: '96"', width: '48"', quantity: '1' }],
+        }),
+      );
+
+      // 96" = 2438.4 mm and 48" = 1219.2 mm.
+      expect(shownStock(fixture)).toEqual([['Stock 1', '2438.4 mm', '1219.2 mm', '1']]);
+    });
+
+    it('is in Spanish', async () => {
+      const { fixture } = await open(
+        await jobLink(),
+        new FakeJobStorage(jobInProgress),
+        (settings) => {
+          settings.setLanguage('es');
+        },
+      );
+
+      expect(textOf(dialog()?.querySelector('h2'))).toBe('¿Abrir el trabajo compartido?');
+      expect(textOf(dialog())).toContain(
+        'Sustituye al trabajo en curso: se borran tu material, tu lista de piezas y tu plan de corte. No se puede deshacer.',
+      );
+      await answer(fixture, 'Abrir el trabajo');
+
+      expect(announcement(fixture)).toBe('Has abierto el trabajo compartido.');
+    });
+
+    it('has no accessibility violations, announced or with the confirmation open', async () => {
+      const opened = await open(await jobLink());
+      expect(announcement(opened.fixture)).toBe('Shared Job opened.');
+      await expectNoAxeViolations(root(opened.fixture));
+      TestBed.resetTestingModule();
+
+      const asking = await open(await jobLink(), new FakeJobStorage(jobInProgress));
+
+      expect(dialog()).not.toBeNull();
+      await expectNoAxeViolations(document.body);
+      await answer(asking.fixture, 'Cancel');
+    });
+  });
+
   describe('Cutting Type', () => {
     let restoreDialogApi: () => void;
 
-    /**
-     * jsdom lacks `showModal()` and `close()`. This gives every `<dialog>` the browser's
-     * behaviour: `showModal()` opens it and focuses its `autofocus` element, `close()` closes
-     * it and fires `close`.
-     */
     beforeEach(() => {
-      const { prototype } = HTMLDialogElement;
-      Object.assign(prototype, {
-        showModal(this: HTMLDialogElement): void {
-          this.setAttribute('open', '');
-          this.querySelector<HTMLElement>('[autofocus]')?.focus();
-        },
-        close(this: HTMLDialogElement): void {
-          if (this.hasAttribute('open')) {
-            this.removeAttribute('open');
-            this.dispatchEvent(new Event('close'));
-          }
-        },
-      });
-      restoreDialogApi = (): void => {
-        Reflect.deleteProperty(prototype, 'showModal');
-        Reflect.deleteProperty(prototype, 'close');
-      };
+      restoreDialogApi = stubDialogApi();
     });
 
     afterEach(() => {
@@ -2325,24 +2625,6 @@ describe('CutOptimizerPage', () => {
       label: string,
     ): Promise<void> {
       radio(fixture, label).click();
-      await fixture.whenStable();
-    }
-
-    function dialog(): HTMLDialogElement | null {
-      return document.querySelector('dialog');
-    }
-
-    async function answer(
-      fixture: ComponentFixture<CutOptimizerPage>,
-      label: string,
-    ): Promise<void> {
-      const match = [...document.querySelectorAll('dialog button')].find(
-        (candidate) => candidate.textContent.trim() === label,
-      );
-      if (!(match instanceof HTMLButtonElement)) {
-        throw new Error(`No dialog button "${label}".`);
-      }
-      match.click();
       await fixture.whenStable();
     }
 
