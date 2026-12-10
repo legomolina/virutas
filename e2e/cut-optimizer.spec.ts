@@ -1270,11 +1270,13 @@ test.describe('a Job Link', () => {
     await expect(page.getByRole('region', { name: 'Cutting Plan' })).toContainText('1 in total');
   });
 
-  test('keeps the Job in progress when the link cannot be read', async ({ page }) => {
+  test('keeps the Job in progress and says so when the link cannot be read', async ({ page }) => {
     const stock1Length = page
       .getByRole('region', { name: 'Stock', exact: true })
       .getByRole('group', { name: 'Stock 1' })
       .getByLabel('Length');
+    // The toast on screen: the region also repeats its text for screen readers.
+    const toast = page.getByRole('region', { name: 'Notifications' }).getByRole('listitem');
     await page.goto('/cut-optimizer');
     await stock1Length.fill('2400 mm');
 
@@ -1283,5 +1285,13 @@ test.describe('a Job Link', () => {
     await expect(page).toHaveURL(/\/cut-optimizer$/);
     await expect(stock1Length).toHaveValue('2400 mm');
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(toast).toHaveCount(1);
+    await expect(toast).toContainText("Couldn't open the Job Link");
+    await expect(toast).toContainText('Your Job in progress is unchanged.');
+
+    // Shown once: a reload does not show it again.
+    await page.reload();
+    await expect(stock1Length).toHaveValue('2400 mm');
+    await expect(toast).toHaveCount(0);
   });
 });
