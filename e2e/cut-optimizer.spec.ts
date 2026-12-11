@@ -1552,6 +1552,8 @@ test.describe('importing the Cut List', () => {
 
     // Escape changes nothing either.
     await importButton.click();
+    // It opens on the next render: wait for it before typing.
+    await expect(dialog.getByLabel('Cells from a spreadsheet or a CSV file')).toBeFocused();
     await page.keyboard.insertText('Name\tLength\nshelf\t600');
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
