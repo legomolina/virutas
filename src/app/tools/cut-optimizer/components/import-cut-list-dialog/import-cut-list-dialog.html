@@ -1,5 +1,12 @@
 @let replacesEntries = replacedEntryCount() > 0;
-@let errorKey = this.errorKey();
+@let hint =
+  sheet()
+    ? ('cutOptimizer.importCutList.field.sheetHint' | transloco)
+    : ('cutOptimizer.importCutList.field.hint' | transloco);
+@let unreadableMessage =
+  sheet()
+    ? ('cutOptimizer.importCutList.sheetUnreadable' | transloco)
+    : ('cutOptimizer.importCutList.unreadable' | transloco);
 <wt-dialog
   [heading]="'cutOptimizer.importCutList.heading' | transloco"
   [describedBy]="replacesEntries ? 'import-cut-list-replaces' : undefined"
@@ -8,8 +15,8 @@
   <wt-text-area
     name="import-cut-list-cells"
     [label]="'cutOptimizer.importCutList.field.label' | transloco"
-    [hint]="hintKey() | transloco"
-    [error]="errorKey === undefined ? undefined : (errorKey | transloco)"
+    [hint]="hint"
+    [error]="unreadable() ? unreadableMessage : undefined"
     [(value)]="text"
   />
   @if (replacesEntries) {

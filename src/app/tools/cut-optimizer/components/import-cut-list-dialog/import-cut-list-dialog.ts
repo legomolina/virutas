@@ -48,26 +48,12 @@ export class ImportCutListDialog {
    * Whether the text was found unreadable, set by `showUnreadable()` and kept until the next
    * Import (never checked on every keystroke); cleared when the dialog opens or closes.
    */
-  private readonly unreadable = linkedSignal({ source: this.open, computation: () => false });
+  protected readonly unreadable = linkedSignal({ source: this.open, computation: () => false });
 
   /** Whether the field holds nothing to import. */
   protected readonly empty = computed(() => this.text().trim() === '');
 
-  protected readonly hintKey = computed(() =>
-    this.cuttingType() === 'sheet'
-      ? 'cutOptimizer.importCutList.field.sheetHint'
-      : 'cutOptimizer.importCutList.field.hint',
-  );
-
-  /** The key of the field's error, or none while the text has not been found unreadable. */
-  protected readonly errorKey = computed(() => {
-    if (!this.unreadable()) {
-      return undefined;
-    }
-    return this.cuttingType() === 'sheet'
-      ? 'cutOptimizer.importCutList.sheetUnreadable'
-      : 'cutOptimizer.importCutList.unreadable';
-  });
+  protected readonly sheet = computed(() => this.cuttingType() === 'sheet');
 
   constructor() {
     // The read phase runs after the dialog opened (its write phase), so this wins over its own
