@@ -7,15 +7,17 @@ import {
   Injector,
   input,
   model,
+  output,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
 import type { UnitSystem } from '../../../../shared/measurement/unit-system';
 import { Button } from '../../../../shared/ui/button/button';
+import { Icon } from '../../../../shared/ui/icon/icon';
 import { TextField } from '../../../../shared/ui/text-field/text-field';
 import type { CutListEntryTexts, TypedCutListEntry } from '../../cut-list-entry.calc';
 import { emptyCutListEntry, readCutListEntry } from '../../cut-list-entry.calc';
-import { entryAfterRemoving } from '../../typed-entry.calc';
+import { entryAfterRemoving, isBlank } from '../../typed-entry.calc';
 
 /** The id of the name input of the Part `id`, its first field, unique on the page. */
 function nameFieldId(id: number): string {
@@ -29,7 +31,7 @@ function nameFieldId(id: number): string {
  */
 @Component({
   selector: 'wt-cut-list-section',
-  imports: [TranslocoPipe, TextField, Button],
+  imports: [TranslocoPipe, TextField, Button, Icon],
   templateUrl: './cut-list-section.html',
   styleUrl: './cut-list-section.css',
 })
@@ -45,6 +47,12 @@ export class CutListSection {
 
   /** The preferred Unit System, which bare numbers are read in. */
   readonly unitSystem = input.required<UnitSystem>();
+
+  /** The woodworker pressed Export; the page downloads the Cut List. */
+  readonly exported = output();
+
+  /** Whether any entry is not blank: Export has something to write. */
+  protected readonly hasEntries = computed(() => this.entries().some((entry) => !isBlank(entry)));
 
   /** Each entry with the ids of its fields and what is wrong with its values. */
   protected readonly readings = computed(() =>

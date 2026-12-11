@@ -79,7 +79,8 @@
     "quantity": { "label": "Quantity" },
     "add": "Add Part",
     "remove": "Remove",
-    "removeLabel": "Remove Part {{ n }}"
+    "removeLabel": "Remove Part {{ n }}",
+    "export": "Export"
   },
   "errors": {
     "lengthUnreadable": "That length can't be read. Try something like 2400, 94 1/2\" or 2400 mm.",

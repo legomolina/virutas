@@ -79,7 +79,8 @@
     "quantity": { "label": "Cantidad" },
     "add": "Añadir pieza",
     "remove": "Quitar",
-    "removeLabel": "Quitar pieza {{ n }}"
+    "removeLabel": "Quitar pieza {{ n }}",
+    "export": "Exportar"
   },
   "errors": {
     "lengthUnreadable": "No se puede leer esa longitud. Prueba con algo como 2400, 94 1/2\" o 2400 mm.",

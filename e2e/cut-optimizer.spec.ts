@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import {
@@ -1366,5 +1367,76 @@ test.describe('a Job Link', () => {
     await page.reload();
     await expect(stock1Length).toHaveValue('2400 mm');
     await expect(toast).toHaveCount(0);
+  });
+});
+
+test.describe('exporting the Cut List', () => {
+  test.use({ locale: 'en-GB' });
+
+  /** Presses Export and returns the downloaded file's name and bytes as text, byte order mark kept. */
+  async function exportFile(page: Page): Promise<{ fileName: string; content: string }> {
+    const download = page.waitForEvent('download');
+    await page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('button', { name: 'Export' })
+      .click();
+    const file = await download;
+    const bytes = await readFile((await file.path()) ?? '');
+    return {
+      fileName: file.suggestedFilename(),
+      content: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes),
+    };
+  }
+
+  test('downloads a Linear Cut List as typed', async ({ page }) => {
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+    const part1 = cutList.getByRole('group', { name: 'Part 1' });
+    await page.goto('/cut-optimizer');
+    await expect(cutList.getByRole('button', { name: 'Export' })).toBeDisabled();
+
+    await part1.getByLabel('Name (optional)').fill('=leg');
+    await part1.getByLabel('Length').fill('60 cm');
+    await part1.getByLabel('Quantity').fill('2');
+    await cutList.getByRole('button', { name: 'Add Part' }).click();
+    await cutList.getByRole('group', { name: 'Part 2' }).getByLabel('Length').fill('abc');
+    // A blank Part is left out.
+    await cutList.getByRole('button', { name: 'Add Part' }).click();
+
+    await expect(cutList.getByRole('button', { name: 'Export' })).toBeEnabled();
+    expect(await exportFile(page)).toEqual({
+      fileName: 'cut-list.csv',
+      content: "﻿Name,Length,Quantity\r\n'=leg,60 cm,2\r\n,abc,\r\n",
+    });
+  });
+
+  test('downloads a Sheet Cut List as typed, in Spanish', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    await page.getByRole('radio', { name: 'Sheet' }).check();
+    const part1 = page
+      .getByRole('region', { name: 'Cut List' })
+      .getByRole('group', { name: 'Part 1' });
+    // The Sheet Cut List replaces the Linear one: type into it only once it is there.
+    await expect(part1.getByLabel('Width')).toBeVisible();
+    await part1.getByLabel('Name (optional)').fill('shelf');
+    await part1.getByLabel('Length').fill('800');
+    await part1.getByLabel('Width').fill('30 cm');
+    await part1.getByLabel('Quantity').fill('4');
+    await part1.getByRole('checkbox', { name: 'Follows Grain' }).check();
+
+    expect(await exportFile(page)).toEqual({
+      fileName: 'cut-list.csv',
+      content: '﻿Name,Length,Width,Quantity,Follows Grain\r\nshelf,800,30 cm,4,yes\r\n',
+    });
+
+    await page.getByLabel('Language').selectOption('es');
+    const spanish = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Exportar' }).click();
+    const file = await spanish;
+    expect(file.suggestedFilename()).toBe('lista-de-piezas.csv');
+    expect(
+      new TextDecoder('utf-8', { ignoreBOM: true }).decode(
+        await readFile((await file.path()) ?? ''),
+      ),
+    ).toBe('﻿Nombre;Longitud;Anchura;Cantidad;Sigue la veta\r\nshelf;800;30 cm;4;sí\r\n');
   });
 });

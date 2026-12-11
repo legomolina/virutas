@@ -4,6 +4,13 @@
     <p>{{ 'cutOptimizer.cutList.description' | transloco }}</p>
   </hgroup>
 
+  <div>
+    <button wt-button type="button" [disabled]="!hasEntries()" (click)="exported.emit()">
+      <wt-icon name="download" />
+      {{ 'cutOptimizer.cutList.export' | transloco }}
+    </button>
+  </div>
+
   @for (reading of readings(); track reading.entry.id; let n = $index) {
     @let entry = reading.entry;
     @let errors = reading.errors;

@@ -2938,6 +2938,142 @@ describe('CutOptimizerPage', () => {
     });
   });
 
+  describe('Export', () => {
+    const BOM = '﻿';
+
+    const { createObjectURL, revokeObjectURL } = URL;
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+      Object.assign(URL, { createObjectURL, revokeObjectURL });
+    });
+
+    /** The Export action of the Cut List section. */
+    function exportButton(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      name = 'Export',
+    ): HTMLButtonElement {
+      return button(root(fixture).querySelector<HTMLElement>('#cut-list')!, name);
+    }
+
+    /** Presses `exportButton` and returns the file it downloads, with what it asked the browser for. */
+    async function download(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      name?: string,
+    ): Promise<{ fileName: string; content: string }> {
+      let blob: Blob | undefined;
+      let fileName: string | undefined;
+      Object.assign(URL, {
+        createObjectURL: (given: Blob) => {
+          blob = given;
+          return 'blob:cut-list';
+        },
+        revokeObjectURL: () => undefined,
+      });
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (
+        this: HTMLAnchorElement,
+      ) {
+        fileName = this.download;
+      });
+      await press(fixture, exportButton(fixture, name));
+      // `Blob.text()` drops a byte order mark; the bytes keep it, as a file does.
+      const bytes = (await blob?.arrayBuffer()) ?? new ArrayBuffer(0);
+      return {
+        fileName: fileName ?? '',
+        content: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes),
+      };
+    }
+
+    const linearJob = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'linear',
+      stock: [{ length: '2400', quantity: '' }],
+      cutList: [
+        { name: '=leg', length: '60 cm', quantity: '2' },
+        { name: '', length: '', quantity: '' },
+        { name: 'rail, long', length: 'abc', quantity: '' },
+      ],
+      jobSettings: {},
+      strategy: 'largest-offcut',
+      cuttingPlanUpToDate: false,
+    } as const;
+
+    const sheetJob = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'sheet',
+      stock: [{ length: '2440', width: '1220', quantity: '1' }],
+      cutList: [{ name: 'shelf', length: '800', width: '300', quantity: '4', followsGrain: true }],
+      jobSettings: {},
+      strategy: 'fewest-stock',
+      cuttingPlanUpToDate: false,
+    } as const;
+
+    it('is disabled while the Cut List has no entry that is not blank', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      expect(exportButton(fixture).disabled).toBe(true);
+
+      await type(fixture, field(part(fixture, 'Part 1'), 'Name (optional)'), 'leg');
+
+      expect(exportButton(fixture).disabled).toBe(false);
+    });
+
+    it('is disabled in a Sheet Job until a Part has something typed, not just Follows Grain', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(sheetJob));
+      await type(fixture, field(part(fixture, 'Part 1'), 'Name (optional)'), '');
+      await type(fixture, field(part(fixture, 'Part 1'), 'Length'), '');
+      await type(fixture, field(part(fixture, 'Part 1'), 'Width'), '');
+      await type(fixture, field(part(fixture, 'Part 1'), 'Quantity'), '');
+      expect(exportButton(fixture).disabled).toBe(true);
+
+      await type(fixture, field(part(fixture, 'Part 1'), 'Width'), '300');
+
+      expect(exportButton(fixture).disabled).toBe(false);
+    });
+
+    it('downloads a Linear Cut List as typed, in English', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+
+      expect(await download(fixture)).toEqual({
+        fileName: 'cut-list.csv',
+        content: `${BOM}Name,Length,Quantity\r\n'=leg,60 cm,2\r\n"rail, long",abc,\r\n`,
+      });
+    });
+
+    it('downloads a Sheet Cut List as typed, in Spanish', async () => {
+      const { fixture } = await openAt(
+        '/cut-optimizer',
+        new FakeJobStorage(sheetJob),
+        (settings) => {
+          settings.setLanguage('es');
+        },
+      );
+
+      expect(await download(fixture, 'Exportar')).toEqual({
+        fileName: 'lista-de-piezas.csv',
+        content: `${BOM}Nombre;Longitud;Anchura;Cantidad;Sigue la veta\r\nshelf;800;300;4;sí\r\n`,
+      });
+    });
+
+    it('changes nothing in the Job', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      const before = TestBed.inject(CutOptimizerStore).jobToSave();
+
+      await download(fixture);
+
+      expect(TestBed.inject(CutOptimizerStore).jobToSave()).toEqual(before);
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
+    });
+
+    it('has no accessibility violations', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+
+      expect(exportButton(fixture).disabled).toBe(false);
+      await expectNoAxeViolations(root(fixture));
+    });
+  });
+
   describe('Cutting Type', () => {
     let restoreDialogApi: () => void;
 
