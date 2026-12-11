@@ -913,6 +913,8 @@ test.describe('from the keyboard alone', () => {
     await page.keyboard.type('1');
     await tabTo(stock2.getByRole('button', { name: 'Remove Stock 2' }));
     await tabTo(stock.getByRole('button', { name: 'Add Stock' }));
+    // Export is disabled while the Cut List is empty, so only Import is a stop before Part 1.
+    await tabTo(cutList.getByRole('button', { name: 'Import' }));
     await tabTo(part1.getByLabel('Name (optional)'));
     await page.keyboard.type('leg');
     await tabTo(part1.getByLabel('Length'));
