@@ -42,6 +42,7 @@ describe('Icon', () => {
       'sliders-horizontal',
       'square-plus',
       'triangle-exclamation-point',
+      'upload',
       'x',
     ];
     const drawings: (string | undefined)[] = [];

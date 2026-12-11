@@ -587,6 +587,173 @@ describe('CutOptimizerStore', () => {
     });
   });
 
+  describe('Cut List entries', () => {
+    it('counts the entries of the Linear Cut List that are not blank', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      expect(store.cutListEntries()).toBe(0);
+
+      store.setCutList([
+        { id: 1, name: 'leg', length: '', quantity: '' },
+        { id: 2, name: ' ', length: '', quantity: '' },
+        { id: 3, name: '', length: 'abc', quantity: '' },
+      ]);
+
+      expect(store.cutListEntries()).toBe(2);
+    });
+
+    it('counts the entries of the Sheet Cut List in a Sheet Job, not of the Linear one', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setCutList([{ id: 1, name: 'leg', length: '', quantity: '' }]);
+      store.startJob('sheet');
+      store.setCutList([{ id: 1, name: 'leg', length: '', quantity: '' }]);
+
+      store.setSheetCutList([
+        { id: 1, name: '', length: '', width: '', quantity: '', followsGrain: true },
+        { id: 2, name: '', length: '', width: '300', quantity: '', followsGrain: false },
+      ]);
+
+      expect(store.cutListEntries()).toBe(1);
+    });
+  });
+
+  describe('importing a Cut List', () => {
+    it('replaces the Linear Cut List with the one read, and says how many entries it has', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.setCutList([
+        { id: 4, name: 'old', length: '100', quantity: '1' },
+        { id: 7, name: 'older', length: '200', quantity: '1' },
+      ]);
+
+      const result = store.importCutList('Name\tLength\tQuantity\nleg\t720\t4\nrail\t60 cm\t');
+
+      expect(result).toEqual({ state: 'imported', entries: 2, withErrors: false });
+      expect(store.cutList()).toEqual([
+        { id: 1, name: 'leg', length: '720', quantity: '4' },
+        { id: 2, name: 'rail', length: '60 cm', quantity: '' },
+      ]);
+    });
+
+    it('replaces the Sheet Cut List in a Sheet Job and leaves the Linear one alone', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.startJob('sheet');
+      const linear = store.cutList();
+
+      const result = store.importCutList('Side;720;560;2;sí\nBack;700;500');
+
+      expect(result).toEqual({ state: 'imported', entries: 2, withErrors: false });
+      expect(store.sheetCutList()).toEqual([
+        { id: 1, name: 'Side', length: '720', width: '560', quantity: '2', followsGrain: true },
+        { id: 2, name: 'Back', length: '700', width: '500', quantity: '', followsGrain: false },
+      ]);
+      expect(store.cutList()).toBe(linear);
+    });
+
+    it.each([
+      ['a Length that cannot be read', 'Name,Length\nleg,abc'],
+      ['a Length that is not positive', 'Name,Length\nleg,0'],
+      ['a quantity that is not a whole number', 'Name,Length,Quantity\nleg,720,1.5'],
+    ])('says when an imported Linear entry has %s', (_, text) => {
+      const store = TestBed.inject(CutOptimizerStore);
+
+      expect(store.importCutList(text)).toEqual({
+        state: 'imported',
+        entries: 1,
+        withErrors: true,
+      });
+    });
+
+    it('says when an imported Sheet entry has a Width that cannot be read', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.startJob('sheet');
+
+      expect(store.importCutList('Name,Length,Width\nside,720,wide\nback,700,500')).toEqual({
+        state: 'imported',
+        entries: 2,
+        withErrors: true,
+      });
+    });
+
+    it('reads lengths in the current Unit System', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+
+      expect(store.importCutList('Name,Length\nleg,"3 1/2"\nrail,1/0')).toEqual({
+        state: 'imported',
+        entries: 2,
+        withErrors: true,
+      });
+      expect(store.cutList()).toEqual([
+        { id: 1, name: 'leg', length: '3 1/2', quantity: '1' },
+        { id: 2, name: 'rail', length: '1/0', quantity: '1' },
+      ]);
+    });
+
+    it.each([
+      ['linear', 'Name,Quantity\nleg,2'],
+      ['sheet', 'Name,Length,Quantity\nside,720,2'],
+    ] as const)(
+      'leaves a %s Cut List as it was when the text is unreadable',
+      (cuttingType, text) => {
+        const store = TestBed.inject(CutOptimizerStore);
+        store.startJob(cuttingType);
+        store.setCutList([{ id: 3, name: 'kept', length: '1', quantity: '1' }]);
+        store.setSheetCutList([
+          { id: 3, name: 'kept', length: '1', width: '1', quantity: '1', followsGrain: false },
+        ]);
+        const before = store.jobToSave();
+
+        expect(store.importCutList(text)).toEqual({ state: 'unreadable' });
+        expect(store.jobToSave()).toBe(before);
+      },
+    );
+
+    it('changes nothing but the Cut List: not the Cutting Type, Stock, job settings or Settings', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      const settings = TestBed.inject(SettingsStore);
+      const shownSettings = (): unknown => ({
+        unitSystem: settings.unitSystem(),
+        cuttingType: settings.cuttingType(),
+        linearStrategy: settings.linearStrategy(),
+        sheetStrategy: settings.sheetStrategy(),
+        defaults: settings.cutOptimizerDefaults(),
+        sheetDefaults: settings.sheetCutOptimizerDefaults(),
+      });
+      store.startJob('sheet');
+      store.setSheetStock([{ id: 1, length: '2440', width: '1220', quantity: '2' }]);
+      store.setJobSettingsEdits({ kerf: '4' });
+      store.setSheetStrategy('simplest-cutting');
+      const before = { job: store.jobToSave(), settings: shownSettings() };
+
+      store.importCutList('Name,Length,Width\nside,720,560');
+
+      expect({ job: store.jobToSave(), settings: shownSettings() }).toEqual({
+        job: {
+          ...before.job,
+          cutList: [
+            {
+              id: 1,
+              name: 'side',
+              length: '720',
+              width: '560',
+              quantity: '1',
+              followsGrain: false,
+            },
+          ],
+        },
+        settings: before.settings,
+      });
+    });
+
+    it('makes the Cutting Plan out of date', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+      store.keepCuttingPlan(planCuts(legs), legs, store.inputSnapshot());
+
+      store.importCutList('Name,Length\nleg,720');
+
+      expect(store.outOfDate()).toBe(true);
+    });
+  });
+
   describe('saved in the browser', () => {
     /**
      * The store of a Cut Optimizer opened with `storage` holding what an earlier visit saved, on
@@ -807,6 +974,18 @@ describe('CutOptimizerStore', () => {
 
         expect(lastSaved(storage)).toMatchObject({
           cutList: [{ name: 'leg', length: '720', quantity: '2' }],
+        });
+      });
+
+      it('an imported Cut List', () => {
+        const storage = new FakeJobStorage(savedLinearJob);
+        const store = openWith(storage);
+
+        store.importCutList('Name;Length;Quantity\nrail;60 cm;3');
+
+        expect(lastSaved(storage)).toEqual({
+          ...savedLinearJob,
+          cutList: [{ name: 'rail', length: '60 cm', quantity: '3' }],
         });
       });
 

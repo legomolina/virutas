@@ -8,11 +8,12 @@ import type {
 import { SettingsStore } from '../../core/settings/settings-store';
 import type { UnitSystem } from '../../shared/measurement/unit-system';
 import type { TypedCutListEntry } from './cut-list-entry.calc';
-import { emptyCutListEntry } from './cut-list-entry.calc';
+import { emptyCutListEntry, readCutListEntry } from './cut-list-entry.calc';
+import { readCutListCsv, readSheetCutListCsv } from './cut-list-csv.calc';
 import type { CutOptimizerInput, CuttingPlan, StrategyId } from './cut-optimizer.calc';
 import type { JobSettingsEdits } from './job-settings.calc';
 import type { TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
-import { emptySheetCutListEntry } from './sheet-cut-list-entry.calc';
+import { emptySheetCutListEntry, readSheetCutListEntry } from './sheet-cut-list-entry.calc';
 import type {
   SheetCutOptimizerInput,
   SheetCuttingPlan,
@@ -63,6 +64,19 @@ export type GeneratedPlan = (
   /** What was typed and set when the plan was generated. */
   readonly inputSnapshot: InputSnapshot;
 };
+
+/**
+ * What importing a Cut List did: nothing, when the text was unreadable, or replaced the Cut List
+ * with `entries` entries, `withErrors` when any of them shows an error.
+ */
+export type CutListImport =
+  | { readonly state: 'unreadable' }
+  | { readonly state: 'imported'; readonly entries: number; readonly withErrors: boolean };
+
+/** Whether a reading of an entry found any value that cannot be used. */
+function hasErrors(reading: { readonly errors: object }): boolean {
+  return Object.keys(reading.errors).length > 0;
+}
 
 /** Entries read from a saved Job, with the ids the page tells them apart by. */
 function identified<T extends object>(entries: readonly T[]): readonly (T & Identified)[] {
@@ -188,6 +202,13 @@ export class CutOptimizerStore {
         ? [...this.sheetStockState(), ...this.sheetCutListState()]
         : [...this.stockState(), ...this.cutListState()];
     return entries.some((entry) => !isBlank(entry));
+  });
+
+  /** How many entries of the Cut List of the Job's Cutting Type are not blank. */
+  readonly cutListEntries = computed(() => {
+    const entries: readonly object[] =
+      this.cuttingTypeState() === 'sheet' ? this.sheetCutListState() : this.cutListState();
+    return entries.filter((entry) => !isBlank(entry)).length;
   });
 
   /**
@@ -328,6 +349,38 @@ export class CutOptimizerStore {
 
   setSheetCutList(entries: readonly TypedSheetCutListEntry[]): void {
     this.sheetCutListState.set(entries);
+  }
+
+  /**
+   * Import: replaces the Cut List of the Job's Cutting Type with the one read from `text`, CSV or
+   * cells pasted from a spreadsheet, its lengths kept as typed and read in the current Unit
+   * System. Nothing else changes: not the Cutting Type, the Stock, the job settings or any
+   * Setting. Unreadable text leaves the Cut List as it was.
+   */
+  importCutList(text: string): CutListImport {
+    const unitSystem = this.settings.unitSystem();
+    if (this.cuttingTypeState() === 'sheet') {
+      const entries = readSheetCutListCsv(text);
+      if (entries === undefined) {
+        return { state: 'unreadable' };
+      }
+      this.sheetCutListState.set(identified(entries));
+      return {
+        state: 'imported',
+        entries: entries.length,
+        withErrors: entries.some((entry) => hasErrors(readSheetCutListEntry(entry, unitSystem))),
+      };
+    }
+    const entries = readCutListCsv(text);
+    if (entries === undefined) {
+      return { state: 'unreadable' };
+    }
+    this.cutListState.set(identified(entries));
+    return {
+      state: 'imported',
+      entries: entries.length,
+      withErrors: entries.some((entry) => hasErrors(readCutListEntry(entry, unitSystem))),
+    };
   }
 
   setJobSettingsEdits(edits: JobSettingsEdits): void {

@@ -80,7 +80,20 @@
     "add": "Añadir pieza",
     "remove": "Quitar",
     "removeLabel": "Quitar pieza {{ n }}",
+    "import": "Importar",
     "export": "Exportar"
+  },
+  "importCutList": {
+    "heading": "Importar lista de piezas",
+    "field": {
+      "label": "Celdas de una hoja de cálculo o un archivo CSV",
+      "hint": "Pégalas con su fila de títulos: Nombre, Longitud, Cantidad.",
+      "sheetHint": "Pégalas con su fila de títulos: Nombre, Longitud, Anchura, Cantidad, Sigue la veta."
+    },
+    "replaces": "Sustituye las {{ n }} piezas de tu lista. No se puede deshacer.",
+    "action": "Importar",
+    "unreadable": "No se ha podido leer una lista de piezas: necesita una columna Longitud y al menos una fila.",
+    "sheetUnreadable": "No se ha podido leer una lista de piezas: necesita una columna Longitud, una columna Anchura y al menos una fila."
   },
   "errors": {
     "lengthUnreadable": "No se puede leer esa longitud. Prueba con algo como 2400, 94 1/2\" o 2400 mm.",

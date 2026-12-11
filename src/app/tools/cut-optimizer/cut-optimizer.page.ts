@@ -27,6 +27,7 @@ import { ConfirmService } from '../../shared/ui/confirm-dialog/confirm';
 import { SegmentedControl } from '../../shared/ui/segmented-control/segmented-control';
 import { CutListSection } from './components/cut-list-section/cut-list-section';
 import { CuttingPlanView } from './components/cutting-plan/cutting-plan';
+import { ImportCutListDialog } from './components/import-cut-list-dialog/import-cut-list-dialog';
 import { JobSettingsSection } from './components/job-settings-section/job-settings-section';
 import { SheetCutListSection } from './components/sheet-cut-list-section/sheet-cut-list-section';
 import { SheetStockSection } from './components/sheet-stock-section/sheet-stock-section';
@@ -87,6 +88,7 @@ const SHARE_TOASTS: Readonly<Record<'copied' | 'copyFailed', NewToast>> = {
     JobSettingsSection,
     CuttingPlanView,
     SheetCuttingPlanView,
+    ImportCutListDialog,
   ],
   templateUrl: './cut-optimizer.page.html',
   styleUrl: './cut-optimizer.page.css',
@@ -190,6 +192,9 @@ export default class CutOptimizerPage {
    * again meanwhile), `failed` when the last one could not be built.
    */
   protected readonly generation = signal<'idle' | 'building' | 'failed'>('idle');
+
+  /** Whether the Import dialog of the Cut List is open. */
+  protected readonly importing = signal(false);
 
   /** The messages that explain the Generate action: why it is blocked, or that it failed. */
   protected readonly generateDescription = computed(() => {

@@ -75,6 +75,7 @@
   <wt-sheet-cut-list-section
     [entries]="job.sheetCutList()"
     (entriesChange)="job.setSheetCutList($event)"
+    (importRequested)="importing.set(true)"
     (exported)="exportCutList()"
     [unitSystem]="settings.unitSystem()"
   />
@@ -88,10 +89,13 @@
   <wt-cut-list-section
     [entries]="job.cutList()"
     (entriesChange)="job.setCutList($event)"
+    (importRequested)="importing.set(true)"
     (exported)="exportCutList()"
     [unitSystem]="settings.unitSystem()"
   />
 }
+
+<wt-import-cut-list-dialog [(open)]="importing" />
 
 <wt-job-settings-section
   [cuttingType]="job.cuttingType()"

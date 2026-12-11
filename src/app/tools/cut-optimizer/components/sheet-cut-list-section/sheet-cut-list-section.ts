@@ -52,6 +52,9 @@ export class SheetCutListSection {
   /** The preferred Unit System, which bare numbers are read in. */
   readonly unitSystem = input.required<UnitSystem>();
 
+  /** The woodworker pressed Import; the page opens the Import dialog. */
+  readonly importRequested = output();
+
   /** The woodworker pressed Export; the page downloads the Cut List. */
   readonly exported = output();
 

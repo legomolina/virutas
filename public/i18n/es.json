@@ -116,6 +116,11 @@
       "description": "Tu navegador no lo ha permitido. Vuelve a pulsar Compartir."
     }
   },
+  "cutListImport": {
+    "title": "Lista de piezas importada",
+    "description": "Se importaron {{ n }} piezas.",
+    "descriptionWithErrors": "Se importaron {{ n }} piezas. Revisa las marcadas."
+  },
   "settings": {
     "title": "Ajustes",
     "description": "Elige el sistema de medida, la precisión imperial, el idioma y los valores con los que empiezan las herramientas.",

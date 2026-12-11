@@ -72,6 +72,21 @@ const PAGE_STATES: readonly {
     },
   },
   {
+    name: 'the Cut Optimizer with the Import dialog open, warning and showing its field error',
+    path: '/cut-optimizer',
+    heading: 'Cut Optimizer',
+    prepare: async (page) => {
+      const cutList = page.getByRole('region', { name: 'Cut List' });
+      await cutList.getByRole('group', { name: 'Part 1' }).getByLabel('Length').fill('720');
+      await cutList.getByRole('button', { name: 'Import' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+      await dialog.getByLabel('Cells from a spreadsheet or a CSV file').fill('Name\nshelf');
+      await dialog.getByRole('button', { name: 'Import' }).click();
+      await expect(dialog.getByRole('alert')).toBeVisible();
+      await expect(dialog).toHaveAccessibleDescription(/It replaces the 1 Parts/);
+    },
+  },
+  {
     name: 'the Cut Optimizer asking whether a Job Link replaces the Job in progress',
     path: '/cut-optimizer',
     heading: 'Cut Optimizer',
