@@ -3445,6 +3445,101 @@ describe('CutOptimizerPage', () => {
       ]);
     });
 
+    /** Picks `bytes` as the file the woodworker chooses in the file picker. */
+    async function chooseFile(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      bytes: Uint8Array<ArrayBuffer>,
+    ): Promise<void> {
+      const picker = importDialog().querySelector<HTMLInputElement>('input[type="file"]');
+      if (!picker) {
+        throw new Error('No file picker in the dialog.');
+      }
+      const file = new File([bytes], 'parts.csv', { type: 'text/csv' });
+      Object.defineProperty(picker, 'files', { configurable: true, value: [file] });
+      picker.dispatchEvent(new Event('change'));
+      await vi.waitFor(() => {
+        expect(picker.value).toBe('');
+      });
+      await fixture.whenStable();
+    }
+
+    it('has a plain Choose CSV file button that opens the picker for CSV files', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      const picker = importDialog().querySelector<HTMLInputElement>('input[type="file"]')!;
+      const opened = vi.spyOn(picker, 'click').mockImplementation(() => undefined);
+
+      const choose = button(importDialog(), 'Choose CSV file');
+      choose.click();
+
+      expect({
+        icon: choose.querySelector('wt-icon') !== null,
+        variant: choose.getAttribute('variant'),
+        accept: picker.accept,
+        opened: opened.mock.calls.length,
+      }).toEqual({ icon: false, variant: 'secondary', accept: '.csv,text/csv', opened: 1 });
+    });
+
+    it("puts the chosen file's text in the field, dropping a byte order mark, and imports nothing", async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      const before = TestBed.inject(CutOptimizerStore).jobToSave();
+      await openImport(fixture);
+      await paste(fixture, 'typed text');
+      button(importDialog(), 'Close').focus();
+
+      await chooseFile(fixture, new TextEncoder().encode('﻿Name,Length\nbalda,600\n'));
+
+      expect({
+        open: dialog() !== null,
+        value: cells().value,
+        focused: document.activeElement === cells(),
+      }).toEqual({ open: true, value: 'Name,Length\nbalda,600\n', focused: true });
+      expect(TestBed.inject(CutOptimizerStore).jobToSave()).toBe(before);
+    });
+
+    it('imports the chosen text as it does pasted text', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      await openImport(fixture);
+
+      await chooseFile(fixture, new TextEncoder().encode('Name;Length;Quantity\nbalda;60 cm;3'));
+      await answer(fixture, 'Import');
+
+      expect(shownParts(fixture)).toEqual([['Part 1', 'balda', '60 cm', '3']]);
+      expect(toastTexts()).toEqual(['Cut List imported', '1 Parts imported.']);
+    });
+
+    it('clears the error of an earlier import when a readable file is chosen', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      await paste(fixture, 'Name\nshelf');
+      await answer(fixture, 'Import');
+      expect(cells().getAttribute('aria-invalid')).toBe('true');
+
+      await chooseFile(fixture, new TextEncoder().encode('Name,Length\nshelf,600'));
+
+      expect(cells().hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('leaves the field unchanged and shows its error for a file that is not text', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      await paste(fixture, 'Name,Length\nshelf,600');
+
+      await chooseFile(fixture, new Uint8Array([0xff, 0xfe, 0x00, 0xc3, 0x28]));
+
+      expect({
+        value: cells().value,
+        invalid: cells().getAttribute('aria-invalid'),
+        description: describedBy(cells()),
+        focused: document.activeElement === cells(),
+      }).toEqual({
+        value: 'Name,Length\nshelf,600',
+        invalid: 'true',
+        description: ["Couldn't read a Cut List: it needs a Length column and at least one row."],
+        focused: true,
+      });
+    });
+
     it('is in Spanish', async () => {
       const { fixture } = await openAt(
         '/cut-optimizer',

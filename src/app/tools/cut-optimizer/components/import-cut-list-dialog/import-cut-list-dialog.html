@@ -19,6 +19,10 @@
     [error]="unreadable() ? unreadableMessage : undefined"
     [(value)]="text"
   />
+  <button wt-button type="button" (click)="chooseFile()">
+    {{ 'cutOptimizer.importCutList.chooseFile' | transloco }}
+  </button>
+  <input #fileInput type="file" accept=".csv,text/csv" hidden (change)="fileChosen(fileInput)" />
   @if (replacesEntries) {
     <p id="import-cut-list-replaces">
       {{ 'cutOptimizer.importCutList.replaces' | transloco: { n: replacedEntryCount() } }}
