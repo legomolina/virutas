@@ -1,0 +1,10 @@
+:host {
+  display: contents;
+}
+
+/* The replace warning, under the field. */
+p {
+  margin-block-start: var(--space-4);
+  font: var(--text-body);
+  color: var(--ink);
+}

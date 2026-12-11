@@ -5,6 +5,10 @@
   </hgroup>
 
   <div>
+    <button wt-button type="button" (click)="importRequested.emit()">
+      <wt-icon name="upload" />
+      {{ 'cutOptimizer.cutList.import' | transloco }}
+    </button>
     <button wt-button type="button" [disabled]="!hasEntries()" (click)="exported.emit()">
       <wt-icon name="download" />
       {{ 'cutOptimizer.cutList.export' | transloco }}

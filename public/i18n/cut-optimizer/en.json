@@ -80,7 +80,20 @@
     "add": "Add Part",
     "remove": "Remove",
     "removeLabel": "Remove Part {{ n }}",
+    "import": "Import",
     "export": "Export"
+  },
+  "importCutList": {
+    "heading": "Import Cut List",
+    "field": {
+      "label": "Cells from a spreadsheet or a CSV file",
+      "hint": "Paste them with their header row: Name, Length, Quantity.",
+      "sheetHint": "Paste them with their header row: Name, Length, Width, Quantity, Follows Grain."
+    },
+    "replaces": "It replaces the {{ n }} Parts in your Cut List. This cannot be undone.",
+    "action": "Import",
+    "unreadable": "Couldn't read a Cut List: it needs a Length column and at least one row.",
+    "sheetUnreadable": "Couldn't read a Cut List: it needs a Length column, a Width column and at least one row."
   },
   "errors": {
     "lengthUnreadable": "That length can't be read. Try something like 2400, 94 1/2\" or 2400 mm.",

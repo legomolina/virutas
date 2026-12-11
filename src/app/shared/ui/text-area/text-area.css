@@ -1,0 +1,50 @@
+/* The well is the textarea itself: full width, mono, lines never wrap, resizable vertically. */
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  inline-size: 100%;
+}
+
+label {
+  font: var(--text-label);
+  color: var(--ink);
+}
+
+textarea {
+  resize: block;
+
+  overflow-inline: auto;
+
+  box-sizing: border-box;
+  inline-size: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+
+  font: var(--text-value);
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--ink);
+  white-space: pre;
+
+  background-color: var(--surface-sunken);
+}
+
+textarea:focus {
+  border-color: var(--ink);
+}
+
+p {
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+
+/* Invalid: a 2px border, with 1px less padding so the text does not move. */
+:host([invalid]) textarea {
+  padding: calc(var(--space-3) - 1px);
+  border: 2px solid var(--danger);
+}
+
+:host([invalid]) p {
+  color: var(--danger);
+}

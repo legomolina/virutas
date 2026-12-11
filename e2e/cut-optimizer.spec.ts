@@ -913,6 +913,8 @@ test.describe('from the keyboard alone', () => {
     await page.keyboard.type('1');
     await tabTo(stock2.getByRole('button', { name: 'Remove Stock 2' }));
     await tabTo(stock.getByRole('button', { name: 'Add Stock' }));
+    // Export is disabled while the Cut List is empty, so only Import is a stop before Part 1.
+    await tabTo(cutList.getByRole('button', { name: 'Import' }));
     await tabTo(part1.getByLabel('Name (optional)'));
     await page.keyboard.type('leg');
     await tabTo(part1.getByLabel('Length'));
@@ -1438,5 +1440,145 @@ test.describe('exporting the Cut List', () => {
         await readFile((await file.path()) ?? ''),
       ),
     ).toBe('﻿Nombre;Longitud;Anchura;Cantidad;Sigue la veta\r\nshelf;800;30 cm;4;sí\r\n');
+  });
+
+  test("a file's text imports back into the same Cut List", async ({ page }) => {
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+    await page.goto('/cut-optimizer');
+    const part1 = cutList.getByRole('group', { name: 'Part 1' });
+    await part1.getByLabel('Name (optional)').fill('=leg, "front"');
+    await part1.getByLabel('Length').fill('2,5 cm');
+    await part1.getByLabel('Quantity').fill('2');
+    await cutList.getByRole('button', { name: 'Add Part' }).click();
+    const part2 = cutList.getByRole('group', { name: 'Part 2' });
+    await part2.getByLabel('Name (optional)').fill('rail');
+    await part2.getByLabel('Length').fill('abc');
+    const { content } = await exportFile(page);
+
+    await cutList.getByRole('button', { name: 'Import' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+    await dialog.getByLabel('Cells from a spreadsheet or a CSV file').fill(content);
+    await dialog.getByRole('button', { name: 'Import' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(cutList.getByRole('group')).toHaveCount(2);
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('=leg, "front"');
+    await expect(part1.getByLabel('Length')).toHaveValue('2,5 cm');
+    await expect(part1.getByLabel('Quantity')).toHaveValue('2');
+    await expect(part2.getByLabel('Name (optional)')).toHaveValue('rail');
+    await expect(part2.getByLabel('Length')).toHaveValue('abc');
+    await expect(part2.getByLabel('Quantity')).toHaveValue('');
+  });
+});
+
+test.describe('importing the Cut List', () => {
+  // Metric, so the lengths read in millimetres.
+  test.use({ locale: 'en-GB' });
+
+  test('pasted cells become the Cut List of a Sheet Job, as if typed, and a toast says so', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    await page.getByRole('radio', { name: 'Sheet' }).check();
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+    await expect(cutList.getByRole('group', { name: 'Part 1' }).getByLabel('Width')).toBeVisible();
+    const importButton = cutList.getByRole('button', { name: 'Import' });
+
+    await importButton.click();
+    const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+    const field = dialog.getByLabel('Cells from a spreadsheet or a CSV file');
+    await expect(field).toBeFocused();
+    await expect(field).toHaveAccessibleDescription(
+      'Paste them with their header row: Name, Length, Width, Quantity, Follows Grain.',
+    );
+    await expect(dialog.getByRole('button', { name: 'Import' })).toBeDisabled();
+    // Cells copied from a spreadsheet arrive separated by tabs.
+    await page.keyboard.insertText(
+      'Name\tLength\tWidth\tQuantity\tFollows Grain\nSide\t720\t56,5 cm\t2\tyes\nBack\t700\twide\t1\t\n',
+    );
+    await dialog.getByRole('button', { name: 'Import' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(importButton).toBeFocused();
+    const side = cutList.getByRole('group', { name: 'Part 1' });
+    const back = cutList.getByRole('group', { name: 'Part 2' });
+    await expect(cutList.getByRole('group')).toHaveCount(2);
+    await expect(side.getByLabel('Name (optional)')).toHaveValue('Side');
+    await expect(side.getByLabel('Length')).toHaveValue('720');
+    await expect(side.getByLabel('Width')).toHaveValue('56,5 cm');
+    // A decimal comma reads as typed: no error.
+    await expect(side.getByLabel('Width')).not.toHaveAttribute('aria-invalid');
+    await expect(side.getByLabel('Quantity')).toHaveValue('2');
+    await expect(side.getByRole('checkbox', { name: 'Follows Grain' })).toBeChecked();
+    await expect(back.getByLabel('Name (optional)')).toHaveValue('Back');
+    await expect(back.getByRole('checkbox', { name: 'Follows Grain' })).not.toBeChecked();
+    // A cell that cannot be read is imported as is and shows its error.
+    await expect(back.getByLabel('Width')).toHaveValue('wide');
+    await expect(back.getByLabel('Width')).toHaveAccessibleDescription(
+      /That width can't be read\./,
+    );
+    const notifications = page.getByRole('region', { name: 'Notifications' });
+    await expect(notifications.getByRole('listitem')).toHaveCount(1);
+    await expect(notifications.getByRole('listitem')).toContainText('Cut List imported');
+    await expect(notifications.getByRole('listitem')).toContainText(
+      '2 Parts imported. Check the ones marked.',
+    );
+    // Saved in the browser like any other change.
+    await page.reload();
+    await expect(side.getByLabel('Width')).toHaveValue('56,5 cm');
+  });
+
+  test('over a Cut List with entries, the dialog warns, and cancelling keeps the Cut List', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+    const part1 = cutList.getByRole('group', { name: 'Part 1' });
+    await part1.getByLabel('Length').fill('720');
+    const importButton = cutList.getByRole('button', { name: 'Import' });
+
+    await importButton.click();
+    const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+    await expect(dialog).toHaveAccessibleDescription(
+      'It replaces the 1 Parts in your Cut List. This cannot be undone.',
+    );
+    await page.keyboard.insertText('Name\tLength\nshelf\t600');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(importButton).toBeFocused();
+    await expect(part1.getByLabel('Length')).toHaveValue('720');
+    await expect(cutList.getByRole('group')).toHaveCount(1);
+
+    // Escape changes nothing either.
+    await importButton.click();
+    // It opens on the next render: wait for it before typing.
+    await expect(dialog.getByLabel('Cells from a spreadsheet or a CSV file')).toBeFocused();
+    await page.keyboard.insertText('Name\tLength\nshelf\t600');
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(part1.getByLabel('Length')).toHaveValue('720');
+  });
+
+  test('unreadable text stays in the field, which shows why and takes focus', async ({ page }) => {
+    await page.goto('/cut-optimizer');
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+
+    await cutList.getByRole('button', { name: 'Import' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+    const field = dialog.getByLabel('Cells from a spreadsheet or a CSV file');
+    await field.fill('Name,Quantity\nshelf,2');
+    await dialog.getByRole('button', { name: 'Import' }).click();
+
+    await expect(dialog).toBeVisible();
+    await expect(field).toBeFocused();
+    await expect(field).toHaveValue('Name,Quantity\nshelf,2');
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAccessibleDescription(
+      "Couldn't read a Cut List: it needs a Length column and at least one row.",
+    );
+    await expect(dialog.getByRole('alert')).toHaveText(
+      "Couldn't read a Cut List: it needs a Length column and at least one row.",
+    );
   });
 });

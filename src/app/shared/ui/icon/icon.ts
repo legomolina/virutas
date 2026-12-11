@@ -26,6 +26,7 @@ import {
   SlidersHorizontal,
   SquarePlus,
   TriangleExclamationPoint,
+  Upload,
   X,
 } from 'lucide';
 
@@ -51,6 +52,7 @@ const LUCIDE_ICONS = {
   'sliders-horizontal': SlidersHorizontal,
   'square-plus': SquarePlus,
   'triangle-exclamation-point': TriangleExclamationPoint,
+  'upload': Upload,
   'x': X,
 } satisfies Record<string, IconNode>;
 

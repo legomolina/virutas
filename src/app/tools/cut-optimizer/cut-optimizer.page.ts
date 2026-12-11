@@ -27,6 +27,7 @@ import { ConfirmService } from '../../shared/ui/confirm-dialog/confirm';
 import { SegmentedControl } from '../../shared/ui/segmented-control/segmented-control';
 import { CutListSection } from './components/cut-list-section/cut-list-section';
 import { CuttingPlanView } from './components/cutting-plan/cutting-plan';
+import { ImportCutListDialog } from './components/import-cut-list-dialog/import-cut-list-dialog';
 import { JobSettingsSection } from './components/job-settings-section/job-settings-section';
 import { SheetCutListSection } from './components/sheet-cut-list-section/sheet-cut-list-section';
 import { SheetStockSection } from './components/sheet-stock-section/sheet-stock-section';
@@ -55,6 +56,9 @@ interface JobLinkSource {
 
 /** The key of the Share toast: pressing Share again replaces it instead of stacking another. */
 const SHARE_TOAST_KEY = 'cut-optimizer-share';
+
+/** The key of the Import toast: importing again replaces it instead of stacking another. */
+const IMPORT_TOAST_KEY = 'cut-optimizer-import';
 
 /** The Share toast once the Job Link is copied, or when it could not be. */
 const SHARE_TOASTS: Readonly<Record<'copied' | 'copyFailed', NewToast>> = {
@@ -87,6 +91,7 @@ const SHARE_TOASTS: Readonly<Record<'copied' | 'copyFailed', NewToast>> = {
     JobSettingsSection,
     CuttingPlanView,
     SheetCuttingPlanView,
+    ImportCutListDialog,
   ],
   templateUrl: './cut-optimizer.page.html',
   styleUrl: './cut-optimizer.page.css',
@@ -110,6 +115,7 @@ export default class CutOptimizerPage {
 
   private readonly cuttingPlan = viewChild(CuttingPlanView);
   private readonly sheetCuttingPlan = viewChild(SheetCuttingPlanView);
+  private readonly importDialog = viewChild.required(ImportCutListDialog);
 
   private readonly cuttingTypeControl = viewChild.required<SegmentedControl<CuttingType>>(
     SegmentedControl<CuttingType>,
@@ -190,6 +196,9 @@ export default class CutOptimizerPage {
    * again meanwhile), `failed` when the last one could not be built.
    */
   protected readonly generation = signal<'idle' | 'building' | 'failed'>('idle');
+
+  /** Whether the Import dialog of the Cut List is open. */
+  protected readonly importing = signal(false);
 
   /** The messages that explain the Generate action: why it is blocked, or that it failed. */
   protected readonly generateDescription = computed(() => {
@@ -346,6 +355,31 @@ export default class CutOptimizerPage {
     link.download = file.fileName;
     link.click();
     URL.revokeObjectURL(url);
+  }
+
+  /**
+   * Import: replaces the Cut List with the one read from `text`, closes the Import dialog (focus
+   * goes back to Import) and says how many Parts came in, and to check the marked ones when any
+   * has an error. Unreadable text changes nothing, and the dialog's field shows why.
+   */
+  protected importCutList(text: string): void {
+    const result = this.job.importCutList(text);
+    if (result.state === 'unreadable') {
+      this.importDialog().showUnreadable();
+      return;
+    }
+    this.importing.set(false);
+    this.toasts.show({
+      key: IMPORT_TOAST_KEY,
+      variant: 'success',
+      title: { key: 'cutListImport.title' },
+      description: {
+        key: result.withErrors
+          ? 'cutListImport.descriptionWithErrors'
+          : 'cutListImport.description',
+        params: { n: result.entries },
+      },
+    });
   }
 
   /** The Job Link data of the Job in progress: the one written ahead, unless the Job changed since. */

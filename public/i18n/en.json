@@ -116,6 +116,11 @@
       "description": "Your browser didn't allow it. Try Share again."
     }
   },
+  "cutListImport": {
+    "title": "Cut List imported",
+    "description": "{{ n }} Parts imported.",
+    "descriptionWithErrors": "{{ n }} Parts imported. Check the ones marked."
+  },
   "settings": {
     "title": "Settings",
     "description": "Choose the Unit System, Imperial precision, language and defaults the Tools start with.",

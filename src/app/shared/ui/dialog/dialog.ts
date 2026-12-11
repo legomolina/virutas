@@ -59,6 +59,9 @@ export class Dialog {
   /** Set for a dialog that needs an answer (a destructive confirmation): it gets `role="alertdialog"`. */
   readonly alert = input(false);
 
+  /** The id of an element in its body that describes it, such as a warning; none when unset. */
+  readonly describedBy = input<string>();
+
   /** Whether the dialog is open. */
   readonly open = model(false);
 

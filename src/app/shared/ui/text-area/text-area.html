@@ -1,0 +1,18 @@
+<label [for]="name()">{{ label() }}</label>
+<textarea
+  #textarea
+  [id]="name()"
+  rows="8"
+  spellcheck="false"
+  autocapitalize="off"
+  autocomplete="off"
+  [attr.aria-invalid]="error() ? 'true' : null"
+  [attr.aria-describedby]="describedBy()"
+  [value]="value()"
+  (input)="value.set(textarea.value)"
+></textarea>
+@if (error(); as error) {
+  <p role="alert" [id]="errorId()">{{ error }}</p>
+} @else if (hint(); as hint) {
+  <p [id]="hintId()">{{ hint }}</p>
+}

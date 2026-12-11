@@ -90,14 +90,14 @@ function stubDialogApi(): () => void {
   };
 }
 
-/** The open confirmation, if any. */
+/** The open dialog, if any: a confirmation or the Import dialog. */
 function dialog(): HTMLDialogElement | null {
-  return document.querySelector('dialog');
+  return document.querySelector('dialog[open]');
 }
 
-/** Answers the open confirmation with the button labelled `label`. */
+/** Answers the open dialog with the button labelled `label`. */
 async function answer(fixture: ComponentFixture<CutOptimizerPage>, label: string): Promise<void> {
-  const match = [...document.querySelectorAll('dialog button')].find(
+  const match = [...document.querySelectorAll('dialog[open] button')].find(
     (candidate) => candidate.textContent.trim() === label,
   );
   if (!(match instanceof HTMLButtonElement)) {
@@ -3071,6 +3071,416 @@ describe('CutOptimizerPage', () => {
 
       expect(exportButton(fixture).disabled).toBe(false);
       await expectNoAxeViolations(root(fixture));
+    });
+  });
+
+  describe('Import', () => {
+    let restoreDialogApi: () => void;
+
+    beforeEach(() => {
+      restoreDialogApi = stubDialogApi();
+    });
+
+    afterEach(() => {
+      // An Import dialog left open would stay open in the next test.
+      dialog()?.close();
+      restoreDialogApi();
+    });
+
+    const linearJob = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'linear',
+      stock: [{ length: '2400', quantity: '' }],
+      cutList: [
+        { name: 'leg', length: '720', quantity: '4' },
+        { name: '', length: '', quantity: '' },
+        { name: 'rail', length: '600', quantity: '2' },
+      ],
+      jobSettings: { kerf: '4' },
+      strategy: 'largest-offcut',
+      cuttingPlanUpToDate: false,
+    } as const;
+
+    const sheetJob = {
+      version: 1,
+      unitSystem: 'metric',
+      cuttingType: 'sheet',
+      stock: [{ length: '2440', width: '1220', quantity: '1' }],
+      cutList: [{ name: '', length: '', width: '', quantity: '', followsGrain: false }],
+      jobSettings: {},
+      strategy: 'fewest-stock',
+      cuttingPlanUpToDate: false,
+    } as const;
+
+    /** The actions of the Cut List section, in order. */
+    function cutListActions(fixture: ComponentFixture<CutOptimizerPage>): string[] {
+      return [...root(fixture).querySelectorAll('#cut-list > div > button')].map((b) =>
+        b.textContent.trim(),
+      );
+    }
+
+    /** The Import action of the Cut List section. */
+    function importButton(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      name = 'Import',
+    ): HTMLButtonElement {
+      return button(root(fixture).querySelector<HTMLElement>('#cut-list')!, name);
+    }
+
+    /** The open Import dialog. */
+    function importDialog(): HTMLDialogElement {
+      const open = dialog();
+      if (!open) {
+        throw new Error('No open dialog.');
+      }
+      return open;
+    }
+
+    /** The field of the open Import dialog. */
+    function cells(): HTMLTextAreaElement {
+      const found = importDialog().querySelector('textarea');
+      if (!found) {
+        throw new Error('No field in the dialog.');
+      }
+      return found;
+    }
+
+    /** Opens the Import dialog from its action, as the woodworker does. */
+    async function openImport(
+      fixture: ComponentFixture<CutOptimizerPage>,
+      name = 'Import',
+    ): Promise<void> {
+      const action = importButton(fixture, name);
+      action.focus();
+      await press(fixture, action);
+    }
+
+    /** Pastes `text` into the field of the open Import dialog. */
+    async function paste(fixture: ComponentFixture<CutOptimizerPage>, text: string): Promise<void> {
+      cells().value = text;
+      cells().dispatchEvent(new Event('input'));
+      await fixture.whenStable();
+    }
+
+    /** The title and description of each open toast, in the active language. */
+    function toastTexts(): string[] {
+      const transloco = TestBed.inject(TranslocoService);
+      return TestBed.inject(ToastStore)
+        .toasts()
+        .flatMap((toast) => [toast.title, ...(toast.description ? [toast.description] : [])])
+        .map((text) => transloco.translate(text.key, text.params));
+    }
+
+    /** The texts the dialog or the field is described by. */
+    function describedBy(element: Element): string[] {
+      return (element.getAttribute('aria-describedby') ?? '')
+        .split(' ')
+        .filter((id) => id !== '')
+        .map((id) => document.getElementById(id)?.textContent.trim() ?? '');
+    }
+
+    it('sits before Export in the Cut List section, enabled with an empty Cut List', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+
+      expect(cutListActions(fixture)).toEqual(['Import', 'Export']);
+      expect(importButton(fixture).disabled).toBe(false);
+    });
+
+    it('sits before Export in a Sheet Job too', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(sheetJob));
+
+      expect(cutListActions(fixture)).toEqual(['Import', 'Export']);
+    });
+
+    it('opens the Import Cut List dialog with focus in its field, labelled and hinted', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+
+      await openImport(fixture);
+
+      expect({
+        heading: importDialog().querySelector('h2')?.textContent.trim(),
+        role: importDialog().getAttribute('role'),
+        label: [...cells().labels].map((label) => label.textContent.trim()),
+        hint: describedBy(cells()),
+        description: importDialog().hasAttribute('aria-describedby'),
+        focused: document.activeElement === cells(),
+        value: cells().value,
+      }).toEqual({
+        heading: 'Import Cut List',
+        role: null,
+        label: ['Cells from a spreadsheet or a CSV file'],
+        hint: ['Paste them with their header row: Name, Length, Quantity.'],
+        description: false,
+        focused: true,
+        value: '',
+      });
+    });
+
+    it('hints the Sheet columns in a Sheet Job', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(sheetJob));
+
+      await openImport(fixture);
+
+      expect(describedBy(cells())).toEqual([
+        'Paste them with their header row: Name, Length, Width, Quantity, Follows Grain.',
+      ]);
+    });
+
+    it('disables Import while the field is empty, and makes it primary with an empty Cut List', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      expect(button(importDialog(), 'Import').disabled).toBe(true);
+
+      await paste(fixture, '  \n');
+      expect(button(importDialog(), 'Import').disabled).toBe(true);
+
+      await paste(fixture, 'Shelf\t600');
+      expect(button(importDialog(), 'Import').disabled).toBe(false);
+      expect(button(importDialog(), 'Import').getAttribute('variant')).toBe('primary');
+    });
+
+    it('warns that it replaces the Parts of a Cut List with entries, with a danger Import', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+
+      await openImport(fixture);
+
+      expect(describedBy(importDialog())).toEqual([
+        'It replaces the 2 Parts in your Cut List. This cannot be undone.',
+      ]);
+      expect(button(importDialog(), 'Import').getAttribute('variant')).toBe('danger');
+    });
+
+    it('replaces an empty Cut List, closes, gives focus back to Import and says so', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+
+      await paste(fixture, 'Name\tLength\tQuantity\nleg\t720\t4\nrail\t60 cm\t2\n');
+      await answer(fixture, 'Import');
+
+      expect(shownParts(fixture)).toEqual([
+        ['Part 1', 'leg', '720', '4'],
+        ['Part 2', 'rail', '60 cm', '2'],
+      ]);
+      expect(dialog()).toBeNull();
+      expect(document.activeElement).toBe(importButton(fixture));
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([
+        expect.objectContaining({
+          variant: 'success',
+          title: { key: 'cutListImport.title' },
+          description: { key: 'cutListImport.description', params: { n: 2 } },
+        }),
+      ]);
+      expect(toastTexts()).toEqual(['Cut List imported', '2 Parts imported.']);
+    });
+
+    it('replaces a Cut List with entries, and leaves the Stock and job settings alone', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      await openImport(fixture);
+
+      await paste(fixture, 'Nombre;Longitud;Anchura;Cantidad\nbalda;2,5 cm;30;3');
+      await answer(fixture, 'Import');
+
+      expect(shownParts(fixture)).toEqual([['Part 1', 'balda', '2,5 cm', '3']]);
+      expect(shownStock(fixture)).toEqual([['Stock 1', '2400', '']]);
+      expect(shownJobSettings(fixture)[0]).toBe('4');
+    });
+
+    it('replaces a Sheet Cut List', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(sheetJob));
+      await openImport(fixture);
+
+      await paste(fixture, 'Side\t720\t560\t2\tyes');
+      await answer(fixture, 'Import');
+
+      expect(shownParts(fixture)).toEqual([['Part 1', 'Side', '720', '560', '2', 'on']]);
+      expect(field(part(fixture, 'Part 1'), 'Follows Grain').checked).toBe(true);
+    });
+
+    it('says to check the entries marked when any has an error, and marks them', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+
+      await paste(fixture, 'Name,Length,Quantity\nleg,long,4\nrail,600,2');
+      await answer(fixture, 'Import');
+
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([
+        expect.objectContaining({
+          variant: 'success',
+          title: { key: 'cutListImport.title' },
+          description: { key: 'cutListImport.descriptionWithErrors', params: { n: 2 } },
+        }),
+      ]);
+      expect(toastTexts()).toEqual([
+        'Cut List imported',
+        '2 Parts imported. Check the ones marked.',
+      ]);
+      expect(alerts(fixture)).toEqual([
+        'That length can\'t be read. Try something like 2400, 94 1/2" or 2400 mm.',
+      ]);
+    });
+
+    it('makes the Cutting Plan out of date', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      await press(fixture, generateButton(fixture));
+      await openImport(fixture);
+
+      expect(textOf(plan(fixture))).not.toContain('Out of date.');
+
+      await paste(fixture, 'Name,Length\nleg,700');
+      await answer(fixture, 'Import');
+
+      expect(textOf(plan(fixture))).toContain('Out of date.');
+    });
+
+    it('says in Spanish how many Parts came in', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(), (settings) => {
+        settings.setLanguage('es');
+      });
+      await openImport(fixture, 'Importar');
+
+      await paste(fixture, 'Nombre;Longitud\nbalda;abc\nlistón;600');
+      await answer(fixture, 'Importar');
+
+      expect(toastTexts()).toEqual([
+        'Lista de piezas importada',
+        'Se importaron 2 piezas. Revisa las marcadas.',
+      ]);
+    });
+
+    it.each<[string, () => void]>([
+      [
+        'Cancel',
+        (): void => {
+          button(importDialog(), 'Cancel').click();
+        },
+      ],
+      [
+        'the close button',
+        (): void => {
+          button(importDialog(), 'Close').click();
+        },
+      ],
+      [
+        // jsdom has no Escape handling: this is the native close Escape triggers (e2e presses it).
+        'the native close that Escape triggers',
+        (): void => {
+          importDialog().close();
+        },
+      ],
+    ])('changes nothing when closed with %s', async (_, close) => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      const before = TestBed.inject(CutOptimizerStore).jobToSave();
+      await openImport(fixture);
+      await paste(fixture, 'Name,Length\nshelf,300');
+
+      close();
+      await fixture.whenStable();
+
+      expect(dialog()).toBeNull();
+      expect(TestBed.inject(CutOptimizerStore).jobToSave()).toBe(before);
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
+      expect(document.activeElement).toBe(importButton(fixture));
+    });
+
+    it('opens again with an empty field after an import', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      await paste(fixture, 'Name,Length\nshelf,600');
+      await answer(fixture, 'Import');
+
+      await openImport(fixture);
+
+      expect(cells().value).toBe('');
+      expect(button(importDialog(), 'Import').disabled).toBe(true);
+    });
+
+    it('opens again with an empty field after being closed', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      await paste(fixture, 'Name\nshelf');
+      await answer(fixture, 'Import');
+      await answer(fixture, 'Cancel');
+
+      await openImport(fixture);
+
+      expect(cells().value).toBe('');
+      expect(cells().hasAttribute('aria-invalid')).toBe(false);
+    });
+
+    it('keeps unreadable text, shows why on the field, moves focus to it and changes nothing', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      const before = TestBed.inject(CutOptimizerStore).jobToSave();
+      await openImport(fixture);
+      await paste(fixture, 'Name,Quantity\nshelf,2');
+
+      await answer(fixture, 'Import');
+
+      expect({
+        open: dialog() !== null,
+        value: cells().value,
+        invalid: cells().getAttribute('aria-invalid'),
+        description: describedBy(cells()),
+        focused: document.activeElement === cells(),
+      }).toEqual({
+        open: true,
+        value: 'Name,Quantity\nshelf,2',
+        invalid: 'true',
+        description: ["Couldn't read a Cut List: it needs a Length column and at least one row."],
+        focused: true,
+      });
+      expect(TestBed.inject(CutOptimizerStore).jobToSave()).toBe(before);
+      expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
+    });
+
+    it('says a Sheet Cut List needs a Width column too', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(sheetJob));
+      await openImport(fixture);
+      await paste(fixture, 'Name,Length\nshelf,600');
+
+      await answer(fixture, 'Import');
+
+      expect(describedBy(cells())).toEqual([
+        "Couldn't read a Cut List: it needs a Length column, a Width column and at least one row.",
+      ]);
+    });
+
+    it('is in Spanish', async () => {
+      const { fixture } = await openAt(
+        '/cut-optimizer',
+        new FakeJobStorage(linearJob),
+        (settings) => {
+          settings.setLanguage('es');
+        },
+      );
+
+      await openImport(fixture, 'Importar');
+
+      expect({
+        heading: importDialog().querySelector('h2')?.textContent.trim(),
+        label: [...cells().labels].map((label) => label.textContent.trim()),
+        hint: describedBy(cells()),
+        description: describedBy(importDialog()),
+        actions: [...importDialog().querySelectorAll('footer button')].map((b) =>
+          b.textContent.trim(),
+        ),
+      }).toEqual({
+        heading: 'Importar lista de piezas',
+        label: ['Celdas de una hoja de cálculo o un archivo CSV'],
+        hint: ['Pégalas con su fila de títulos: Nombre, Longitud, Cantidad.'],
+        description: ['Sustituye las 2 piezas de tu lista. No se puede deshacer.'],
+        actions: ['Cancelar', 'Importar'],
+      });
+    });
+
+    it('has no accessibility violations with the dialog open, warning and showing an error', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(linearJob));
+      await openImport(fixture);
+      await paste(fixture, 'Name\nshelf');
+      await answer(fixture, 'Import');
+
+      expect(cells().getAttribute('aria-invalid')).toBe('true');
+      await expectNoAxeViolations(document.body);
     });
   });
 

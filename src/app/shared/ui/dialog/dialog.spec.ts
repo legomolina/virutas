@@ -11,8 +11,13 @@ import { Dialog } from './dialog';
   imports: [Dialog],
   template: `
     <button type="button" (click)="open.set(true)">Reset all settings</button>
-    <wt-dialog [heading]="heading()" [alert]="alert()" [(open)]="open">
-      <p>Your Settings go back to their defaults.</p>
+    <wt-dialog
+      [heading]="heading()"
+      [alert]="alert()"
+      [describedBy]="describedBy()"
+      [(open)]="open"
+    >
+      <p id="reset-note">Your Settings go back to their defaults.</p>
       <button dialog-action type="button" (click)="open.set(false)">Cancel</button>
       <button dialog-action type="button">Reset</button>
     </wt-dialog>
@@ -23,6 +28,7 @@ class Host {
   readonly open = signal(false);
   readonly heading = signal('Reset all settings?');
   readonly alert = signal(false);
+  readonly describedBy = signal<string | undefined>(undefined);
   readonly dialog = viewChild.required(Dialog);
 }
 
@@ -287,6 +293,26 @@ describe('Dialog', () => {
     await fixture.whenStable();
 
     expect(dialog(root).getAttribute('role')).toBe('alertdialog');
+  });
+
+  it('has no description unless it is given one', async () => {
+    const { root } = await render();
+
+    expect(dialog(root).hasAttribute('aria-describedby')).toBe(false);
+  });
+
+  it('is described by the element it is given, and by none once that is unset', async () => {
+    const { fixture, root } = await render();
+
+    fixture.componentInstance.describedBy.set('reset-note');
+    await fixture.whenStable();
+    expect(referencedText(dialog(root), 'aria-describedby')).toBe(
+      'Your Settings go back to their defaults.',
+    );
+
+    fixture.componentInstance.describedBy.set(undefined);
+    await fixture.whenStable();
+    expect(dialog(root).hasAttribute('aria-describedby')).toBe(false);
   });
 
   it('has no axe violations while open', async () => {
