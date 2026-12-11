@@ -88,9 +88,9 @@ export class ImportCutListDialog {
     }
     try {
       const bytes = await file.arrayBuffer();
+      // The decoder drops a leading byte order mark.
       const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
       this.unreadable.set(false);
-      // The decoder drops a leading byte order mark.
       this.text.set(content);
       this.field().focus();
     } catch {

@@ -3476,8 +3476,15 @@ describe('CutOptimizerPage', () => {
         icon: choose.querySelector('wt-icon') !== null,
         variant: choose.getAttribute('variant'),
         accept: picker.accept,
+        hidden: picker.hidden,
         opened: opened.mock.calls.length,
-      }).toEqual({ icon: false, variant: 'secondary', accept: '.csv,text/csv', opened: 1 });
+      }).toEqual({
+        icon: false,
+        variant: 'secondary',
+        accept: '.csv,text/csv',
+        hidden: true,
+        opened: 1,
+      });
     });
 
     it("puts the chosen file's text in the field, dropping a byte order mark, and imports nothing", async () => {
@@ -3559,7 +3566,9 @@ describe('CutOptimizerPage', () => {
         actions: [...importDialog().querySelectorAll('footer button')].map((b) =>
           b.textContent.trim(),
         ),
+        chooseFile: button(importDialog(), 'Elegir archivo CSV').textContent.trim(),
       }).toEqual({
+        chooseFile: 'Elegir archivo CSV',
         heading: 'Importar lista de piezas',
         label: ['Celdas de una hoja de cálculo o un archivo CSV'],
         hint: ['Pégalas con su fila de títulos: Nombre, Longitud, Cantidad.'],
