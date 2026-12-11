@@ -1,4 +1,5 @@
-@let replacesEntries = replaced() > 0;
+@let replacesEntries = replacedEntryCount() > 0;
+@let errorKey = this.errorKey();
 <wt-dialog
   [heading]="'cutOptimizer.importCutList.heading' | transloco"
   [describedBy]="replacesEntries ? 'import-cut-list-replaces' : undefined"
@@ -7,23 +8,13 @@
   <wt-text-area
     name="import-cut-list-cells"
     [label]="'cutOptimizer.importCutList.field.label' | transloco"
-    [hint]="
-      sheet()
-        ? ('cutOptimizer.importCutList.field.sheetHint' | transloco)
-        : ('cutOptimizer.importCutList.field.hint' | transloco)
-    "
-    [error]="
-      !unreadable()
-        ? undefined
-        : sheet()
-          ? ('cutOptimizer.importCutList.sheetUnreadable' | transloco)
-          : ('cutOptimizer.importCutList.unreadable' | transloco)
-    "
+    [hint]="hintKey() | transloco"
+    [error]="errorKey === undefined ? undefined : (errorKey | transloco)"
     [(value)]="text"
   />
   @if (replacesEntries) {
     <p id="import-cut-list-replaces">
-      {{ 'cutOptimizer.importCutList.replaces' | transloco: { n: replaced() } }}
+      {{ 'cutOptimizer.importCutList.replaces' | transloco: { n: replacedEntryCount() } }}
     </p>
   }
   <button wt-button dialog-action type="button" (click)="open.set(false)">
@@ -35,7 +26,7 @@
     type="button"
     [variant]="replacesEntries ? 'danger' : 'primary'"
     [disabled]="empty()"
-    (click)="import()"
+    (click)="importRequested.emit(text())"
   >
     {{ 'cutOptimizer.importCutList.action' | transloco }}
   </button>

@@ -95,7 +95,12 @@
   />
 }
 
-<wt-import-cut-list-dialog [(open)]="importing" />
+<wt-import-cut-list-dialog
+  [(open)]="importing"
+  [cuttingType]="job.cuttingType()"
+  [replacedEntryCount]="job.cutListEntryCount()"
+  (importRequested)="importCutList($event)"
+/>
 
 <wt-job-settings-section
   [cuttingType]="job.cuttingType()"

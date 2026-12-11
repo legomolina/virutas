@@ -590,7 +590,7 @@ describe('CutOptimizerStore', () => {
   describe('Cut List entries', () => {
     it('counts the entries of the Linear Cut List that are not blank', () => {
       const store = TestBed.inject(CutOptimizerStore);
-      expect(store.cutListEntries()).toBe(0);
+      expect(store.cutListEntryCount()).toBe(0);
 
       store.setCutList([
         { id: 1, name: 'leg', length: '', quantity: '' },
@@ -598,7 +598,7 @@ describe('CutOptimizerStore', () => {
         { id: 3, name: '', length: 'abc', quantity: '' },
       ]);
 
-      expect(store.cutListEntries()).toBe(2);
+      expect(store.cutListEntryCount()).toBe(2);
     });
 
     it('counts the entries of the Sheet Cut List in a Sheet Job, not of the Linear one', () => {
@@ -612,7 +612,7 @@ describe('CutOptimizerStore', () => {
         { id: 2, name: '', length: '', width: '300', quantity: '', followsGrain: false },
       ]);
 
-      expect(store.cutListEntries()).toBe(1);
+      expect(store.cutListEntryCount()).toBe(1);
     });
   });
 
@@ -624,6 +624,8 @@ describe('CutOptimizerStore', () => {
         { id: 7, name: 'older', length: '200', quantity: '1' },
       ]);
 
+      const sheet = store.sheetCutList();
+
       const result = store.importCutList('Name\tLength\tQuantity\nleg\t720\t4\nrail\t60 cm\t');
 
       expect(result).toEqual({ state: 'imported', entries: 2, withErrors: false });
@@ -631,6 +633,17 @@ describe('CutOptimizerStore', () => {
         { id: 1, name: 'leg', length: '720', quantity: '4' },
         { id: 2, name: 'rail', length: '60 cm', quantity: '' },
       ]);
+      expect(store.sheetCutList()).toBe(sheet);
+    });
+
+    it('reads decimal commas as typed, without errors', () => {
+      const store = TestBed.inject(CutOptimizerStore);
+
+      expect(store.importCutList('Nombre;Longitud\nbalda;2,5\nlistón;72,5 cm')).toEqual({
+        state: 'imported',
+        entries: 2,
+        withErrors: false,
+      });
     });
 
     it('replaces the Sheet Cut List in a Sheet Job and leaves the Linear one alone', () => {
@@ -649,15 +662,15 @@ describe('CutOptimizerStore', () => {
     });
 
     it.each([
-      ['a Length that cannot be read', 'Name,Length\nleg,abc'],
-      ['a Length that is not positive', 'Name,Length\nleg,0'],
-      ['a quantity that is not a whole number', 'Name,Length,Quantity\nleg,720,1.5'],
-    ])('says when an imported Linear entry has %s', (_, text) => {
+      ['a Length that cannot be read', 'Name,Length\nrail,600\nleg,abc'],
+      ['a Length that is not positive', 'Name,Length\nleg,0\nrail,600'],
+      ['a quantity that is not a whole number', 'Name,Length,Quantity\nrail,600,1\nleg,720,1.5'],
+    ])('says when one imported Linear entry has %s', (_, text) => {
       const store = TestBed.inject(CutOptimizerStore);
 
       expect(store.importCutList(text)).toEqual({
         state: 'imported',
-        entries: 1,
+        entries: 2,
         withErrors: true,
       });
     });
@@ -673,19 +686,35 @@ describe('CutOptimizerStore', () => {
       });
     });
 
-    it('reads lengths in the current Unit System', () => {
+    it.each([
+      ['imperial', false],
+      ['metric', true],
+    ] as const)('reads lengths in the current Unit System: %s', (unitSystem, withErrors) => {
       const store = TestBed.inject(CutOptimizerStore);
-      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      TestBed.inject(SettingsStore).setUnitSystem(unitSystem);
 
-      expect(store.importCutList('Name,Length\nleg,"3 1/2"\nrail,1/0')).toEqual({
+      // A bare fraction is inches in Imperial and cannot be read in Metric.
+      expect(store.importCutList('Name,Length\nleg,3 1/2')).toEqual({
         state: 'imported',
-        entries: 2,
-        withErrors: true,
+        entries: 1,
+        withErrors,
       });
-      expect(store.cutList()).toEqual([
-        { id: 1, name: 'leg', length: '3 1/2', quantity: '1' },
-        { id: 2, name: 'rail', length: '1/0', quantity: '1' },
-      ]);
+      expect(store.cutList()).toEqual([{ id: 1, name: 'leg', length: '3 1/2', quantity: '1' }]);
+    });
+
+    it.each([
+      ['imperial', false],
+      ['metric', true],
+    ] as const)('reads Sheet Widths in the current Unit System: %s', (unitSystem, withErrors) => {
+      const store = TestBed.inject(CutOptimizerStore);
+      TestBed.inject(SettingsStore).setUnitSystem(unitSystem);
+      store.startJob('sheet');
+
+      expect(store.importCutList('Name,Length,Width\nside,720 mm,1/2')).toEqual({
+        state: 'imported',
+        entries: 1,
+        withErrors,
+      });
     });
 
     it.each([

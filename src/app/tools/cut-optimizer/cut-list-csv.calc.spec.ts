@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { CutListEntryTexts, TypedCutListEntry } from './cut-list-entry.calc';
 import { readCutListCsv, readSheetCutListCsv, writeCutListCsv } from './cut-list-csv.calc';
 import type { SheetCutListEntryTexts, TypedSheetCutListEntry } from './sheet-cut-list-entry.calc';
-import { isBlank } from './typed-entry.calc';
 
 const BOM = '﻿';
 
@@ -253,6 +252,16 @@ describe('readCutListCsv, quoting (RFC 4180)', () => {
     ]);
   });
 
+  it('reads a doubled quote at the end of a quoted field', () => {
+    expect(readCutListCsv('Name,Length\n"x""",600')).toEqual([read('x"', '600', '1')]);
+  });
+
+  it('reads a quoted field that never closes to the end of the text', () => {
+    expect(readCutListCsv('Length,Name\n600,"shelf\nleg,700')).toEqual([
+      read('shelf\nleg,700', '600', '1'),
+    ]);
+  });
+
   it('keeps a quote inside an unquoted field, as in inches', () => {
     expect(readCutListCsv('Shelf\t3 1/2"\t2')).toEqual([read('Shelf', '3 1/2"', '2')]);
   });
@@ -490,20 +499,25 @@ describe('the Cut List CSV, round trip', () => {
     { id: 3, name: '@back', length: '3\' 4"', width: 'x', quantity: '', followsGrain: false },
   ];
 
-  /** The entries without their ids and blank ones, as an import gives them back. */
-  function typed<T extends { readonly id: number }>(entries: readonly T[]): Omit<T, 'id'>[] {
-    return entries.filter((entry) => !isBlank(entry)).map(({ id: _id, ...texts }) => texts);
-  }
-
   it.each(['en', 'es'] as const)('gives back the same Linear Cut List in %s', (language) => {
     const file = writeCutListCsv({ cuttingType: 'linear', entries: linearEntries, language });
 
-    expect(readCutListCsv(file.content)).toEqual(typed(linearEntries));
+    // The blank entry is left out.
+    expect(readCutListCsv(file.content)).toEqual([
+      read('=leg', '60 cm', '2'),
+      read('rail, long; "top"\nleft', '2,5', ''),
+      read("'+x", '3 1/2"', '-1'),
+      read('abc', 'abc', '4'),
+    ]);
   });
 
   it.each(['en', 'es'] as const)('gives back the same Sheet Cut List in %s', (language) => {
     const file = writeCutListCsv({ cuttingType: 'sheet', entries: sheetEntries, language });
 
-    expect(readSheetCutListCsv(file.content)).toEqual(typed(sheetEntries));
+    // The blank entry, which only Follows Grain, is left out.
+    expect(readSheetCutListCsv(file.content)).toEqual([
+      readSheet('Side', ['720', '560,5', '2'], true),
+      readSheet('@back', ['3\' 4"', 'x', ''], false),
+    ]);
   });
 });

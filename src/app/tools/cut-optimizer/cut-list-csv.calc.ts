@@ -250,9 +250,10 @@ function readTable(text: string, order: readonly Column[]): Table | undefined {
   const firstRow = rows.at(0);
   const header = firstRow === undefined ? undefined : headerColumns(firstRow);
   const dataRows = header === undefined ? rows : rows.slice(1);
-  const width = Math.max(0, ...dataRows.map((row) => row.length));
+  const columnCount = Math.max(0, ...dataRows.map((row) => row.length));
   const columns: ColumnIndexes =
-    header ?? Object.fromEntries(order.slice(0, width).map((column, index) => [column, index]));
+    header ??
+    Object.fromEntries(order.slice(0, columnCount).map((column, index) => [column, index]));
   const readable =
     dataRows.length > 0 &&
     columns.length !== undefined &&

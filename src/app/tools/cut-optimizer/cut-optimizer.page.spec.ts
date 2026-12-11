@@ -3163,6 +3163,15 @@ describe('CutOptimizerPage', () => {
       await fixture.whenStable();
     }
 
+    /** The title and description of each open toast, in the active language. */
+    function toastTexts(): string[] {
+      const transloco = TestBed.inject(TranslocoService);
+      return TestBed.inject(ToastStore)
+        .toasts()
+        .flatMap((toast) => [toast.title, ...(toast.description ? [toast.description] : [])])
+        .map((text) => transloco.translate(text.key, text.params));
+    }
+
     /** The texts the dialog or the field is described by. */
     function describedBy(element: Element): string[] {
       return (element.getAttribute('aria-describedby') ?? '')
@@ -3262,6 +3271,7 @@ describe('CutOptimizerPage', () => {
           description: { key: 'cutListImport.description', params: { n: 2 } },
         }),
       ]);
+      expect(toastTexts()).toEqual(['Cut List imported', '2 Parts imported.']);
     });
 
     it('replaces a Cut List with entries, and leaves the Stock and job settings alone', async () => {
@@ -3301,6 +3311,10 @@ describe('CutOptimizerPage', () => {
           description: { key: 'cutListImport.descriptionWithErrors', params: { n: 2 } },
         }),
       ]);
+      expect(toastTexts()).toEqual([
+        'Cut List imported',
+        '2 Parts imported. Check the ones marked.',
+      ]);
       expect(alerts(fixture)).toEqual([
         'That length can\'t be read. Try something like 2400, 94 1/2" or 2400 mm.',
       ]);
@@ -3311,10 +3325,27 @@ describe('CutOptimizerPage', () => {
       await press(fixture, generateButton(fixture));
       await openImport(fixture);
 
+      expect(textOf(plan(fixture))).not.toContain('Out of date.');
+
       await paste(fixture, 'Name,Length\nleg,700');
       await answer(fixture, 'Import');
 
-      expect(TestBed.inject(CutOptimizerStore).outOfDate()).toBe(true);
+      expect(textOf(plan(fixture))).toContain('Out of date.');
+    });
+
+    it('says in Spanish how many Parts came in', async () => {
+      const { fixture } = await openAt('/cut-optimizer', new FakeJobStorage(), (settings) => {
+        settings.setLanguage('es');
+      });
+      await openImport(fixture, 'Importar');
+
+      await paste(fixture, 'Nombre;Longitud\nbalda;abc\nlistón;600');
+      await answer(fixture, 'Importar');
+
+      expect(toastTexts()).toEqual([
+        'Lista de piezas importada',
+        'Se importaron 2 piezas. Revisa las marcadas.',
+      ]);
     });
 
     it.each<[string, () => void]>([
@@ -3331,8 +3362,8 @@ describe('CutOptimizerPage', () => {
         },
       ],
       [
-        // Escape closes a modal dialog natively.
-        'Escape',
+        // jsdom has no Escape handling: this is the native close Escape triggers (e2e presses it).
+        'the native close that Escape triggers',
         (): void => {
           importDialog().close();
         },
@@ -3350,6 +3381,18 @@ describe('CutOptimizerPage', () => {
       expect(TestBed.inject(CutOptimizerStore).jobToSave()).toBe(before);
       expect(TestBed.inject(ToastStore).toasts()).toEqual([]);
       expect(document.activeElement).toBe(importButton(fixture));
+    });
+
+    it('opens again with an empty field after an import', async () => {
+      const { fixture } = await openAt('/cut-optimizer');
+      await openImport(fixture);
+      await paste(fixture, 'Name,Length\nshelf,600');
+      await answer(fixture, 'Import');
+
+      await openImport(fixture);
+
+      expect(cells().value).toBe('');
+      expect(button(importDialog(), 'Import').disabled).toBe(true);
     });
 
     it('opens again with an empty field after being closed', async () => {

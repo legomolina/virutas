@@ -1504,6 +1504,8 @@ test.describe('importing the Cut List', () => {
     await expect(side.getByLabel('Name (optional)')).toHaveValue('Side');
     await expect(side.getByLabel('Length')).toHaveValue('720');
     await expect(side.getByLabel('Width')).toHaveValue('56,5 cm');
+    // A decimal comma reads as typed: no error.
+    await expect(side.getByLabel('Width')).not.toHaveAttribute('aria-invalid');
     await expect(side.getByLabel('Quantity')).toHaveValue('2');
     await expect(side.getByRole('checkbox', { name: 'Follows Grain' })).toBeChecked();
     await expect(back.getByLabel('Name (optional)')).toHaveValue('Back');

@@ -2,24 +2,23 @@ import {
   afterRenderEffect,
   Component,
   computed,
-  inject,
+  input,
   linkedSignal,
   model,
+  output,
   viewChild,
 } from '@angular/core';
 import { TranslocoPipe } from '@jsverse/transloco';
-import { ToastStore } from '../../../../core/toast/toast-store';
+import type { CuttingType } from '../../../../core/settings/cut-optimizer-defaults.calc';
 import { Button } from '../../../../shared/ui/button/button';
 import { Dialog } from '../../../../shared/ui/dialog/dialog';
 import { TextArea } from '../../../../shared/ui/text-area/text-area';
-import { CutOptimizerStore } from '../../cut-optimizer.store';
 
 /**
  * The Import dialog of the Cut List: the woodworker pastes cells from a spreadsheet, or CSV text,
- * into its field and presses Import to replace the Cut List of the Job with them. When the Cut List
- * has entries, it says how many Parts it replaces and its Import is `danger`: that is the
- * confirmation. Unreadable text stays in the field, which shows why; an import closes it and says
- * so in a toast. Focus starts in the field and goes back to the opener when it closes.
+ * into its field and presses Import, which emits the text for the page to import. When the Cut
+ * List has entries, it says how many Parts an import replaces and its Import is `danger`: that is
+ * the confirmation. Focus starts in the field and goes back to the opener when it closes.
  */
 @Component({
   selector: 'wt-import-cut-list-dialog',
@@ -28,27 +27,47 @@ import { CutOptimizerStore } from '../../cut-optimizer.store';
   styleUrl: './import-cut-list-dialog.css',
 })
 export class ImportCutListDialog {
-  private readonly job = inject(CutOptimizerStore);
-  private readonly toasts = inject(ToastStore);
-
   private readonly field = viewChild.required(TextArea);
 
-  /** Whether the dialog is open. Closing it any way but Import changes nothing. */
+  /** Whether the dialog is open. Closing it any way but an import changes nothing. */
   readonly open = model(false);
+
+  /** The Cutting Type of the Job, whose columns the hint and the error name. */
+  readonly cuttingType = input.required<CuttingType>();
+
+  /** How many entries of the Cut List an import replaces. */
+  readonly replacedEntryCount = input.required<number>();
+
+  /** The woodworker pressed Import with this text in the field. */
+  readonly importRequested = output<string>();
 
   /** What is in the field: empty each time the dialog opens or closes. */
   protected readonly text = linkedSignal({ source: this.open, computation: () => '' });
 
-  /** Whether the last Import found the text unreadable; cleared when the dialog opens or closes. */
-  protected readonly unreadable = linkedSignal({ source: this.open, computation: () => false });
-
-  protected readonly sheet = computed(() => this.job.cuttingType() === 'sheet');
-
-  /** How many entries of the Cut List an import replaces. */
-  protected readonly replaced = this.job.cutListEntries;
+  /**
+   * Whether the text was found unreadable, set by `showUnreadable()` and kept until the next
+   * Import (never checked on every keystroke); cleared when the dialog opens or closes.
+   */
+  private readonly unreadable = linkedSignal({ source: this.open, computation: () => false });
 
   /** Whether the field holds nothing to import. */
   protected readonly empty = computed(() => this.text().trim() === '');
+
+  protected readonly hintKey = computed(() =>
+    this.cuttingType() === 'sheet'
+      ? 'cutOptimizer.importCutList.field.sheetHint'
+      : 'cutOptimizer.importCutList.field.hint',
+  );
+
+  /** The key of the field's error, or none while the text has not been found unreadable. */
+  protected readonly errorKey = computed(() => {
+    if (!this.unreadable()) {
+      return undefined;
+    }
+    return this.cuttingType() === 'sheet'
+      ? 'cutOptimizer.importCutList.sheetUnreadable'
+      : 'cutOptimizer.importCutList.unreadable';
+  });
 
   constructor() {
     // The read phase runs after the dialog opened (its write phase), so this wins over its own
@@ -63,27 +82,11 @@ export class ImportCutListDialog {
   }
 
   /**
-   * Import: replaces the Cut List with the text read, closes the dialog and says how many Parts
-   * came in. Unreadable text keeps the dialog open, with the field marked and focused.
+   * Shows that the text could not be read as a Cut List: the field shows why and takes focus,
+   * with the text kept so it can be fixed.
    */
-  protected import(): void {
-    const result = this.job.importCutList(this.text());
-    if (result.state === 'unreadable') {
-      this.unreadable.set(true);
-      this.field().focus();
-      return;
-    }
-    this.open.set(false);
-    this.toasts.show({
-      key: 'cut-list-import',
-      variant: 'success',
-      title: { key: 'cutListImport.title' },
-      description: {
-        key: result.withErrors
-          ? 'cutListImport.descriptionWithErrors'
-          : 'cutListImport.description',
-        params: { n: result.entries },
-      },
-    });
+  showUnreadable(): void {
+    this.unreadable.set(true);
+    this.field().focus();
   }
 }

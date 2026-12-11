@@ -205,7 +205,7 @@ export class CutOptimizerStore {
   });
 
   /** How many entries of the Cut List of the Job's Cutting Type are not blank. */
-  readonly cutListEntries = computed(() => {
+  readonly cutListEntryCount = computed(() => {
     const entries: readonly object[] =
       this.cuttingTypeState() === 'sheet' ? this.sheetCutListState() : this.cutListState();
     return entries.filter((entry) => !isBlank(entry)).length;
