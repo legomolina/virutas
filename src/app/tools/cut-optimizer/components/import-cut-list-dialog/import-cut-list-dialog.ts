@@ -1,3 +1,4 @@
+import type { ElementRef } from '@angular/core';
 import {
   afterRenderEffect,
   Component,
@@ -28,6 +29,8 @@ import { TextArea } from '../../../../shared/ui/text-area/text-area';
 })
 export class ImportCutListDialog {
   private readonly field = viewChild.required(TextArea);
+
+  private readonly fileInput = viewChild.required<ElementRef<HTMLInputElement>>('fileInput');
 
   /** Whether the dialog is open. Closing it any way but an import changes nothing. */
   readonly open = model(false);
@@ -65,6 +68,34 @@ export class ImportCutListDialog {
         }
       },
     });
+  }
+
+  /** Opens the device's file picker. */
+  protected chooseFile(): void {
+    this.fileInput().nativeElement.click();
+  }
+
+  /**
+   * Puts the text of the chosen file in the field, in place of what it held. A file that is not
+   * UTF-8 text leaves the field as it was and shows its error.
+   */
+  protected async fileChosen(picker: HTMLInputElement): Promise<void> {
+    const file = picker.files?.[0];
+    // Cleared so choosing the same file again still fires `change`.
+    picker.value = '';
+    if (!file) {
+      return;
+    }
+    try {
+      const bytes = await file.arrayBuffer();
+      // The decoder drops a leading byte order mark.
+      const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+      this.unreadable.set(false);
+      this.text.set(content);
+      this.field().focus();
+    } catch {
+      this.showUnreadable();
+    }
   }
 
   /**

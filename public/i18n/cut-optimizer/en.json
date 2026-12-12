@@ -91,6 +91,7 @@
       "sheetHint": "Paste them with their header row: Name, Length, Width, Quantity, Follows Grain."
     },
     "replaces": "It replaces the {{ n }} Parts in your Cut List. This cannot be undone.",
+    "chooseFile": "Choose CSV file",
     "action": "Import",
     "unreadable": "Couldn't read a Cut List: it needs a Length column and at least one row.",
     "sheetUnreadable": "Couldn't read a Cut List: it needs a Length column, a Width column and at least one row."

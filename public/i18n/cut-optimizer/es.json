@@ -91,6 +91,7 @@
       "sheetHint": "Pégalas con su fila de títulos: Nombre, Longitud, Anchura, Cantidad, Sigue la veta."
     },
     "replaces": "Sustituye las {{ n }} piezas de tu lista. No se puede deshacer.",
+    "chooseFile": "Elegir archivo CSV",
     "action": "Importar",
     "unreadable": "No se ha podido leer una lista de piezas: necesita una columna Longitud y al menos una fila.",
     "sheetUnreadable": "No se ha podido leer una lista de piezas: necesita una columna Longitud, una columna Anchura y al menos una fila."

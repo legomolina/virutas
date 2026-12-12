@@ -1469,11 +1469,82 @@ test.describe('exporting the Cut List', () => {
     await expect(part2.getByLabel('Length')).toHaveValue('abc');
     await expect(part2.getByLabel('Quantity')).toHaveValue('');
   });
+
+  test('a file exported by Export, chosen in the Import dialog, imports back into the same Cut List', async ({
+    page,
+  }) => {
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+    await page.goto('/cut-optimizer');
+    const part1 = cutList.getByRole('group', { name: 'Part 1' });
+    await part1.getByLabel('Name (optional)').fill('=leg, "front"');
+    await part1.getByLabel('Length').fill('2,5 cm');
+    await part1.getByLabel('Quantity').fill('2');
+    await cutList.getByRole('button', { name: 'Add Part' }).click();
+    const part2 = cutList.getByRole('group', { name: 'Part 2' });
+    await part2.getByLabel('Name (optional)').fill('rail');
+    await part2.getByLabel('Length').fill('abc');
+    const download = page.waitForEvent('download');
+    await cutList.getByRole('button', { name: 'Export' }).click();
+    const file = await (await download).path();
+
+    await cutList.getByRole('button', { name: 'Import' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+    await dialog.locator('input[type="file"]').setInputFiles(file);
+    await expect(dialog.getByLabel('Cells from a spreadsheet or a CSV file')).toBeFocused();
+    await dialog.getByRole('button', { name: 'Import' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(cutList.getByRole('group')).toHaveCount(2);
+    await expect(part1.getByLabel('Name (optional)')).toHaveValue('=leg, "front"');
+    await expect(part1.getByLabel('Length')).toHaveValue('2,5 cm');
+    await expect(part1.getByLabel('Quantity')).toHaveValue('2');
+    await expect(part2.getByLabel('Name (optional)')).toHaveValue('rail');
+    await expect(part2.getByLabel('Length')).toHaveValue('abc');
+  });
 });
 
 test.describe('importing the Cut List', () => {
   // Metric, so the lengths read in millimetres.
   test.use({ locale: 'en-GB' });
+
+  test('a chosen CSV file fills the field, replacing its text, and imports as a Sheet Cut List', async ({
+    page,
+  }) => {
+    await page.goto('/cut-optimizer');
+    await page.getByRole('radio', { name: 'Sheet' }).check();
+    const cutList = page.getByRole('region', { name: 'Cut List' });
+    await expect(cutList.getByRole('group', { name: 'Part 1' }).getByLabel('Width')).toBeVisible();
+
+    await cutList.getByRole('button', { name: 'Import' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Import Cut List' });
+    const field = dialog.getByLabel('Cells from a spreadsheet or a CSV file');
+    await field.fill('typed text');
+    await expect(dialog.getByRole('button', { name: 'Choose CSV file' })).toBeVisible();
+    await dialog.locator('input[type="file"]').setInputFiles({
+      name: 'parts.csv',
+      mimeType: 'text/csv',
+      buffer: Buffer.from(
+        '﻿Name,Length,Width,Quantity,Follows Grain\nSide,720,560,2,yes\nBack,700,500,1,\n',
+      ),
+    });
+
+    await expect(field).toHaveValue(
+      'Name,Length,Width,Quantity,Follows Grain\nSide,720,560,2,yes\nBack,700,500,1,\n',
+    );
+    await expect(field).toBeFocused();
+    await expect(cutList.getByRole('group', { name: 'Part 2' })).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Import' }).click();
+
+    await expect(dialog).toBeHidden();
+    const side = cutList.getByRole('group', { name: 'Part 1' });
+    await expect(cutList.getByRole('group')).toHaveCount(2);
+    await expect(side.getByLabel('Name (optional)')).toHaveValue('Side');
+    await expect(side.getByLabel('Width')).toHaveValue('560');
+    await expect(side.getByRole('checkbox', { name: 'Follows Grain' })).toBeChecked();
+    await expect(
+      cutList.getByRole('group', { name: 'Part 2' }).getByLabel('Name (optional)'),
+    ).toHaveValue('Back');
+  });
 
   test('pasted cells become the Cut List of a Sheet Job, as if typed, and a toast says so', async ({
     page,
