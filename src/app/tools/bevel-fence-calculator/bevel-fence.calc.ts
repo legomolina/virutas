@@ -1,37 +1,22 @@
-export type ReadBevelAngleError = 'empty' | 'unreadable' | 'out-of-range';
+import { readAngle } from '../../shared/angle/read-angle.calc';
+import type { ReadAngleError, ReadAngleResult } from '../../shared/angle/read-angle.calc';
 
-export type ReadBevelAngleResult =
-  | { readonly ok: true; readonly degrees: number }
-  | { readonly ok: false; readonly error: ReadBevelAngleError };
+export type ReadBevelAngleError = ReadAngleError;
+
+export type ReadBevelAngleResult = ReadAngleResult;
 
 const HALF_TURN_DEGREES = 180;
 
 export const MAXIMUM_BEVEL_ANGLE_DEGREES = 45;
 
-/** Decimal degrees with `.` or `,` as separator and an optional trailing `°`; a sign is read so it can be rejected. */
-const BEVEL_ANGLE = /^(?<sign>-?)\s*(?<value>\d+(?:[.,]\d+)?)\s*°?$/u;
-
-/**
- * Reads a Bevel Angle typed in decimal degrees, from 0° to 45° inclusive. Anything else is a
- * reading error: `empty`, `unreadable` or `out-of-range`.
- */
+/** Reads a Bevel Angle typed in decimal degrees, from 0° to 45° inclusive. */
 export function readBevelAngle(text: string): ReadBevelAngleResult {
-  const normalised = text.trim();
-  if (normalised === '') {
-    return { ok: false, error: 'empty' };
-  }
-  const groups = BEVEL_ANGLE.exec(normalised)?.groups;
-  if (groups === undefined) {
-    return { ok: false, error: 'unreadable' };
-  }
-  const degrees = Number(groups['value'].replace(',', '.'));
-  if (groups['sign'] === '-' && degrees !== 0) {
-    return { ok: false, error: 'out-of-range' };
-  }
-  if (degrees > MAXIMUM_BEVEL_ANGLE_DEGREES) {
-    return { ok: false, error: 'out-of-range' };
-  }
-  return { ok: true, degrees };
+  return readAngle(text, {
+    minimum: 0,
+    maximum: MAXIMUM_BEVEL_ANGLE_DEGREES,
+    minimumInclusive: true,
+    maximumInclusive: true,
+  });
 }
 
 export type BevelFace = 'long' | 'short';
