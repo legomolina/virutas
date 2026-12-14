@@ -36,6 +36,11 @@ The tool that tells where to set the Fence for a Bevel Cut so that a Part ends u
 _Avoid_: Miter calculator, angle calculator, fence calculator
 _Spanish_: Calculadora de guía paralela para bisel
 
+**Polygon Calculator**:
+The tool that works out the Mitre Angle or Bevel Angle, and the size of each Segment, for a figure made of identical Segments joined end to end: a closed polygon (a frame, a box, a segmented ring) or part of one (an arch).
+_Avoid_: Angle calculator, polygon angles, segment calculator, mitre calculator
+_Spanish_: Calculadora de polígonos
+
 ### Measurement
 
 **Unit System**:
@@ -220,3 +225,45 @@ _Spanish_: Guía paralela
 The distance from the blade, where it meets the table, to the Fence, read on the saw's ruler. The ruler's zero is the blade at a Bevel Angle of 0°, on the face towards the Part, and the blade is taken to meet the table at that same zero at every Bevel Angle. So Kerf does not change the Fence Position.
 _Avoid_: Fence distance, fence setting
 _Spanish_: Posición de la guía paralela
+
+### Polygon Calculator
+
+**Mitre Cut**:
+A Cut made with the blade turned in the plane of the table, seen from above, so that the end of a Part is not square to its edges. Unlike a Bevel Cut, the blade stays upright.
+_Avoid_: Angled cut, using "mitre" for a Bevel Cut
+_Spanish_: Corte a inglete
+
+**Mitre Angle**:
+The turn of the saw from square, as read on its mitre scale: 0° is a square Cut.
+_Avoid_: Cut angle, angle from the edge
+_Spanish_: Ángulo de inglete
+
+**Segment**:
+One of the identical Parts that, joined end to end, make up a figure in the Polygon Calculator.
+_Avoid_: Side, piece, stave
+_Spanish_: Segmento
+
+**Arc Angle**:
+The total angle the Segments of a figure turn through, end to end: 360° for a closed figure, less for a partial one such as an arch.
+_Avoid_: Sweep, span, total angle
+_Spanish_: Ángulo de arco
+
+**Assembly**:
+How the Segments of a figure stand: Flat, lying in one plane and joined by Mitre Cuts (a frame, a segmented ring), or Upright, standing as the walls of the figure and joined by Bevel Cuts (a box).
+_Avoid_: Orientation, mode, layout
+_Spanish_: Montaje (Flat: Tumbado, Upright: De pie)
+
+**Finished Shape**:
+What the figure is once made: the Polygon the Segments form, measured on it, or a Circle cut or turned out of it, so the Segments must hold that Circle between their Outer and Inner Lengths.
+_Avoid_: Mode, target, result
+_Spanish_: Forma final (Polygon: Polígono, Circle: Círculo)
+
+**Outer Length**:
+The length of the longer side of a Segment, on the outside of the figure.
+_Avoid_: Long face, long side, long point
+_Spanish_: Longitud exterior
+
+**Inner Length**:
+The length of the shorter side of a Segment, on the inside of the figure.
+_Avoid_: Short face, short side, short point
+_Spanish_: Longitud interior
