@@ -6,11 +6,7 @@ Terms follow `GLOSSARY.md`. Items marked **needs a decision** change something a
 
 ## Next
 
-### 4. Import and export the Cut List as CSV
-
-Paste or load a Cut List from a spreadsheet or a 3D modelling program, and export it back.
-
-In progress: #265.
+Nothing planned: pick one of the new Tools under Later.
 
 ## Later
 
