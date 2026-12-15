@@ -43,12 +43,14 @@ test('the segmented ring: a Circle of 12 Segments, then a solid disc', async ({ 
     'Inner Length',
     'Minimum Width',
   ]);
-  await expect(segment.getByRole('definition')).toHaveText(['≈ 80.4 mm', '≈ 51.8 mm', '≈ 53.4 mm']);
+  // Each row's values, without the cells that hold its Copy button.
+  const values = segment.getByRole('definition').filter({ hasNot: page.getByRole('button') });
+  await expect(values).toHaveText(['≈ 80.4 mm', '≈ 51.8 mm', '≈ 53.4 mm']);
   await expect(page.getByRole('region', { name: 'The whole figure' })).toHaveCount(0);
 
   await page.getByRole('textbox', { name: 'Inner diameter' }).fill('');
 
-  await expect(segment.getByRole('definition')).toHaveText(['≈ 80.4 mm', '0 mm', '150 mm']);
+  await expect(values).toHaveText(['≈ 80.4 mm', '0 mm', '150 mm']);
   await expect(segment).toContainText('The Segments are wedges');
 
   await page.getByRole('textbox', { name: 'Inner diameter' }).fill('300 mm');
