@@ -39,7 +39,10 @@ async function type(fixture: Fixture, name: string, text: string): Promise<void>
   await fixture.whenStable();
 }
 
-async function choose(fixture: Fixture, value: 'outer' | 'inner'): Promise<void> {
+async function choose(
+  fixture: Fixture,
+  value: 'outer' | 'inner' | 'polygon' | 'circle',
+): Promise<void> {
   await fixture.whenStable();
   root(fixture).querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!.click();
   await fixture.whenStable();
@@ -579,6 +582,263 @@ describe('PolygonCalculatorPage', () => {
     // Across flats: 12" ÷ tan 30° = 20.785", ≈ 20 25/32" to the nearest 64th (20 50/64").
     expect(rows(fixture)['The whole figure'][1]).toEqual(['Size across flats', '≈ 20 25/32"']);
     expect(TestBed.inject(SettingsStore).imperialPrecision()).toBe(64);
+  });
+
+  describe('Circle', () => {
+    /** The segmented ring of #275: 12 Segments, diameters 300 and 200. */
+    async function ring(fixture: Fixture): Promise<void> {
+      await choose(fixture, 'circle');
+      await type(fixture, 'segments', '12');
+      await type(fixture, 'outer-diameter', '300');
+      await type(fixture, 'inner-diameter', '200');
+    }
+
+    function radio(fixture: Fixture, value: string): HTMLInputElement {
+      return root(fixture).querySelector<HTMLInputElement>(
+        `input[type="radio"][value="${value}"]`,
+      )!;
+    }
+
+    function fieldNames(fixture: Fixture): string[] {
+      return [...root(fixture).querySelectorAll('input[type="text"]')].map((field) => field.id);
+    }
+
+    function circles(fixture: Fixture): number {
+      return drawing(fixture).querySelectorAll('circle').length;
+    }
+
+    it('offers the Finished Shape, Polygon or Circle, with Polygon chosen on opening', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+
+      expect(radio(fixture, 'polygon').checked).toBe(true);
+      expect(radio(fixture, 'circle').checked).toBe(false);
+      expect(root(fixture).textContent).toContain('Finished Shape');
+      expect(root(fixture).textContent).toContain(
+        'Circle: a ring or a disc you turn or cut out of the polygon.',
+      );
+    });
+
+    it('asks for the diameters of the finished circle instead of a length and a Width', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+      expect(fieldNames(fixture)).toEqual(['arc-angle', 'segments', 'length', 'width']);
+
+      await choose(fixture, 'circle');
+
+      expect(fieldNames(fixture)).toEqual([
+        'arc-angle',
+        'segments',
+        'outer-diameter',
+        'inner-diameter',
+      ]);
+      expect(root(fixture).querySelector('input[value="outer"]')).toBeNull();
+      expect(root(fixture).querySelector('label[for="outer-diameter"]')!.textContent.trim()).toBe(
+        'Outer diameter',
+      );
+      expect(hint(fixture, 'outer-diameter')).toBe('Of the finished circle.');
+      expect(root(fixture).querySelector('label[for="inner-diameter"]')!.textContent.trim()).toBe(
+        'Inner diameter',
+      );
+      expect(hint(fixture, 'inner-diameter')).toBe('Leave it empty for a solid disc.');
+    });
+
+    it('says to add any turning margin to the diameters', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+      const note = 'Turning or trimming it round? Add your margin to both diameters';
+      expect(root(fixture).textContent).not.toContain(note);
+
+      await choose(fixture, 'circle');
+
+      expect(root(fixture).textContent.replace(/\s+/gu, ' ')).toContain(
+        `${note}: the Segments are worked out to hold exactly these.`,
+      );
+    });
+
+    it('works out the segmented ring: angle, Outer and Inner Length and minimum Width', async () => {
+      const fixture = render();
+      await ring(fixture);
+
+      expect(anglePanel(fixture).slice(0, 2)).toEqual(['Mitre Angle', '15°']);
+      expect(rows(fixture)).toEqual({
+        'Each Segment': [
+          ['Outer Length', '≈ 80.4 mm'],
+          ['Inner Length', '≈ 51.8 mm'],
+          ['Minimum Width', '≈ 53.4 mm'],
+        ],
+      });
+      expect(root(fixture).textContent).not.toContain('wedges');
+    });
+
+    it('works out a solid disc of wedges when the inner diameter is empty or 0', async () => {
+      const fixture = render();
+      await ring(fixture);
+      await type(fixture, 'inner-diameter', '');
+
+      const disc = {
+        'Each Segment': [
+          ['Outer Length', '≈ 80.4 mm'],
+          ['Inner Length', '0 mm'],
+          ['Minimum Width', '150 mm'],
+        ],
+      };
+      const wedges = 'The Segments are wedges: their inner ends meet at the centre.';
+      expect(rows(fixture)).toEqual(disc);
+      expect(root(fixture).textContent).toContain(wedges);
+
+      await type(fixture, 'inner-diameter', '0');
+
+      expect(rows(fixture)).toEqual(disc);
+      expect(root(fixture).textContent).toContain(wedges);
+    });
+
+    it('works out a partial figure', async () => {
+      const fixture = render();
+      await ring(fixture);
+      await type(fixture, 'arc-angle', '180');
+      await type(fixture, 'segments', '4');
+
+      // 300 × tan 22.5° = 124.26; 200 × sin 22.5° = 76.54; 150 − 100 × cos 22.5° = 57.61
+      expect(anglePanel(fixture)[1]).toBe('22.5°');
+      expect(rows(fixture)['Each Segment']).toEqual([
+        ['Outer Length', '≈ 124.3 mm'],
+        ['Inner Length', '≈ 76.5 mm'],
+        ['Minimum Width', '≈ 57.6 mm'],
+      ]);
+    });
+
+    it('rejects an inner diameter not smaller than the outer one, on the inner diameter', async () => {
+      const fixture = render();
+      await ring(fixture);
+      await type(fixture, 'inner-diameter', '300');
+
+      expect(alerts(fixture)).toEqual([
+        'The inner diameter must be smaller than the outer diameter, 300 mm.',
+      ]);
+      expect(input(fixture, 'inner-diameter').getAttribute('aria-invalid')).toBe('true');
+      expect(hint(fixture, 'inner-diameter')).toBeUndefined();
+      expect(anglePanel(fixture)).toEqual([]);
+    });
+
+    it('reports diameters that cannot be used', async () => {
+      const fixture = render();
+      await choose(fixture, 'circle');
+      await type(fixture, 'outer-diameter', '0');
+      await type(fixture, 'inner-diameter', '-5');
+
+      expect(alerts(fixture)).toEqual([
+        'A length must be greater than zero.',
+        "A length can't be negative. Use 0 or more.",
+      ]);
+
+      await type(fixture, 'outer-diameter', 'wide');
+
+      expect(alerts(fixture)[0]).toBe(
+        'That length can\'t be read. Try something like 89 mm, 3 1/2" or 6\' 4 1/4".',
+      );
+    });
+
+    it('names a Copy button for every value', async () => {
+      const fixture = render();
+      await ring(fixture);
+
+      expect(copyButtonNames(fixture)).toEqual([
+        'Copy the Mitre Angle',
+        'Copy the Outer Length',
+        'Copy the Inner Length',
+        'Copy the Minimum Width',
+      ]);
+    });
+
+    it('draws the finished circles over the Segments, named with their diameters', async () => {
+      const fixture = render();
+      await ring(fixture);
+
+      expect(circles(fixture)).toBe(2);
+      expect(drawnTexts(fixture)).toEqual(
+        expect.arrayContaining([
+          'Outer Ø',
+          '300 mm',
+          'Inner Ø',
+          '200 mm',
+          '≈ 80.4 mm',
+          '≈ 51.8 mm',
+          '≈ 53.4 mm',
+        ]),
+      );
+    });
+
+    it('draws only the outer circle for a solid disc', async () => {
+      const fixture = render();
+      await ring(fixture);
+      await type(fixture, 'inner-diameter', '');
+
+      expect(circles(fixture)).toBe(1);
+      expect(drawnTexts(fixture)).not.toContain('Inner Ø');
+    });
+
+    it('draws no circle for a Polygon', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+
+      expect(circles(fixture)).toBe(0);
+    });
+
+    it('draws the circles with dashes while the diameters are empty', async () => {
+      const fixture = render();
+      await choose(fixture, 'circle');
+
+      expect(circles(fixture)).toBe(2);
+      expect(drawnTexts(fixture).filter((text) => text === '—')).toHaveLength(5);
+    });
+
+    it('is in Spanish too', async () => {
+      const fixture = render();
+      setLanguage('es');
+      await ring(fixture);
+
+      expect(rows(fixture)).toEqual({
+        'Cada segmento': [
+          ['Longitud exterior', '≈ 80,4 mm'],
+          ['Longitud interior', '≈ 51,8 mm'],
+          ['Anchura mínima', '≈ 53,4 mm'],
+        ],
+      });
+      expect(drawnTexts(fixture)).toEqual(expect.arrayContaining(['Ø exterior', 'Ø interior']));
+
+      await type(fixture, 'inner-diameter', '300');
+
+      expect(alerts(fixture)).toEqual([
+        'El diámetro interior debe ser menor que el exterior, 300 mm.',
+      ]);
+    });
+
+    it('shows the Finished Shape and the diameters again when the page is shown anew', async () => {
+      const first = render();
+      await ring(first);
+      first.destroy();
+
+      const second = TestBed.createComponent(PolygonCalculatorPage);
+      await second.whenStable();
+
+      expect(radio(second, 'circle').checked).toBe(true);
+      expect(['outer-diameter', 'inner-diameter'].map((name) => input(second, name).value)).toEqual(
+        ['300', '200'],
+      );
+    });
+
+    it('has no accessibility violations, with results and with a message', async () => {
+      const fixture = render();
+      await ring(fixture);
+      await expectNoAxeViolations(root(fixture));
+
+      await type(fixture, 'inner-diameter', '');
+      await expectNoAxeViolations(root(fixture));
+
+      await type(fixture, 'inner-diameter', '400');
+      await expectNoAxeViolations(root(fixture));
+    });
   });
 
   it('has no accessibility violations, on opening and with results', async () => {

@@ -28,6 +28,14 @@ svg {
   stroke-width: 3.5;
 }
 
+/* A Circle: the finished circle, turned or cut out of the Segments. */
+.finished {
+  fill: none;
+  stroke: var(--walnut);
+  stroke-dasharray: 8 5;
+  stroke-width: 2;
+}
+
 .square-line {
   fill: none;
   stroke: var(--ink);

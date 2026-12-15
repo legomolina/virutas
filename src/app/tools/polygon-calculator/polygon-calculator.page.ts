@@ -19,10 +19,20 @@ import { TextField } from '../../shared/ui/text-field/text-field';
 import { PolygonDiagram } from './components/polygon-diagram/polygon-diagram';
 import type { PolygonDiagramState } from './components/polygon-diagram/polygon-diagram';
 import { PolygonCalculatorStore } from './polygon-calculator.store';
-import { readPolygonForm } from './polygon-form.calc';
-import type { PolygonFormResult } from './polygon-form.calc';
+import { readCircleForm, readPolygonForm } from './polygon-form.calc';
+import type {
+  CircleFormErrors,
+  CircleFormResult,
+  PolygonFormErrors,
+  PolygonFormResult,
+} from './polygon-form.calc';
 import { FULL_TURN_DEGREES, mitreAngle, showMitreAngle } from './polygon.calc';
-import type { Figure, GivenLength } from './polygon.calc';
+import type { Figure, FinishedShape, GivenLength } from './polygon.calc';
+
+/** The form of the Finished Shape chosen, read. */
+type ShapeForm =
+  | ({ readonly shape: 'polygon' } & PolygonFormResult)
+  | ({ readonly shape: 'circle' } & CircleFormResult);
 
 const TENTHS_PER_MILLIMETRE = 10;
 
@@ -64,7 +74,19 @@ function lengthOptions(
   ];
 }
 
-/** The Polygon Calculator's page: a Flat Polygon's figure and sizes in, its angle and lengths out. */
+function shapeOptions(
+  labels: Readonly<Record<FinishedShape, string>>,
+): readonly SegmentedOption<FinishedShape>[] {
+  return [
+    { value: 'polygon', label: labels.polygon },
+    { value: 'circle', label: labels.circle },
+  ];
+}
+
+/**
+ * The Polygon Calculator's page: a Flat figure's Segments and sizes in (a Polygon's length and
+ * Width, or a Circle's diameters), its angle and lengths out.
+ */
 @Component({
   selector: 'wt-polygon-calculator-page',
   imports: [
@@ -89,23 +111,58 @@ export default class PolygonCalculatorPage {
   protected readonly precisionOptions = imperialPrecisionOptions;
   protected readonly lengthOptions = lengthOptions;
 
-  private readonly form = computed(() =>
-    readPolygonForm(
-      {
-        arcAngle: this.store.arcAngle(),
-        segments: this.store.segments(),
-        givenLength: this.store.givenLength(),
-        length: this.store.length(),
-        width: this.store.width(),
-      },
-      this.settings.unitSystem(),
-    ),
+  protected readonly shapeOptions = shapeOptions;
+
+  /** Whether the Finished Shape is a Circle turned or cut out of the figure. */
+  protected readonly isCircle = computed(() => this.store.finishedShape() === 'circle');
+
+  private readonly form = computed((): ShapeForm => {
+    const figure = { arcAngle: this.store.arcAngle(), segments: this.store.segments() };
+    const unitSystem = this.settings.unitSystem();
+    return this.isCircle()
+      ? {
+          shape: 'circle',
+          ...readCircleForm(
+            {
+              ...figure,
+              outerDiameter: this.store.outerDiameter(),
+              innerDiameter: this.store.innerDiameter(),
+            },
+            unitSystem,
+          ),
+        }
+      : {
+          shape: 'polygon',
+          ...readPolygonForm(
+            {
+              ...figure,
+              givenLength: this.store.givenLength(),
+              length: this.store.length(),
+              width: this.store.width(),
+            },
+            unitSystem,
+          ),
+        };
+  });
+
+  protected readonly errors = computed(
+    (): PolygonFormErrors & CircleFormErrors => this.form().errors,
   );
 
-  protected readonly errors = computed(() => this.form().errors);
+  /** The worked-out Polygon, `undefined` while there is none or the Finished Shape is a Circle. */
+  protected readonly result = computed(() => {
+    const form = this.form();
+    return form.shape === 'polygon' ? form.result : undefined;
+  });
 
-  /** The worked-out figure, `undefined` while there is none. */
-  protected readonly result = computed(() => this.form().result);
+  /** The worked-out Circle, `undefined` while there is none or the Finished Shape is a Polygon. */
+  protected readonly circleResult = computed(() => {
+    const form = this.form();
+    return form.shape === 'circle' ? form.result : undefined;
+  });
+
+  /** Whichever result the Finished Shape has, `undefined` while there is none. */
+  private readonly anyResult = computed(() => this.result() ?? this.circleResult());
 
   /** Shows a length in the Unit System from Settings, with the Imperial precision. */
   private readonly show = computed(() => {
@@ -119,19 +176,27 @@ export default class PolygonCalculatorPage {
 
   /** The Mitre Angle as shown, `undefined` while there is no result. */
   protected readonly angle = computed(() => {
-    const result = this.result();
+    const result = this.anyResult();
     return result === undefined
       ? undefined
       : showMitreAngle(result.mitreAngleDegrees, this.settings.language());
   });
 
-  private readonly copier = resultCopy(this.result);
+  private readonly copier = resultCopy(this.anyResult);
 
   protected readonly copyOutcomes = this.copier.outcomes;
 
+  /** The outer diameter the inner one must be smaller than, for the message; empty when not needed. */
+  protected readonly outerDiameter = computed(() => {
+    const form = this.form();
+    const outer = form.shape === 'circle' ? form.outerDiameterMillimetres : undefined;
+    return outer === undefined ? '' : this.show()(outer).text;
+  });
+
   /** The largest Width allowed, for the message, rounded down; empty when not needed. */
   protected readonly maximumWidth = computed(() => {
-    const maximum = this.form().maximumWidthMillimetres;
+    const form = this.form();
+    const maximum = form.shape === 'polygon' ? form.maximumWidthMillimetres : undefined;
     if (maximum === undefined) {
       return '';
     }
@@ -144,11 +209,12 @@ export default class PolygonCalculatorPage {
   /**
    * What the drawing shows: the last figure in which every value was usable, with its sizes, or
    * the figure alone while the lengths are not all typed. A value that cannot be used leaves the
-   * drawing as it was; on opening it is a closed figure of 6 Segments.
+   * drawing as it was; on opening it is a closed figure of 6 Segments. A Circle is drawn over its
+   * Segments, without an inner circle for a solid disc.
    */
   protected readonly diagramState = linkedSignal<
     {
-      form: PolygonFormResult;
+      form: ShapeForm;
       show: (millimetres: number) => ShownLength;
       language: Language;
     },
@@ -157,13 +223,33 @@ export default class PolygonCalculatorPage {
     // Reads the unit settings here, so changing them redraws the labels.
     source: () => ({ form: this.form(), show: this.show(), language: this.settings.language() }),
     computation: ({ form, show, language }, previous) => {
-      const { figure, result, errors } = form;
+      const { figure, errors } = form;
+      const circle = form.shape === 'circle' ? {} : undefined;
       if (figure === undefined || Object.keys(errors).length > 0) {
-        return previous?.value ?? figureOnly(OPENING_FIGURE, language);
+        return previous?.value ?? { ...figureOnly(OPENING_FIGURE, language), circle };
       }
-      if (result === undefined) {
-        return figureOnly(figure, language);
+      if (form.result === undefined) {
+        return { ...figureOnly(figure, language), circle };
       }
+      if (form.shape === 'circle') {
+        const { result } = form;
+        return {
+          ...figureOnly(figure, language),
+          sizes: {
+            outerLength: show(result.outerLengthMillimetres).text,
+            innerLength: show(result.innerLengthMillimetres).text,
+            width: show(result.minimumWidthMillimetres).text,
+            // The drawing follows the diameters instead.
+            widthRatio: 0,
+          },
+          circle: {
+            innerRatio: result.innerDiameterMillimetres / result.outerDiameterMillimetres,
+            outerDiameter: show(result.outerDiameterMillimetres).text,
+            innerDiameter: show(result.innerDiameterMillimetres).text,
+          },
+        };
+      }
+      const { result } = form;
       return {
         ...figureOnly(figure, language),
         sizes: {
@@ -197,6 +283,26 @@ export default class PolygonCalculatorPage {
         : this.row(words.outer, result.outerLengthMillimetres),
     ];
   }
+
+  /** Each Segment of a Circle: both lengths and the narrowest board to cut it from. */
+  protected circleResults(
+    words: Readonly<Record<'outer' | 'inner' | 'minimumWidth', RowWords>>,
+  ): readonly NamedResult[] {
+    const result = this.circleResult();
+    if (result === undefined) {
+      return [];
+    }
+    return [
+      this.row(words.outer, result.outerLengthMillimetres),
+      this.row(words.inner, result.innerLengthMillimetres),
+      this.row(words.minimumWidth, result.minimumWidthMillimetres),
+    ];
+  }
+
+  /** Whether the Circle worked out is a solid disc, whose Segments are wedges. */
+  protected readonly solidDisc = computed(
+    () => this.circleResult()?.innerDiameterMillimetres === 0,
+  );
 
   /** The whole figure: through its outer corners and, when it has them, across its flats. */
   protected figureResults(

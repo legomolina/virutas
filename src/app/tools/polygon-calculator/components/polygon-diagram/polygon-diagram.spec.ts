@@ -8,6 +8,17 @@ const LABELS: PolygonDiagramLabels = {
   outerLength: 'Outer Length',
   innerLength: 'Inner Length',
   width: 'Width',
+  outerDiameter: 'Outer Ø',
+  innerDiameter: 'Inner Ø',
+};
+
+/** The segmented ring of #275: 12 Segments, diameters 300 and 200. */
+const RING: PolygonDiagramState = {
+  arcAngleDegrees: 360,
+  segments: 12,
+  angle: '15°',
+  sizes: { outerLength: '≈ 80.4 mm', innerLength: '≈ 51.8 mm', width: '≈ 53.4 mm', widthRatio: 0 },
+  circle: { innerRatio: 2 / 3, outerDiameter: '300 mm', innerDiameter: '200 mm' },
 };
 
 const HEXAGON: PolygonDiagramState = {
@@ -151,6 +162,77 @@ describe('PolygonDiagram', () => {
     await settle();
 
     expect(thickness()).toBeGreaterThan(narrow * 1.5);
+  });
+
+  describe('a Circle', () => {
+    function circles(root: HTMLElement): { cx: number; cy: number; r: number }[] {
+      return [...root.querySelectorAll('circle')].map((circle) => ({
+        cx: Number(circle.getAttribute('cx')),
+        cy: Number(circle.getAttribute('cy')),
+        r: Number(circle.getAttribute('r')),
+      }));
+    }
+
+    function distance(a: { x: number; y: number }, b: { x: number; y: number }): number {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    it('draws no circle for a Polygon', async () => {
+      const { root } = await render();
+
+      expect(circles(root)).toEqual([]);
+    });
+
+    it('draws the outer circle touching the outer sides and the inner one through the inner corners', async () => {
+      const { host, root, settle } = await render();
+      host.state.set(RING);
+      await settle();
+
+      const [outer, inner] = circles(root);
+      const centre = { x: outer.cx, y: outer.cy };
+      const [outerRight, outerLeft, innerLeft, innerRight] = points(outlined(root));
+      // The bottom Segment's outer side is level: the outer circle touches it at its middle.
+      expect(outer.cy + outer.r).toBeCloseTo(outerLeft.y, 0);
+      expect(outerRight.y).toBeCloseTo(outerLeft.y, 1);
+      expect([inner.cx, inner.cy]).toEqual([outer.cx, outer.cy]);
+      expect(distance(centre, innerLeft)).toBeCloseTo(inner.r, 0);
+      expect(distance(centre, innerRight)).toBeCloseTo(inner.r, 0);
+      // Diameters 300 and 200.
+      expect(inner.r / outer.r).toBeCloseTo(200 / 300, 2);
+    });
+
+    it('names the circles with their diameters', async () => {
+      const { host, root, settle } = await render();
+      host.state.set(RING);
+      await settle();
+
+      expect(texts(root)).toEqual(
+        expect.arrayContaining(['Outer Ø', '300 mm', 'Inner Ø', '200 mm', '≈ 53.4 mm']),
+      );
+    });
+
+    it('draws a solid disc with no inner circle and wedges that meet at the centre', async () => {
+      const { host, root, settle } = await render();
+      host.state.set({ ...RING, circle: { innerRatio: 0, outerDiameter: '300 mm' } });
+      await settle();
+
+      const [outer] = circles(root);
+      expect(circles(root)).toHaveLength(1);
+      expect(texts(root)).not.toContain('Inner Ø');
+      const [, , innerLeft, innerRight] = points(outlined(root));
+      expect(innerLeft).toEqual({ x: outer.cx, y: outer.cy });
+      expect(innerRight).toEqual({ x: outer.cx, y: outer.cy });
+    });
+
+    it('shows dashes for the diameters while they are not known', async () => {
+      const { host, root, settle } = await render();
+      host.state.set({ arcAngleDegrees: 360, segments: 6, angle: '30°', circle: {} });
+      await settle();
+
+      expect(circles(root)).toHaveLength(2);
+      expect(texts(root)).toEqual(expect.arrayContaining(['Outer Ø', 'Inner Ø']));
+      expect(texts(root).filter((text) => text === '—')).toHaveLength(5);
+    });
   });
 
   it('has no accessibility violations', async () => {

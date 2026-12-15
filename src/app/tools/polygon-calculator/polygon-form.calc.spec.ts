@@ -1,5 +1,5 @@
-import { readPolygonForm } from './polygon-form.calc';
-import type { PolygonFormTexts } from './polygon-form.calc';
+import { readCircleForm, readPolygonForm } from './polygon-form.calc';
+import type { CircleFormTexts, PolygonFormTexts } from './polygon-form.calc';
 
 const HEXAGON: PolygonFormTexts = {
   arcAngle: '360',
@@ -122,5 +122,109 @@ describe('readPolygonForm', () => {
       figure: { arcAngleDegrees: 360, segments: 6 },
       maximumWidthMillimetres: about(259.81),
     });
+  });
+});
+
+const RING: CircleFormTexts = {
+  arcAngle: '360',
+  segments: '12',
+  outerDiameter: '300',
+  innerDiameter: '200',
+};
+
+describe('readCircleForm', () => {
+  it('works out the segmented ring in millimetres', () => {
+    expect(readCircleForm(RING, 'metric')).toStrictEqual({
+      errors: {},
+      figure: { arcAngleDegrees: 360, segments: 12 },
+      result: {
+        mitreAngleDegrees: 15,
+        outerDiameterMillimetres: 300,
+        innerDiameterMillimetres: 200,
+        outerLengthMillimetres: about(80.38),
+        innerLengthMillimetres: about(51.76),
+        minimumWidthMillimetres: about(53.41),
+      },
+    });
+  });
+
+  it('reads the diameters in the Unit System from Settings', () => {
+    // 12" = 304.8 mm, 8" = 203.2 mm: 304.8 × tan 15° = 81.67
+    expect(
+      readCircleForm({ ...RING, outerDiameter: '12', innerDiameter: '8' }, 'imperial').result,
+    ).toMatchObject({
+      outerDiameterMillimetres: about(304.8),
+      innerDiameterMillimetres: about(203.2),
+      outerLengthMillimetres: about(81.67),
+    });
+  });
+
+  it('works out a solid disc when the inner diameter is empty', () => {
+    expect(readCircleForm({ ...RING, innerDiameter: ' ' }, 'metric').result).toStrictEqual({
+      mitreAngleDegrees: 15,
+      outerDiameterMillimetres: 300,
+      innerDiameterMillimetres: 0,
+      outerLengthMillimetres: about(80.38),
+      innerLengthMillimetres: 0,
+      minimumWidthMillimetres: about(150),
+    });
+  });
+
+  it('works out a solid disc when the inner diameter is 0', () => {
+    expect(readCircleForm({ ...RING, innerDiameter: '0' }, 'metric').result).toMatchObject({
+      innerDiameterMillimetres: 0,
+      innerLengthMillimetres: 0,
+      minimumWidthMillimetres: about(150),
+    });
+  });
+
+  it('has the figure but no result and no error while the outer diameter is empty', () => {
+    expect(readCircleForm({ ...RING, outerDiameter: '' }, 'metric')).toStrictEqual({
+      errors: {},
+      figure: { arcAngleDegrees: 360, segments: 12 },
+    });
+  });
+
+  it('reports each value that cannot be used on its own field', () => {
+    expect(
+      readCircleForm(
+        { arcAngle: '0', segments: 'x', outerDiameter: '0', innerDiameter: 'wide' },
+        'metric',
+      ),
+    ).toStrictEqual({
+      errors: {
+        arcAngle: 'out-of-range',
+        segments: 'unreadable',
+        outerDiameter: 'not-positive',
+        innerDiameter: 'unreadable',
+      },
+    });
+  });
+
+  it('reports a negative inner diameter', () => {
+    expect(readCircleForm({ ...RING, innerDiameter: '-5' }, 'metric')).toStrictEqual({
+      errors: { innerDiameter: 'negative' },
+      figure: { arcAngleDegrees: 360, segments: 12 },
+    });
+  });
+
+  it('reports a figure the Segments cannot make on the Segments', () => {
+    expect(readCircleForm({ ...RING, segments: '2' }, 'metric')).toStrictEqual({
+      errors: { segments: 'too-few-for-closed' },
+    });
+  });
+
+  it('reports an inner diameter not smaller than the outer one, with the outer diameter', () => {
+    expect(readCircleForm({ ...RING, innerDiameter: '300' }, 'metric')).toStrictEqual({
+      errors: { innerDiameter: 'not-smaller' },
+      figure: { arcAngleDegrees: 360, segments: 12 },
+      outerDiameterMillimetres: 300,
+    });
+  });
+
+  it('works out a partial ring', () => {
+    expect(
+      readCircleForm({ ...RING, arcAngle: '180', segments: '4' }, 'metric').result,
+    ).toMatchObject({ mitreAngleDegrees: 22.5, outerLengthMillimetres: about(124.26) });
   });
 });

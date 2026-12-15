@@ -28,6 +28,40 @@ test('the hexagonal frame: from its Outer Length, then from its Inner Length', a
   await expect(segment.getByRole('definition').first()).toHaveText('≈ 300 mm');
 });
 
+test('the segmented ring: a Circle of 12 Segments, then a solid disc', async ({ page }) => {
+  await page.goto('/polygon-calculator');
+  await page.getByRole('radio', { name: 'Circle' }).check();
+  await page.getByRole('textbox', { name: 'Segments' }).fill('12');
+  await page.getByRole('textbox', { name: 'Outer diameter' }).fill('300 mm');
+  await page.getByRole('textbox', { name: 'Inner diameter' }).fill('200 mm');
+
+  const angle = page.getByRole('region', { name: 'Mitre Angle' });
+  await expect(angle.getByText('15°', { exact: true })).toBeVisible();
+  const segment = page.getByRole('region', { name: 'Each Segment' });
+  await expect(segment.getByRole('term')).toHaveText([
+    'Outer Length',
+    'Inner Length',
+    'Minimum Width',
+  ]);
+  await expect(segment.getByRole('definition')).toHaveText([
+    /≈ 80\.4 mm/u,
+    /≈ 51\.8 mm/u,
+    /≈ 53\.4 mm/u,
+  ]);
+  await expect(page.getByRole('region', { name: 'The whole figure' })).toHaveCount(0);
+
+  await page.getByRole('textbox', { name: 'Inner diameter' }).fill('');
+
+  await expect(segment.getByRole('definition')).toHaveText([/≈ 80\.4 mm/u, /0 mm/u, /150 mm/u]);
+  await expect(segment).toContainText('The Segments are wedges');
+
+  await page.getByRole('textbox', { name: 'Inner diameter' }).fill('300 mm');
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'The inner diameter must be smaller than the outer diameter, 300 mm.',
+  );
+});
+
 test('a figure the Segments cannot make shows a message on the Segments', async ({ page }) => {
   await page.goto('/polygon-calculator');
   await page.getByRole('textbox', { name: 'Segments' }).fill('2');
