@@ -1,6 +1,7 @@
 import { DOCUMENT } from '@angular/common';
 import { Component, DestroyRef, computed, inject, input, signal } from '@angular/core';
-import { FULL_TURN_DEGREES, mitreAngle } from '../../polygon.calc';
+import { FULL_TURN_DEGREES, QUARTER_TURN_DEGREES, mitreAngle, radians } from '../../polygon.calc';
+import type { Figure } from '../../polygon.calc';
 
 /** The sizes the diagram labels, once every value is known. */
 export interface PolygonDiagramSizes {
@@ -15,9 +16,7 @@ export interface PolygonDiagramSizes {
 }
 
 /** What the diagram draws: the figure, and its sizes once they are known. */
-export interface PolygonDiagramState {
-  readonly arcAngleDegrees: number;
-  readonly segments: number;
+export interface PolygonDiagramState extends Figure {
   /** The Mitre Angle, already formatted for display, with its degree sign. */
   readonly angle: string;
   /** Unset while the lengths are not known: the labels show dashes. */
@@ -34,16 +33,11 @@ export interface PolygonDiagramLabels {
 /** Shown in place of a value while it is not known. */
 const NEUTRAL_TEXT = '—';
 
-const DEGREES_PER_HALF_TURN = 180;
-const QUARTER_TURN_DEGREES = 90;
-const QUARTER_TURN = (QUARTER_TURN_DEGREES * Math.PI) / DEGREES_PER_HALF_TURN;
+/** Straight down, in SVG coordinates (whose y points down). */
+const QUARTER_TURN = radians(QUARTER_TURN_DEGREES);
 
 /** A margin on each side of the figure. */
 const MARGINS_PER_AXIS = 2;
-
-function radians(degrees: number): number {
-  return (degrees * Math.PI) / DEGREES_PER_HALF_TURN;
-}
 
 /** Phone-size screens get a smaller drawing, so its text stays legible when scaled to fit. */
 const COMPACT_QUERY = '(max-width: 40rem)';
@@ -164,9 +158,9 @@ export class PolygonDiagram {
     const closed = arcAngleDegrees === FULL_TURN_DEGREES;
     const arc = radians(arcAngleDegrees);
     // Each end of a Segment turns by the Mitre Angle, so each Segment spans twice it.
-    const half = radians(mitreAngle(arcAngleDegrees, segments));
+    const mitreRadians = radians(mitreAngle(arcAngleDegrees, segments));
     const span = arc / segments;
-    const cos = Math.cos(half);
+    const cos = Math.cos(mitreRadians);
 
     // In a unit circle through the outer corners. SVG's y points down, so π/2 is straight down.
     const widthRatio = Math.min(
@@ -174,7 +168,7 @@ export class PolygonDiagram {
       cos * LAYOUT.maximumInsideRatio,
     );
     const innerRadius = (cos - widthRatio) / cos;
-    const start = closed ? QUARTER_TURN - half : -QUARTER_TURN - arc * LAYOUT.half;
+    const start = closed ? QUARTER_TURN - mitreRadians : -QUARTER_TURN - arc * LAYOUT.half;
     const outlinedIndex = closed ? 0 : Math.floor(segments * LAYOUT.half);
 
     const unitSegments = Array.from({ length: segments }, (_, index) => {
@@ -206,7 +200,7 @@ export class PolygonDiagram {
 
     // The outlined Segment: its outward normal, and the midpoints of its sides and ends.
     const [outerNear, outerFar, innerFar, innerNear] = drawn[outlinedIndex];
-    const middle = start + span * outlinedIndex + half;
+    const middle = start + span * outlinedIndex + mitreRadians;
     const normal = polar(middle, 1);
     const outerMiddle = midpoint(outerNear, outerFar);
     const innerMiddle = midpoint(innerNear, innerFar);

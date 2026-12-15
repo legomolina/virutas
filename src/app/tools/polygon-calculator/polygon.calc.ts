@@ -8,7 +8,7 @@ export const FULL_TURN_DEGREES = 360;
 
 const HALF_TURN_DEGREES = 180;
 
-const QUARTER_TURN_DEGREES = 90;
+export const QUARTER_TURN_DEGREES = 90;
 
 /** Most saws stop here: above it, the Mitre Angle is shown with a warning and its complement. */
 export const SAW_LIMIT_DEGREES = 45;
@@ -126,7 +126,8 @@ export function mitreAngle(arcAngleDegrees: number, segments: number): number {
   return arcAngleDegrees / (ENDS_PER_SEGMENT * segments);
 }
 
-function radians(degrees: number): number {
+/** Degrees in radians, for `Math`'s trigonometry. */
+export function radians(degrees: number): number {
   return (degrees * Math.PI) / HALF_TURN_DEGREES;
 }
 

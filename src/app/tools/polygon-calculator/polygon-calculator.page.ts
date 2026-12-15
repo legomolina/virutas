@@ -22,7 +22,7 @@ import { PolygonCalculatorStore } from './polygon-calculator.store';
 import { readPolygonForm } from './polygon-form.calc';
 import type { PolygonFormResult } from './polygon-form.calc';
 import { FULL_TURN_DEGREES, mitreAngle, showMitreAngle } from './polygon.calc';
-import type { GivenLength } from './polygon.calc';
+import type { Figure, GivenLength } from './polygon.calc';
 
 const TENTHS_PER_MILLIMETRE = 10;
 
@@ -47,10 +47,7 @@ interface RowWords {
 }
 
 /** A figure to draw without its sizes: the lengths show as dashes. */
-function figureOnly(
-  figure: { readonly arcAngleDegrees: number; readonly segments: number },
-  language: Language,
-): PolygonDiagramState {
+function figureOnly(figure: Figure, language: Language): PolygonDiagramState {
   return {
     arcAngleDegrees: figure.arcAngleDegrees,
     segments: figure.segments,
