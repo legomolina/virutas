@@ -1,0 +1,14 @@
+:host {
+  display: block;
+}
+
+svg {
+  display: block;
+}
+
+.segment {
+  fill: var(--maple);
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}

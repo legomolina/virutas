@@ -1,0 +1,80 @@
+{
+  "intro": "Calcula el ángulo y el tamaño de segmentos iguales unidos uno tras otro: un marco, una caja, un arco o un anillo segmentado.",
+  "arcAngle": {
+    "label": "Ángulo de arco",
+    "hint": "360° para una figura cerrada, menos para un arco."
+  },
+  "segments": {
+    "label": "Segmentos",
+    "hint": "De 3 a 100 para una figura cerrada, desde 1 para un arco."
+  },
+  "givenLength": {
+    "label": "Longitud que indicas",
+    "hint": "La longitud exterior está por fuera de la figura; la interior, por dentro."
+  },
+  "lengths": {
+    "outer": "Longitud exterior",
+    "inner": "Longitud interior"
+  },
+  "length": {
+    "hint": "Por ejemplo 300, 11 13/16\" o 300 mm. Sin unidad, los números usan tu sistema de medida preferido."
+  },
+  "width": {
+    "label": "Anchura",
+    "hint": "De la tabla, a lo ancho del segmento."
+  },
+  "precision": {
+    "label": "Precisión imperial",
+    "hint": "La fracción más pequeña que se muestra en los resultados en pulgadas fraccionarias.",
+    "inch": "pulg."
+  },
+  "mitreAngle": {
+    "title": "Ángulo de inglete",
+    "hint": "Ponlo en la escala de inglete de tu sierra, donde 0° es un corte recto. Corta así los dos extremos de cada segmento.",
+    "exactly": "Exactamente {{ angle }}",
+    "warningTitle": "La mayoría de sierras llegan solo a 45°.",
+    "warningText": "Córtalo con el complementario, {{ complement }}, con el segmento de canto, o usa una plantilla."
+  },
+  "eachSegment": {
+    "title": "Cada segmento"
+  },
+  "wholeFigure": {
+    "title": "La figura entera",
+    "cornerDiameter": "Diámetro por las esquinas exteriores",
+    "acrossFlats": "Medida entre caras"
+  },
+  "copy": {
+    "label": "Copiar",
+    "action": "Copiar {{ name }}",
+    "done": "Copiado: {{ name }}",
+    "failed": "No se pudo copiar: {{ name }}",
+    "names": {
+      "mitreAngle": "el ángulo de inglete",
+      "outerLength": "la longitud exterior",
+      "innerLength": "la longitud interior",
+      "cornerDiameter": "el diámetro por las esquinas exteriores",
+      "acrossFlats": "la medida entre caras"
+    }
+  },
+  "diagram": {
+    "caption": "Vista desde arriba. El segmento remarcado muestra el ángulo, sus longitudes exterior e interior y su {{ width }}.",
+    "captionWidth": "anchura",
+    "captionEmpty": "Vista desde arriba. Escribe las medidas de la figura para ver sus segmentos acotados.",
+    "labels": {
+      "outerLength": "Longitud exterior",
+      "innerLength": "Longitud interior",
+      "width": "Anchura"
+    }
+  },
+  "errors": {
+    "angleUnreadable": "No se puede leer ese ángulo. Escribe grados, como 180.",
+    "angleOutOfRange": "El ángulo de arco debe ser mayor que 0° y como mucho 360°.",
+    "segmentsUnreadable": "No se puede leer ese número. Escribe el número de segmentos, como 6.",
+    "segmentsOutOfRange": "Los segmentos deben ser un número entero de 1 a 100.",
+    "tooFewForClosed": "Una figura cerrada necesita al menos 3 segmentos.",
+    "turnTooLarge": "Cada segmento giraría 180° o más. Usa más segmentos o un ángulo de arco menor.",
+    "lengthUnreadable": "No se puede leer esa longitud. Prueba con algo como 89 mm, 3 1/2\" o 6' 4 1/4\".",
+    "notPositive": "Una longitud debe ser mayor que cero.",
+    "widthTooLarge": "Con esta longitud exterior la anchura debe ser menor que {{ max }}, o no queda longitud interior."
+  }
+}

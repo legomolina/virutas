@@ -165,6 +165,10 @@
     "cutOptimizer": {
       "name": "Optimizador de cortes",
       "description": "Planifica cómo cortar tus piezas del material para dejar el mínimo desperdicio."
+    },
+    "polygonCalculator": {
+      "name": "Calculadora de polígonos",
+      "description": "Calcula el ángulo y las longitudes de los segmentos para marcos, cajas, arcos y anillos segmentados."
     }
   }
 }

@@ -24,7 +24,8 @@ test('the home page lists the Unit Converter and opens it', async ({ page }) => 
 
 test.describe('the navigation', () => {
   test.describe('on a wide screen', () => {
-    test.use({ viewport: { width: 1280, height: 800 } });
+    // The Tools go inline from 90rem (site-header.css).
+    test.use({ viewport: { width: 1440, height: 800 } });
 
     test('lists the Unit Converter', async ({ page }) => {
       await page.goto('/settings');

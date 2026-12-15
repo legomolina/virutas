@@ -53,4 +53,14 @@ export const TOOLS: readonly ToolEntry[] = [
     loadSettingsSection: async () =>
       (await import('../../tools/cut-optimizer/cut-optimizer-settings')).CutOptimizerSettings,
   },
+  {
+    path: 'polygon-calculator',
+    nameKey: 'tools.polygonCalculator.name',
+    descriptionKey: 'tools.polygonCalculator.description',
+    loadRoutes: async () => import('../../tools/polygon-calculator/polygon-calculator.routes'),
+    loadIllustration: async () =>
+      (
+        await import('../../tools/polygon-calculator/components/polygon-calculator-illustration/polygon-calculator-illustration')
+      ).PolygonCalculatorIllustration,
+  },
 ];

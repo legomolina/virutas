@@ -1,0 +1,68 @@
+:host {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 40rem;
+}
+
+svg {
+  display: block;
+  inline-size: 100%;
+  block-size: auto;
+}
+
+.radial {
+  stroke: var(--line-strong);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+
+.segment {
+  fill: var(--maple);
+  stroke: var(--ink);
+  stroke-linejoin: round;
+  stroke-width: 1.5;
+}
+
+.outlined {
+  stroke: var(--tape-ink);
+  stroke-width: 3.5;
+}
+
+.square-line {
+  fill: none;
+  stroke: var(--ink);
+  stroke-dasharray: 4 3;
+  stroke-width: 1.5;
+}
+
+.angle-arc {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+.leader {
+  fill: none;
+  stroke: var(--ink-muted);
+  stroke-width: 1;
+}
+
+text {
+  /* A halo, so labels read over the wood. */
+  paint-order: stroke;
+
+  text-anchor: middle;
+  stroke: var(--surface-raised);
+  stroke-linejoin: round;
+  stroke-width: 4;
+}
+
+.name {
+  font: var(--text-caption);
+  fill: var(--ink-muted);
+}
+
+.value {
+  font: var(--text-value);
+  fill: var(--ink);
+}

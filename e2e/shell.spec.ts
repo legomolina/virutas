@@ -32,12 +32,12 @@ async function headerLayout(page: Page): Promise<{ rows: number; overflow: numbe
   });
 }
 
-// From 44rem (704px) up the header is one row. X, where the Tools go inline, is 77rem
-// (1232px), set in site-header.css. When this fails at 1232 or 1280px after adding
-// a Tool, raise X there: the inline Tools no longer fit. Spanish has the longer copy,
-// and a Tool's page shows its link in bold, so every page is checked.
+// From 44rem (704px) up the header is one row. X, where the Tools go inline, is 90rem
+// (1440px), set in site-header.css. When this fails at 1440px after adding a Tool,
+// raise X there: the inline Tools no longer fit. Spanish has the longer copy, and a
+// Tool's page shows its link in bold, so every page is checked.
 test.describe('the site header fits on one row', () => {
-  for (const width of [704, 768, 1024, 1232, 1280]) {
+  for (const width of [704, 768, 1024, 1280, 1439, 1440]) {
     // The settings link's text proves the language under test is the one shown.
     for (const { locale, settings } of [
       { locale: 'en-US', settings: 'Settings' },
@@ -67,9 +67,9 @@ test.describe('the site header fits on one row', () => {
 test.describe('the Tools navigation', () => {
   for (const { width, inline } of [
     { width: 704, inline: false },
-    { width: 1231, inline: false },
-    { width: 1232, inline: true },
-    { width: 1280, inline: true },
+    { width: 1280, inline: false },
+    { width: 1439, inline: false },
+    { width: 1440, inline: true },
   ]) {
     test.describe(`at ${width}px`, () => {
       test.use({ viewport: { width, height: 720 } });
@@ -177,11 +177,13 @@ test.describe('the Tools dropdown', () => {
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await expect(toolLink(page, 'Cut Optimizer')).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(toolLink(page, 'Polygon Calculator')).toBeFocused();
 
     await page.keyboard.press('Tab');
 
     await expect(page.getByRole('banner').getByRole('link', { name: 'Settings' })).toBeFocused();
-    await expect(toolLink(page, 'Cut Optimizer')).toBeHidden();
+    await expect(toolLink(page, 'Polygon Calculator')).toBeHidden();
   });
 
   test('closes when focus moves back past its button', async ({ page }) => {
@@ -325,6 +327,8 @@ test.describe('on a narrow screen', () => {
     await expect(page.getByRole('link', { name: 'Bevel Fence Calculator' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Cut Optimizer' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Polygon Calculator' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('link', { name: 'Settings' })).toBeFocused();
     await page.keyboard.press('Tab');

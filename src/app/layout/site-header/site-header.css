@@ -258,7 +258,7 @@ hr {
  * GitHub fit on one row in the longest language (Spanish). Raise it when a new Tool
  * no longer fits: e2e/shell.spec.ts fails then.
  */
-@media (width >= 77rem) {
+@media (width >= 90rem) {
   header,
   .start {
     column-gap: var(--space-8);

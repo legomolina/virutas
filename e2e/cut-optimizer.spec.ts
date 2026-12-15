@@ -34,7 +34,8 @@ test('the home page lists the Cut Optimizer and opens it', async ({ page }) => {
 });
 
 test.describe('on a wide screen', () => {
-  test.use({ viewport: { width: 1280, height: 800 } });
+  // The Tools go inline from 90rem (site-header.css).
+  test.use({ viewport: { width: 1440, height: 800 } });
 
   test('the navigation lists the Cut Optimizer', async ({ page }) => {
     await page.goto('/settings');

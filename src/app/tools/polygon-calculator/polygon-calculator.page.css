@@ -1,0 +1,132 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+hgroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+p {
+  color: var(--ink-muted);
+}
+
+/* Two fields side by side, one under the other when they do not fit. */
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: var(--space-6);
+}
+
+wt-text-field {
+  max-inline-size: none;
+}
+
+figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  align-items: center;
+
+  margin: 0;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+
+  background-color: var(--surface-raised);
+}
+
+figcaption {
+  align-self: stretch;
+  font: var(--text-caption);
+  color: var(--ink-muted);
+}
+
+section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+h2 {
+  font: var(--text-heading);
+}
+
+/*
+ * The Mitre Angle: a Result panel with the readout. Without a result it stays on the page,
+ * empty and unpainted, so its live regions announce the angle when it appears.
+ */
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.panel[filled] {
+  gap: var(--space-3);
+  padding: var(--space-6);
+  border-radius: var(--radius-md);
+  background-color: var(--tape-soft);
+}
+
+.readout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.readout p {
+  font: var(--text-readout);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  letter-spacing: var(--text-readout-letter-spacing);
+}
+
+.exact {
+  font: var(--text-value);
+  color: var(--ink);
+}
+
+.panel > p {
+  font: var(--text-caption);
+}
+
+.warning {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-md);
+
+  color: var(--ink);
+
+  background-color: var(--surface-raised);
+}
+
+.warning wt-icon {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: var(--warning);
+}
+
+strong {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+[role='status'] {
+  min-block-size: 1lh;
+}
+
+@media (width < 37.5rem) {
+  figure {
+    padding: var(--space-4);
+  }
+}
