@@ -1124,6 +1124,17 @@ describe('PolygonCalculatorPage', () => {
       expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 1655.7 mm']]);
     });
 
+    it('measures in the Unit System from Settings, with the 1/8" Kerf under Imperial', async () => {
+      const fixture = render();
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      TestBed.inject(SettingsStore).setImperialPrecision(16);
+      await type(fixture, 'length', '12');
+      await type(fixture, 'width', '2');
+
+      // 12" Outer Length and 2" Width, 6 Segments, Kerf 1/8": 1707.8 mm, ≈ 67 1/4".
+      expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 67 1/4"']]);
+    });
+
     it('keeps the Kerf typed when the Unit System changes', async () => {
       const fixture = render();
       await type(fixture, 'kerf', '5');
@@ -1173,10 +1184,12 @@ describe('PolygonCalculatorPage', () => {
       await type(fixture, 'kerf', 'abc');
       expect(alerts(fixture)).toHaveLength(1);
       expect(alerts(fixture)[0]).toContain("can't be read");
+      expect(rows(fixture)['Board length']).toBeUndefined();
 
       await type(fixture, 'kerf', '-1');
       expect(alerts(fixture)).toEqual(["A length can't be negative. Use 0 or more."]);
       expect(hint(fixture, 'kerf')).toBeUndefined();
+      expect(rows(fixture)['Board length']).toBeUndefined();
     });
 
     it('is in Spanish', async () => {
