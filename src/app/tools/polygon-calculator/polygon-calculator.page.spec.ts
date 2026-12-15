@@ -1,0 +1,594 @@
+import type { ComponentFixture } from '@angular/core/testing';
+import { TestBed } from '@angular/core/testing';
+import { TranslocoService } from '@jsverse/transloco';
+import { SettingsStore } from '../../core/settings/settings-store';
+import polygonEn from '../../../../public/i18n/polygon-calculator/en.json';
+import polygonEs from '../../../../public/i18n/polygon-calculator/es.json';
+import { expectNoAxeViolations } from '../../../testing/expect-no-axe-violations';
+import { translocoTesting } from '../../../testing/transloco-testing';
+import PolygonCalculatorPage from './polygon-calculator.page';
+
+type Fixture = ComponentFixture<PolygonCalculatorPage>;
+
+function render(): Fixture {
+  TestBed.configureTestingModule({
+    imports: [
+      translocoTesting({
+        'polygon-calculator/en': polygonEn,
+        'polygon-calculator/es': polygonEs,
+      }),
+    ],
+  });
+  TestBed.inject(SettingsStore).setUnitSystem('metric');
+  return TestBed.createComponent(PolygonCalculatorPage);
+}
+
+function root(fixture: Fixture): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+function input(fixture: Fixture, name: string): HTMLInputElement {
+  return root(fixture).querySelector<HTMLInputElement>(`#${name}`)!;
+}
+
+async function type(fixture: Fixture, name: string, text: string): Promise<void> {
+  await fixture.whenStable();
+  const field = input(fixture, name);
+  field.value = text;
+  field.dispatchEvent(new Event('input'));
+  await fixture.whenStable();
+}
+
+async function choose(fixture: Fixture, value: 'outer' | 'inner'): Promise<void> {
+  await fixture.whenStable();
+  root(fixture).querySelector<HTMLInputElement>(`input[type="radio"][value="${value}"]`)!.click();
+  await fixture.whenStable();
+}
+
+/** The hexagonal frame of #275: Outer Length 300, Width 50. */
+async function hexagon(fixture: Fixture): Promise<void> {
+  await type(fixture, 'length', '300');
+  await type(fixture, 'width', '50');
+}
+
+/** Each result section with rows, as its heading and the label/value pairs under it. */
+function rows(fixture: Fixture): Record<string, string[][]> {
+  return Object.fromEntries(
+    [...root(fixture).querySelectorAll('section')]
+      .filter((section) => section.querySelector('dl') !== null)
+      .map((section) => [
+        section.querySelector('h2')?.textContent.trim() ?? '',
+        [...section.querySelectorAll('dl > div')].map((row) => [
+          row.querySelector('dt')!.textContent.trim(),
+          row.querySelector('dd')!.textContent.trim(),
+        ]),
+      ]),
+  );
+}
+
+/**
+ * The heading and paragraphs of the region named after the Mitre Angle, in order; empty while
+ * there is no such region.
+ */
+function anglePanel(fixture: Fixture): string[] {
+  return [
+    ...root(fixture).querySelectorAll('section[aria-labelledby="mitre-angle-heading"] :is(h2, p)'),
+  ].map((element) => element.textContent.replace(/\s+/gu, ' ').trim());
+}
+
+function copyButtonNames(fixture: Fixture): string[] {
+  return [...root(fixture).querySelectorAll('button')].map(
+    (button) => button.getAttribute('aria-label') ?? '',
+  );
+}
+
+function alerts(fixture: Fixture): string[] {
+  return [...root(fixture).querySelectorAll('[role="alert"]')].map((a) => a.textContent.trim());
+}
+
+function hint(fixture: Fixture, name: string): string | undefined {
+  return root(fixture).querySelector(`#${name}-hint`)?.textContent.trim();
+}
+
+function drawing(fixture: Fixture): SVGElement {
+  return root(fixture).querySelector('figure svg')!;
+}
+
+/** The outlined Segment's thickness in the drawing, across its outer and inner sides. */
+function drawnThickness(fixture: Fixture): number {
+  const [, outerLeft, innerLeft] = drawing(fixture)
+    .querySelector('polygon.outlined')!
+    .getAttribute('points')!
+    .split(' ')
+    .map((pair) => Number(pair.split(',')[1]));
+  return outerLeft - innerLeft;
+}
+
+function drawnTexts(fixture: Fixture): string[] {
+  return [...drawing(fixture).querySelectorAll('text')].map((text) => text.textContent.trim());
+}
+
+function caption(fixture: Fixture): string {
+  return root(fixture).querySelector('figcaption')!.textContent.trim();
+}
+
+function setLanguage(language: 'en' | 'es'): void {
+  TestBed.inject(TranslocoService).setActiveLang(language);
+}
+
+describe('PolygonCalculatorPage', () => {
+  it("shows the Tool's name as its only h1, in English and Spanish", async () => {
+    const fixture = render();
+    await fixture.whenStable();
+    const headings = (): string[] =>
+      [...root(fixture).querySelectorAll('h1')].map((h1) => h1.textContent.trim());
+
+    expect(headings()).toEqual(['Polygon Calculator']);
+
+    setLanguage('es');
+    await fixture.whenStable();
+
+    expect(headings()).toEqual(['Calculadora de polígonos']);
+  });
+
+  it('introduces the Tool', async () => {
+    const fixture = render();
+    await fixture.whenStable();
+
+    expect(root(fixture).textContent).toContain(
+      'Work out the angle and the size of identical Segments joined end to end',
+    );
+  });
+
+  it('opens on 360° and 6 Segments, the Outer Length given and the lengths empty', async () => {
+    const fixture = render();
+    await fixture.whenStable();
+
+    expect(
+      ['arc-angle', 'segments', 'length', 'width'].map((name) => input(fixture, name).value),
+    ).toEqual(['360', '6', '', '']);
+    expect(
+      root(fixture).querySelector<HTMLInputElement>('input[type="radio"][value="outer"]')!.checked,
+    ).toBe(true);
+    expect(root(fixture).querySelector('label[for="length"]')!.textContent.trim()).toBe(
+      'Outer Length',
+    );
+  });
+
+  it('shows no result and no message while either length is empty', async () => {
+    const fixture = render();
+    const nothingShown = (): unknown => ({
+      angle: anglePanel(fixture),
+      rows: root(fixture).querySelectorAll('dl > div').length,
+      headings: root(fixture).querySelectorAll('h2').length,
+      copy: copyButtonNames(fixture),
+      alerts: alerts(fixture),
+    });
+    const nothing = { angle: [], rows: 0, headings: 0, copy: [], alerts: [] };
+
+    await type(fixture, 'length', '300');
+    expect(nothingShown()).toEqual(nothing);
+
+    await type(fixture, 'length', '');
+    await type(fixture, 'width', '50');
+    expect(nothingShown()).toEqual(nothing);
+  });
+
+  it('works out the hexagonal frame from its Outer Length', async () => {
+    const fixture = render();
+    await hexagon(fixture);
+
+    expect(anglePanel(fixture)).toEqual([
+      'Mitre Angle',
+      '30°',
+      'Set it on your saw’s mitre scale, where 0° is a square Cut. Cut both ends of every Segment at it.',
+    ]);
+    expect(rows(fixture)).toEqual({
+      'Each Segment': [['Inner Length', '≈ 242.3 mm']],
+      'The whole figure': [
+        ['Diameter through the outer corners', '600 mm'],
+        ['Size across flats', '≈ 519.6 mm'],
+      ],
+    });
+  });
+
+  it('works out the same frame from its Inner Length', async () => {
+    const fixture = render();
+    await choose(fixture, 'inner');
+    await type(fixture, 'length', '242.26');
+    await type(fixture, 'width', '50');
+
+    expect(root(fixture).querySelector('label[for="length"]')!.textContent.trim()).toBe(
+      'Inner Length',
+    );
+    // 242.26 is itself rounded, so the Outer Length is not exactly 300.
+    expect(rows(fixture)['Each Segment']).toEqual([['Outer Length', '≈ 300 mm']]);
+  });
+
+  it('has no size across flats for an arch or an odd number of Segments', async () => {
+    const fixture = render();
+    await hexagon(fixture);
+    await type(fixture, 'arc-angle', '180');
+    await type(fixture, 'segments', '4');
+
+    expect(anglePanel(fixture)[1]).toBe('22.5°');
+    expect(rows(fixture)['The whole figure'].map(([label]) => label)).toEqual([
+      'Diameter through the outer corners',
+    ]);
+
+    await type(fixture, 'arc-angle', '360');
+    await type(fixture, 'segments', '5');
+
+    expect(rows(fixture)['The whole figure']).toHaveLength(1);
+  });
+
+  it('shows the exact angle when one decimal rounds it', async () => {
+    const fixture = render();
+    await hexagon(fixture);
+    await type(fixture, 'segments', '16');
+
+    expect(anglePanel(fixture).slice(1, 3)).toEqual(['11.3°', 'Exactly 11.25°']);
+  });
+
+  it('warns above 45° and gives the complement', async () => {
+    const fixture = render();
+    await type(fixture, 'segments', '3');
+    await type(fixture, 'length', '300');
+    await type(fixture, 'width', '10');
+
+    expect(anglePanel(fixture)).toEqual([
+      'Mitre Angle',
+      '60°',
+      'Set it on your saw’s mitre scale, where 0° is a square Cut. Cut both ends of every Segment at it.',
+      'Most saws stop at 45°. Cut it at the complement, 30°, with the Segment standing on edge, or use a jig.',
+    ]);
+  });
+
+  it('shows lengths in the Unit System from Settings, with the Imperial precision', async () => {
+    const fixture = render();
+    TestBed.inject(SettingsStore).setUnitSystem('imperial');
+    TestBed.inject(SettingsStore).setImperialPrecision(16);
+    await type(fixture, 'length', '12');
+    await type(fixture, 'width', '2');
+
+    // 12" across a hexagon's corners is 24"; across flats 20.78", ≈ 20 13/16".
+    expect(rows(fixture)['The whole figure']).toEqual([
+      ['Diameter through the outer corners', '24"'],
+      ['Size across flats', '≈ 20 13/16"'],
+    ]);
+  });
+
+  it('shows results with a decimal comma in Spanish', async () => {
+    const fixture = render();
+    setLanguage('es');
+    await hexagon(fixture);
+    await type(fixture, 'segments', '16');
+
+    expect(anglePanel(fixture).slice(0, 3)).toEqual([
+      'Ángulo de inglete',
+      '11,3°',
+      'Exactamente 11,25°',
+    ]);
+    expect(Object.keys(rows(fixture))).toEqual(['Cada segmento', 'La figura entera']);
+  });
+
+  describe('field errors', () => {
+    it('replaces the hint of the field at fault with its message', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+      expect(hint(fixture, 'arc-angle')).toBe('360° for a closed figure, less for an arch.');
+
+      await type(fixture, 'arc-angle', '361');
+
+      expect(alerts(fixture)).toEqual(['The Arc Angle must be above 0° and at most 360°.']);
+      expect(hint(fixture, 'arc-angle')).toBeUndefined();
+      expect(input(fixture, 'arc-angle').getAttribute('aria-invalid')).toBe('true');
+      expect(input(fixture, 'arc-angle').getAttribute('aria-describedby')).toContain(
+        'arc-angle-error',
+      );
+      expect(input(fixture, 'segments').getAttribute('aria-invalid')).toBeNull();
+    });
+
+    it('reports a 0° Arc Angle and one that cannot be read', async () => {
+      const fixture = render();
+      await type(fixture, 'arc-angle', '0');
+
+      expect(alerts(fixture)).toEqual(['The Arc Angle must be above 0° and at most 360°.']);
+
+      await type(fixture, 'arc-angle', 'round');
+
+      expect(alerts(fixture)).toEqual(["That angle can't be read. Type degrees, like 180."]);
+    });
+
+    it('reports Segments that are not a whole number up to 100', async () => {
+      const fixture = render();
+      await type(fixture, 'segments', '101');
+
+      expect(alerts(fixture)).toEqual(['The Segments must be a whole number from 1 to 100.']);
+      expect(input(fixture, 'segments').getAttribute('aria-invalid')).toBe('true');
+
+      await type(fixture, 'segments', 'six');
+
+      expect(alerts(fixture)).toEqual([
+        "That number can't be read. Type the number of Segments, like 6.",
+      ]);
+    });
+
+    it('needs 3 Segments for a closed figure', async () => {
+      const fixture = render();
+      await type(fixture, 'segments', '2');
+
+      expect(alerts(fixture)).toEqual(['A closed figure needs at least 3 Segments.']);
+      expect(hint(fixture, 'segments')).toBeUndefined();
+    });
+
+    it('rejects Segments that turn through 180° or more', async () => {
+      const fixture = render();
+      await type(fixture, 'arc-angle', '180');
+      await type(fixture, 'segments', '1');
+
+      expect(alerts(fixture)).toEqual([
+        'Each Segment would turn through 180° or more. Use more Segments or a smaller Arc Angle.',
+      ]);
+      expect(input(fixture, 'segments').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('rejects a Width that leaves no Inner Length, with the limit', async () => {
+      const fixture = render();
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '260');
+
+      expect(alerts(fixture)).toEqual([
+        'With this Outer Length the Width must be less than 259.8 mm, or there is no Inner Length.',
+      ]);
+      expect(input(fixture, 'width').getAttribute('aria-invalid')).toBe('true');
+      expect(anglePanel(fixture)).toEqual([]);
+      expect(rows(fixture)).toEqual({ '': [] });
+    });
+
+    it('reports a length that cannot be read or is not positive', async () => {
+      const fixture = render();
+      await type(fixture, 'length', 'long');
+      await type(fixture, 'width', '0');
+
+      expect(alerts(fixture)).toEqual([
+        'That length can\'t be read. Try something like 89 mm, 3 1/2" or 6\' 4 1/4".',
+        'A length must be greater than zero.',
+      ]);
+    });
+
+    it('shows messages in Spanish', async () => {
+      const fixture = render();
+      setLanguage('es');
+      await type(fixture, 'segments', '2');
+
+      expect(alerts(fixture)).toEqual(['Una figura cerrada necesita al menos 3 segmentos.']);
+    });
+
+    it('has no accessibility violations with a message', async () => {
+      const fixture = render();
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '260');
+
+      await expectNoAxeViolations(root(fixture));
+    });
+  });
+
+  describe('the drawing', () => {
+    it('draws the board in proportion to the figure: twice the Width, twice as thick', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      const narrow = drawnThickness(fixture);
+
+      await type(fixture, 'width', '100');
+
+      expect(drawnThickness(fixture)).toBeCloseTo(narrow * 2, 0);
+    });
+
+    it('shows the opening figure with dashes while the lengths are empty', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+
+      expect(drawing(fixture).querySelectorAll('polygon')).toHaveLength(6);
+      expect(drawnTexts(fixture).filter((text) => text === '—')).toHaveLength(3);
+      expect(caption(fixture)).toBe(
+        'Seen from above. Type the figure’s sizes to see its Segments measured.',
+      );
+    });
+
+    it('measures the outlined Segment once the figure is worked out', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+
+      expect(drawnTexts(fixture)).toEqual(
+        expect.arrayContaining(['30°', '300 mm', '≈ 242.3 mm', '50 mm']),
+      );
+      expect(caption(fixture)).toBe(
+        'Seen from above. The outlined Segment shows the angle, its Outer and Inner Length and its Width.',
+      );
+    });
+
+    it('follows the figure as it changes', async () => {
+      const fixture = render();
+      await type(fixture, 'segments', '8');
+
+      expect(drawing(fixture).querySelectorAll('polygon')).toHaveLength(8);
+    });
+
+    it('keeps the last valid figure while a value cannot be used', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      const valid = drawnTexts(fixture);
+
+      await type(fixture, 'segments', '2');
+      expect(drawnTexts(fixture)).toEqual(valid);
+
+      await type(fixture, 'segments', '6');
+      await type(fixture, 'width', '260');
+      expect(drawnTexts(fixture)).toEqual(valid);
+    });
+
+    it('keeps the opening figure when the first values typed cannot be used', async () => {
+      const fixture = render();
+      await type(fixture, 'segments', '200');
+
+      expect(drawing(fixture).querySelectorAll('polygon')).toHaveLength(6);
+    });
+  });
+
+  describe('copying', () => {
+    function stubClipboard(writeText = vi.fn().mockResolvedValue(undefined)): typeof writeText {
+      vi.stubGlobal('navigator', { clipboard: { writeText } });
+      return writeText;
+    }
+
+    function copyButton(fixture: Fixture, name: string): HTMLElement {
+      return [...root(fixture).querySelectorAll<HTMLElement>('button')].find(
+        (button) => button.getAttribute('aria-label') === name,
+      )!;
+    }
+
+    function status(fixture: Fixture): string {
+      return root(fixture).querySelector('[role="status"]')!.textContent.trim();
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('names a Copy button for every value', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+
+      expect(copyButtonNames(fixture)).toEqual([
+        'Copy the Mitre Angle',
+        'Copy the Inner Length',
+        'Copy the diameter through the outer corners',
+        'Copy the size across flats',
+      ]);
+    });
+
+    it('has no Copy button while there is no result', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+
+      expect(copyButtonNames(fixture)).toEqual([]);
+    });
+
+    it('copies each value of the whole figure as shown, without the ≈ marker', async () => {
+      const writeText = stubClipboard();
+      const fixture = render();
+      await hexagon(fixture);
+
+      copyButton(fixture, 'Copy the diameter through the outer corners').click();
+      await fixture.whenStable();
+      copyButton(fixture, 'Copy the size across flats').click();
+      await fixture.whenStable();
+
+      expect(writeText.mock.calls).toEqual([['600 mm'], ['519.6 mm']]);
+    });
+
+    it('copies a rounded Mitre Angle as shown, to one decimal', async () => {
+      const writeText = stubClipboard();
+      const fixture = render();
+      await hexagon(fixture);
+      await type(fixture, 'segments', '16');
+
+      copyButton(fixture, 'Copy the Mitre Angle').click();
+      await fixture.whenStable();
+
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('11.3°');
+    });
+
+    it('copies the Mitre Angle as shown and confirms it', async () => {
+      const writeText = stubClipboard();
+      const fixture = render();
+      await hexagon(fixture);
+
+      copyButton(fixture, 'Copy the Mitre Angle').click();
+      await fixture.whenStable();
+
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('30°');
+      expect(status(fixture)).toBe('Copied the Mitre Angle');
+    });
+
+    it('copies a length without the ≈ marker', async () => {
+      const writeText = stubClipboard();
+      const fixture = render();
+      await hexagon(fixture);
+
+      copyButton(fixture, 'Copy the Inner Length').click();
+      await fixture.whenStable();
+
+      expect(writeText).toHaveBeenCalledExactlyOnceWith('242.3 mm');
+      expect(status(fixture)).toBe('Copied the Inner Length');
+    });
+
+    it('says so when the clipboard refuses', async () => {
+      stubClipboard(vi.fn().mockRejectedValue(new Error('denied')));
+      const fixture = render();
+      await hexagon(fixture);
+
+      copyButton(fixture, 'Copy the size across flats').click();
+      await fixture.whenStable();
+
+      expect(status(fixture)).toBe("Couldn't copy the size across flats");
+    });
+
+    it('is named and confirmed in Spanish', async () => {
+      stubClipboard();
+      const fixture = render();
+      setLanguage('es');
+      await hexagon(fixture);
+
+      copyButton(fixture, 'Copiar el diámetro por las esquinas exteriores').click();
+      await fixture.whenStable();
+
+      expect(status(fixture)).toBe('Copiado: el diámetro por las esquinas exteriores');
+    });
+  });
+
+  it('shows the typed values, the chosen length and the results again when the page is shown anew', async () => {
+    const first = render();
+    await choose(first, 'inner');
+    await type(first, 'segments', '8');
+    await hexagon(first);
+    first.destroy();
+
+    const second = TestBed.createComponent(PolygonCalculatorPage);
+    await second.whenStable();
+
+    expect(
+      ['arc-angle', 'segments', 'length', 'width'].map((name) => input(second, name).value),
+    ).toEqual(['360', '8', '300', '50']);
+    expect(rows(second)['Each Segment'][0][0]).toBe('Outer Length');
+  });
+
+  it('changes the Imperial precision from the page, for the results and the setting', async () => {
+    const fixture = render();
+    TestBed.inject(SettingsStore).setUnitSystem('imperial');
+    TestBed.inject(SettingsStore).setImperialPrecision(16);
+    await type(fixture, 'length', '12');
+    await type(fixture, 'width', '2');
+    const select = root(fixture).querySelector<HTMLSelectElement>('#imperial-precision')!;
+
+    select.value = '64';
+    select.dispatchEvent(new Event('change'));
+    await fixture.whenStable();
+
+    // Across flats: 12" ÷ tan 30° = 20.785", ≈ 20 25/32" to the nearest 64th (20 50/64").
+    expect(rows(fixture)['The whole figure'][1]).toEqual(['Size across flats', '≈ 20 25/32"']);
+    expect(TestBed.inject(SettingsStore).imperialPrecision()).toBe(64);
+  });
+
+  it('has no accessibility violations, on opening and with results', async () => {
+    const fixture = render();
+    await fixture.whenStable();
+    await expectNoAxeViolations(root(fixture));
+
+    await type(fixture, 'segments', '3');
+    await hexagon(fixture);
+    await type(fixture, 'width', '10');
+    await expectNoAxeViolations(root(fixture));
+  });
+});

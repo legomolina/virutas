@@ -1,0 +1,244 @@
+<hgroup>
+  <h1>{{ 'tools.polygonCalculator.name' | transloco }}</h1>
+  <p>{{ 'polygonCalculator.intro' | transloco }}</p>
+</hgroup>
+
+@let arcAngleError =
+  errors().arcAngle === 'unreadable'
+    ? ('polygonCalculator.errors.angleUnreadable' | transloco)
+    : errors().arcAngle === 'out-of-range'
+      ? ('polygonCalculator.errors.angleOutOfRange' | transloco)
+      : undefined;
+@let segmentsError =
+  errors().segments === 'unreadable'
+    ? ('polygonCalculator.errors.segmentsUnreadable' | transloco)
+    : errors().segments === 'out-of-range'
+      ? ('polygonCalculator.errors.segmentsOutOfRange' | transloco)
+      : errors().segments === 'too-few-for-closed'
+        ? ('polygonCalculator.errors.tooFewForClosed' | transloco)
+        : errors().segments === 'turn-too-large'
+          ? ('polygonCalculator.errors.turnTooLarge' | transloco)
+          : undefined;
+@let lengthError =
+  errors().length === 'unreadable'
+    ? ('polygonCalculator.errors.lengthUnreadable' | transloco)
+    : errors().length === 'not-positive'
+      ? ('polygonCalculator.errors.notPositive' | transloco)
+      : undefined;
+@let widthError =
+  errors().width === 'unreadable'
+    ? ('polygonCalculator.errors.lengthUnreadable' | transloco)
+    : errors().width === 'not-positive'
+      ? ('polygonCalculator.errors.notPositive' | transloco)
+      : errors().width === 'too-large'
+        ? ('polygonCalculator.errors.widthTooLarge' | transloco: { max: maximumWidth() })
+        : undefined;
+
+<div class="pair">
+  <wt-text-field
+    name="arc-angle"
+    [label]="'polygonCalculator.arcAngle.label' | transloco"
+    [hint]="arcAngleError ? undefined : ('polygonCalculator.arcAngle.hint' | transloco)"
+    [error]="arcAngleError"
+    unit="°"
+    measurement
+    [value]="store.arcAngle()"
+    (valueChange)="store.setArcAngle($event)"
+  />
+
+  <wt-text-field
+    name="segments"
+    [label]="'polygonCalculator.segments.label' | transloco"
+    [hint]="segmentsError ? undefined : ('polygonCalculator.segments.hint' | transloco)"
+    [error]="segmentsError"
+    measurement
+    [value]="store.segments()"
+    (valueChange)="store.setSegments($event)"
+  />
+</div>
+
+@let lengthNames =
+  {
+    outer: 'polygonCalculator.lengths.outer' | transloco,
+    inner: 'polygonCalculator.lengths.inner' | transloco,
+  };
+<wt-segmented-control
+  name="given-length"
+  [label]="'polygonCalculator.givenLength.label' | transloco"
+  [hint]="'polygonCalculator.givenLength.hint' | transloco"
+  [options]="lengthOptions(lengthNames)"
+  [value]="store.givenLength()"
+  (valueChange)="store.setGivenLength($event)"
+/>
+
+<div class="pair">
+  <wt-text-field
+    name="length"
+    [label]="lengthNames[store.givenLength()]"
+    [hint]="lengthError ? undefined : ('polygonCalculator.length.hint' | transloco)"
+    [error]="lengthError"
+    measurement
+    [value]="store.length()"
+    (valueChange)="store.setLength($event)"
+  />
+
+  <wt-text-field
+    name="width"
+    [label]="'polygonCalculator.width.label' | transloco"
+    [hint]="widthError ? undefined : ('polygonCalculator.width.hint' | transloco)"
+    [error]="widthError"
+    measurement
+    [value]="store.width()"
+    (valueChange)="store.setWidth($event)"
+  />
+</div>
+
+<wt-select-field
+  name="imperial-precision"
+  measurement
+  [label]="'polygonCalculator.precision.label' | transloco"
+  [hint]="'polygonCalculator.precision.hint' | transloco"
+  [options]="precisionOptions('polygonCalculator.precision.inch' | transloco)"
+  [value]="precision.value()"
+  (valueChange)="precision.choose($event)"
+/>
+
+<figure>
+  <wt-polygon-diagram
+    [state]="diagramState()"
+    [labels]="{
+      outerLength: 'polygonCalculator.diagram.labels.outerLength' | transloco,
+      innerLength: 'polygonCalculator.diagram.labels.innerLength' | transloco,
+      width: 'polygonCalculator.diagram.labels.width' | transloco,
+    }"
+  />
+  <figcaption>
+    @if (measured()) {
+      {{
+        'polygonCalculator.diagram.caption'
+          | transloco: { width: 'polygonCalculator.diagram.captionWidth' | transloco }
+      }}
+    } @else {
+      {{ 'polygonCalculator.diagram.captionEmpty' | transloco }}
+    }
+  </figcaption>
+</figure>
+
+@let copyNames =
+  {
+    mitreAngle: 'polygonCalculator.copy.names.mitreAngle' | transloco,
+    outer: 'polygonCalculator.copy.names.outerLength' | transloco,
+    inner: 'polygonCalculator.copy.names.innerLength' | transloco,
+    cornerDiameter: 'polygonCalculator.copy.names.cornerDiameter' | transloco,
+    acrossFlats: 'polygonCalculator.copy.names.acrossFlats' | transloco,
+  };
+
+<!--
+  The sections stay on the page, named only while they hold a result. Only the values are live
+  regions (the angle, its exact value, the warning and the result lists), so a change announces
+  the value, not the whole panel.
+-->
+@let shown = angle();
+<section
+  class="panel"
+  [attr.aria-labelledby]="shown ? 'mitre-angle-heading' : null"
+  [attr.filled]="shown ? '' : null"
+>
+  @if (shown) {
+    <h2 id="mitre-angle-heading">{{ 'polygonCalculator.mitreAngle.title' | transloco }}</h2>
+  }
+  <div class="readout">
+    <p aria-live="polite">{{ shown?.text }}</p>
+    @if (shown) {
+      <button
+        wt-button
+        size="small"
+        type="button"
+        [attr.aria-label]="
+          'polygonCalculator.copy.action' | transloco: { name: copyNames.mitreAngle }
+        "
+        (click)="copyAngle(shown.text, copyNames.mitreAngle)"
+      >
+        {{ 'polygonCalculator.copy.label' | transloco }}
+      </button>
+    }
+  </div>
+  <div aria-live="polite">
+    @if (shown?.exact; as exact) {
+      <p class="exact">
+        {{ 'polygonCalculator.mitreAngle.exactly' | transloco: { angle: exact } }}
+      </p>
+    }
+  </div>
+  @if (shown) {
+    <p>{{ 'polygonCalculator.mitreAngle.hint' | transloco }}</p>
+  }
+  <div aria-live="polite">
+    @if (shown?.complement; as complement) {
+      <p class="warning">
+        <wt-icon name="triangle-exclamation-point" />
+        <span>
+          <strong>{{ 'polygonCalculator.mitreAngle.warningTitle' | transloco }}</strong>
+          {{ 'polygonCalculator.mitreAngle.warningText' | transloco: { complement } }}
+        </span>
+      </p>
+    }
+  </div>
+</section>
+
+<section [attr.aria-labelledby]="result() ? 'each-segment-heading' : null">
+  @if (result()) {
+    <h2 id="each-segment-heading">{{ 'polygonCalculator.eachSegment.title' | transloco }}</h2>
+  }
+  <wt-result-list
+    [results]="
+      segmentResults({
+        outer: { label: lengthNames.outer, copyName: copyNames.outer },
+        inner: { label: lengthNames.inner, copyName: copyNames.inner },
+      })
+    "
+    [action]="copyButton"
+  />
+</section>
+
+<section [attr.aria-labelledby]="result() ? 'whole-figure-heading' : null">
+  @if (result()) {
+    <h2 id="whole-figure-heading">{{ 'polygonCalculator.wholeFigure.title' | transloco }}</h2>
+  }
+  <wt-result-list
+    [results]="
+      figureResults({
+        cornerDiameter: {
+          label: 'polygonCalculator.wholeFigure.cornerDiameter' | transloco,
+          copyName: copyNames.cornerDiameter,
+        },
+        acrossFlats: {
+          label: 'polygonCalculator.wholeFigure.acrossFlats' | transloco,
+          copyName: copyNames.acrossFlats,
+        },
+      })
+    "
+    [action]="copyButton"
+  />
+</section>
+
+<p role="status">
+  @for (outcome of copyOutcomes(); track outcome) {
+    {{
+      (outcome.copied ? 'polygonCalculator.copy.done' : 'polygonCalculator.copy.failed')
+        | transloco: { name: outcome.unit }
+    }}
+  }
+</p>
+
+<ng-template #copyButton let-result>
+  <button
+    wt-button
+    size="small"
+    type="button"
+    [attr.aria-label]="'polygonCalculator.copy.action' | transloco: { name: result.copyName }"
+    (click)="copy(result)"
+  >
+    {{ 'polygonCalculator.copy.label' | transloco }}
+  </button>
+</ng-template>

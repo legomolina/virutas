@@ -1,0 +1,45 @@
+@let g = geometry();
+<svg [attr.viewBox]="'0 0 ' + g.width + ' ' + g.height" aria-hidden="true" focusable="false">
+  @for (radial of g.radials; track $index) {
+    <line
+      [attr.x1]="radial.x1"
+      [attr.y1]="radial.y1"
+      [attr.x2]="radial.x2"
+      [attr.y2]="radial.y2"
+      class="radial"
+    />
+  }
+
+  @for (segment of g.segments; track $index) {
+    @if (!segment.outlined) {
+      <polygon [attr.points]="segment.points" class="segment" />
+    }
+  }
+  @for (segment of g.segments; track $index) {
+    @if (segment.outlined) {
+      <polygon [attr.points]="segment.points" class="segment outlined" />
+    }
+  }
+
+  <path [attr.d]="g.squareLine" class="square-line" />
+  <path [attr.d]="g.angleArc" class="angle-arc" />
+  <path [attr.d]="g.leader" class="leader" />
+  <text [attr.x]="g.angle.x" [attr.y]="g.angle.y" class="value">{{ g.angle.value }}</text>
+
+  <text [attr.x]="g.outer.x" [attr.y]="g.outer.nameY" class="name">
+    {{ labels().outerLength }}
+  </text>
+  <text [attr.x]="g.outer.x" [attr.y]="g.outer.valueY" class="value">{{ g.outer.value }}</text>
+
+  <text [attr.x]="g.inner.x" [attr.y]="g.inner.nameY" class="name">
+    {{ labels().innerLength }}
+  </text>
+  <text [attr.x]="g.inner.x" [attr.y]="g.inner.valueY" class="value">{{ g.inner.value }}</text>
+
+  <text [attr.x]="g.widthLabel.x" [attr.y]="g.widthLabel.nameY" class="name">
+    {{ labels().width }}
+  </text>
+  <text [attr.x]="g.widthLabel.x" [attr.y]="g.widthLabel.valueY" class="value">
+    {{ g.widthLabel.value }}
+  </text>
+</svg>

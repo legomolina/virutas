@@ -165,6 +165,10 @@
     "cutOptimizer": {
       "name": "Cut Optimizer",
       "description": "Plan how to cut your Parts out of your Stock to leave the least Waste."
+    },
+    "polygonCalculator": {
+      "name": "Polygon Calculator",
+      "description": "Find the angle and Segment lengths for frames, boxes, arches and segmented rings."
     }
   }
 }

@@ -1,0 +1,80 @@
+{
+  "intro": "Work out the angle and the size of identical Segments joined end to end: a frame, a box, an arch or a segmented ring.",
+  "arcAngle": {
+    "label": "Arc Angle",
+    "hint": "360° for a closed figure, less for an arch."
+  },
+  "segments": {
+    "label": "Segments",
+    "hint": "From 3 to 100 for a closed figure, from 1 for an arch."
+  },
+  "givenLength": {
+    "label": "Length you give",
+    "hint": "The Outer Length is on the outside of the figure, the Inner Length on the inside."
+  },
+  "lengths": {
+    "outer": "Outer Length",
+    "inner": "Inner Length"
+  },
+  "length": {
+    "hint": "For example 300, 11 13/16\" or 300 mm. Without a unit, numbers use your preferred Unit System."
+  },
+  "width": {
+    "label": "Width",
+    "hint": "Of the board, across the Segment."
+  },
+  "precision": {
+    "label": "Imperial precision",
+    "hint": "Smallest fraction shown in the fractional-inch results.",
+    "inch": "in"
+  },
+  "mitreAngle": {
+    "title": "Mitre Angle",
+    "hint": "Set it on your saw’s mitre scale, where 0° is a square Cut. Cut both ends of every Segment at it.",
+    "exactly": "Exactly {{ angle }}",
+    "warningTitle": "Most saws stop at 45°.",
+    "warningText": "Cut it at the complement, {{ complement }}, with the Segment standing on edge, or use a jig."
+  },
+  "eachSegment": {
+    "title": "Each Segment"
+  },
+  "wholeFigure": {
+    "title": "The whole figure",
+    "cornerDiameter": "Diameter through the outer corners",
+    "acrossFlats": "Size across flats"
+  },
+  "copy": {
+    "label": "Copy",
+    "action": "Copy {{ name }}",
+    "done": "Copied {{ name }}",
+    "failed": "Couldn't copy {{ name }}",
+    "names": {
+      "mitreAngle": "the Mitre Angle",
+      "outerLength": "the Outer Length",
+      "innerLength": "the Inner Length",
+      "cornerDiameter": "the diameter through the outer corners",
+      "acrossFlats": "the size across flats"
+    }
+  },
+  "diagram": {
+    "caption": "Seen from above. The outlined Segment shows the angle, its Outer and Inner Length and its {{ width }}.",
+    "captionWidth": "Width",
+    "captionEmpty": "Seen from above. Type the figure’s sizes to see its Segments measured.",
+    "labels": {
+      "outerLength": "Outer Length",
+      "innerLength": "Inner Length",
+      "width": "Width"
+    }
+  },
+  "errors": {
+    "angleUnreadable": "That angle can't be read. Type degrees, like 180.",
+    "angleOutOfRange": "The Arc Angle must be above 0° and at most 360°.",
+    "segmentsUnreadable": "That number can't be read. Type the number of Segments, like 6.",
+    "segmentsOutOfRange": "The Segments must be a whole number from 1 to 100.",
+    "tooFewForClosed": "A closed figure needs at least 3 Segments.",
+    "turnTooLarge": "Each Segment would turn through 180° or more. Use more Segments or a smaller Arc Angle.",
+    "lengthUnreadable": "That length can't be read. Try something like 89 mm, 3 1/2\" or 6' 4 1/4\".",
+    "notPositive": "A length must be greater than zero.",
+    "widthTooLarge": "With this Outer Length the Width must be less than {{ max }}, or there is no Inner Length."
+  }
+}

@@ -144,6 +144,27 @@ const PAGE_STATES: readonly {
     },
   },
   {
+    name: 'the Polygon Calculator with its results and the warning above 45°',
+    path: '/polygon-calculator',
+    heading: 'Polygon Calculator',
+    prepare: async (page) => {
+      await page.getByRole('textbox', { name: 'Segments' }).fill('3');
+      await page.getByRole('textbox', { name: 'Outer Length' }).fill('300');
+      await page.getByRole('textbox', { name: 'Width' }).fill('10');
+      await expect(page.getByText('Most saws stop at 45°.')).toBeVisible();
+    },
+  },
+  {
+    name: 'the Polygon Calculator with an error on the Width',
+    path: '/polygon-calculator',
+    heading: 'Polygon Calculator',
+    prepare: async (page) => {
+      await page.getByRole('textbox', { name: 'Outer Length' }).fill('300');
+      await page.getByRole('textbox', { name: 'Width' }).fill('260');
+      await expect(page.getByRole('alert')).toBeVisible();
+    },
+  },
+  {
     name: 'the Settings page with the reset confirmation open',
     path: '/settings',
     heading: 'Settings',

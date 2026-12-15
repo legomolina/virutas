@@ -36,6 +36,7 @@ describe('the Tool registry', () => {
       { path: 'unit-converter', selector: 'wt-unit-converter-illustration' },
       { path: 'bevel-fence-calculator', selector: 'wt-bevel-fence-calculator-illustration' },
       { path: 'cut-optimizer', selector: 'wt-cut-optimizer-illustration' },
+      { path: 'polygon-calculator', selector: 'wt-polygon-calculator-illustration' },
     ]);
   });
 });
