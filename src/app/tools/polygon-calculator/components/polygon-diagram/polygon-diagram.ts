@@ -11,8 +11,11 @@ export interface PolygonDiagramSizes {
   readonly innerLength: string;
   /** The Width, already formatted for display. */
   readonly width: string;
-  /** The Width as a fraction of the radius through the outer corners: how thick to draw it. */
-  readonly widthRatio: number;
+  /**
+   * The Width as a fraction of the radius through the outer corners: how thick to draw it. Unset
+   * for a Circle, which is drawn from its diameters.
+   */
+  readonly widthRatio?: number;
 }
 
 /** For a Circle: the finished circle drawn over the Segments. */
@@ -273,7 +276,11 @@ export class PolygonDiagram {
               : [
                   {
                     radius: innerRadius * scale,
-                    label: label(centre, circle.innerDiameter ?? NEUTRAL_TEXT),
+                    // Off the centre, away from the outlined Segment and its Inner Length.
+                    label: label(
+                      add(centre, normal, -LAYOUT.labelOffset),
+                      circle.innerDiameter ?? NEUTRAL_TEXT,
+                    ),
                     outer: false,
                   },
                 ]),

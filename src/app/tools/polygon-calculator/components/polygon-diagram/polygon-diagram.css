@@ -28,6 +28,12 @@ svg {
   stroke-width: 3.5;
 }
 
+.halo {
+  fill: none;
+  stroke: var(--surface-raised);
+  stroke-width: 5;
+}
+
 /* A Circle: the finished circle, turned or cut out of the Segments. */
 .finished {
   fill: none;

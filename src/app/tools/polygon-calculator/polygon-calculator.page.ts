@@ -226,7 +226,11 @@ export default class PolygonCalculatorPage {
       const { figure, errors } = form;
       const circle = form.shape === 'circle' ? {} : undefined;
       if (figure === undefined || Object.keys(errors).length > 0) {
-        return previous?.value ?? { ...figureOnly(OPENING_FIGURE, language), circle };
+        // The last figure is kept only while it is of the Finished Shape chosen.
+        const sameShape = (previous?.value.circle === undefined) === (circle === undefined);
+        return previous !== undefined && sameShape
+          ? previous.value
+          : { ...figureOnly(OPENING_FIGURE, language), circle };
       }
       if (form.result === undefined) {
         return { ...figureOnly(figure, language), circle };
@@ -239,8 +243,6 @@ export default class PolygonCalculatorPage {
             outerLength: show(result.outerLengthMillimetres).text,
             innerLength: show(result.innerLengthMillimetres).text,
             width: show(result.minimumWidthMillimetres).text,
-            // The drawing follows the diameters instead.
-            widthRatio: 0,
           },
           circle: {
             innerRatio: result.innerDiameterMillimetres / result.outerDiameterMillimetres,

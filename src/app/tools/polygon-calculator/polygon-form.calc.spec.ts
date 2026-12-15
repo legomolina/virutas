@@ -149,13 +149,16 @@ describe('readCircleForm', () => {
   });
 
   it('reads the diameters in the Unit System from Settings', () => {
-    // 12" = 304.8 mm, 8" = 203.2 mm: 304.8 × tan 15° = 81.67
+    // 12" = 304.8 mm, 8" = 203.2 mm: 304.8 × tan 15° = 81.67; 203.2 × sin 15° = 52.59;
+    // 152.4 − 101.6 × cos 15° = 54.26
     expect(
       readCircleForm({ ...RING, outerDiameter: '12', innerDiameter: '8' }, 'imperial').result,
     ).toMatchObject({
       outerDiameterMillimetres: about(304.8),
       innerDiameterMillimetres: about(203.2),
       outerLengthMillimetres: about(81.67),
+      innerLengthMillimetres: about(52.59),
+      minimumWidthMillimetres: about(54.26),
     });
   });
 

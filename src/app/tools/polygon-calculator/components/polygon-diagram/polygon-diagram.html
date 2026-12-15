@@ -21,7 +21,9 @@
     }
   }
 
+  <!-- A halo under each dashed circle, so it reads over the wood in either theme. -->
   @for (circle of g.circles; track $index) {
+    <circle [attr.cx]="g.centre.x" [attr.cy]="g.centre.y" [attr.r]="circle.radius" class="halo" />
     <circle
       [attr.cx]="g.centre.x"
       [attr.cy]="g.centre.y"

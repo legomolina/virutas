@@ -604,7 +604,14 @@ describe('PolygonCalculatorPage', () => {
     }
 
     function circles(fixture: Fixture): number {
-      return drawing(fixture).querySelectorAll('circle').length;
+      return drawing(fixture).querySelectorAll('circle.finished').length;
+    }
+
+    /** The drawn radii of the finished circles, outer first. */
+    function radii(fixture: Fixture): number[] {
+      return [...drawing(fixture).querySelectorAll('circle.finished')].map((circle) =>
+        Number(circle.getAttribute('r')),
+      );
     }
 
     it('offers the Finished Shape, Polygon or Circle, with Polygon chosen on opening', async () => {
@@ -767,6 +774,52 @@ describe('PolygonCalculatorPage', () => {
           '≈ 53.4 mm',
         ]),
       );
+    });
+
+    it('draws the finished circles in proportion to their diameters', async () => {
+      const fixture = render();
+      await ring(fixture);
+      const [outer, inner] = radii(fixture);
+
+      expect(inner / outer).toBeCloseTo(200 / 300, 2);
+
+      await type(fixture, 'inner-diameter', '100');
+      const [wider, narrower] = radii(fixture);
+
+      expect(narrower / wider).toBeCloseTo(100 / 300, 2);
+    });
+
+    it('draws circles once on a Circle, even while a value cannot be used', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      await type(fixture, 'segments', '2');
+      await choose(fixture, 'circle');
+
+      expect(circles(fixture)).toBe(2);
+    });
+
+    it('draws no circles once back on a Polygon, even while a value cannot be used', async () => {
+      const fixture = render();
+      await ring(fixture);
+      await choose(fixture, 'polygon');
+
+      expect(circles(fixture)).toBe(0);
+
+      await choose(fixture, 'circle');
+      await type(fixture, 'inner-diameter', '400');
+      await choose(fixture, 'polygon');
+
+      expect(circles(fixture)).toBe(0);
+    });
+
+    it('keeps the Polygon values and results through a trip to Circle', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      await choose(fixture, 'circle');
+      await choose(fixture, 'polygon');
+
+      expect(['length', 'width'].map((name) => input(fixture, name).value)).toEqual(['300', '50']);
+      expect(rows(fixture)['Each Segment']).toEqual([['Inner Length', '≈ 242.3 mm']]);
     });
 
     it('draws only the outer circle for a solid disc', async () => {

@@ -17,7 +17,7 @@ const RING: PolygonDiagramState = {
   arcAngleDegrees: 360,
   segments: 12,
   angle: '15°',
-  sizes: { outerLength: '≈ 80.4 mm', innerLength: '≈ 51.8 mm', width: '≈ 53.4 mm', widthRatio: 0 },
+  sizes: { outerLength: '≈ 80.4 mm', innerLength: '≈ 51.8 mm', width: '≈ 53.4 mm' },
   circle: { innerRatio: 2 / 3, outerDiameter: '300 mm', innerDiameter: '200 mm' },
 };
 
@@ -166,7 +166,7 @@ describe('PolygonDiagram', () => {
 
   describe('a Circle', () => {
     function circles(root: HTMLElement): { cx: number; cy: number; r: number }[] {
-      return [...root.querySelectorAll('circle')].map((circle) => ({
+      return [...root.querySelectorAll('circle.finished')].map((circle) => ({
         cx: Number(circle.getAttribute('cx')),
         cy: Number(circle.getAttribute('cy')),
         r: Number(circle.getAttribute('r')),
