@@ -1,6 +1,7 @@
 import { expect, test } from './fixtures';
 
-test.use({ locale: 'en-US' });
+// An en-GB browser starts in English and Metric, so lengths show in millimetres.
+test.use({ locale: 'en-GB' });
 
 test('the hexagonal frame: from its Outer Length, then from its Inner Length', async ({ page }) => {
   await page.goto('/polygon-calculator');
