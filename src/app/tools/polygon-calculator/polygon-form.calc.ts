@@ -121,6 +121,11 @@ export function readPolygonForm(
   };
 }
 
+/** The Kerf a Job starts with: 3 mm under Metric, 1/8" under Imperial. */
+export function defaultKerf(unitSystem: UnitSystem): string {
+  return unitSystem === 'metric' ? '3 mm' : '1/8"';
+}
+
 /** What the woodworker typed for a Circle, exactly as typed. */
 export interface CircleFormTexts {
   readonly arcAngle: string;

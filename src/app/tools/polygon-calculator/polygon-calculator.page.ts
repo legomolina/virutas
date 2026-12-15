@@ -6,6 +6,7 @@ import {
   ImperialPrecisionChoice,
   imperialPrecisionOptions,
 } from '../../shared/measurement/imperial-precision-choice';
+import { readLength } from '../../shared/measurement/read-length.calc';
 import { defaultDisplayUnit, showLength } from '../../shared/measurement/show-length.calc';
 import type { Language, ShownLength } from '../../shared/measurement/show-length.calc';
 import { Button } from '../../shared/ui/button/button';
@@ -19,14 +20,14 @@ import { TextField } from '../../shared/ui/text-field/text-field';
 import { PolygonDiagram } from './components/polygon-diagram/polygon-diagram';
 import type { PolygonDiagramState } from './components/polygon-diagram/polygon-diagram';
 import { PolygonCalculatorStore } from './polygon-calculator.store';
-import { readCircleForm, readPolygonForm } from './polygon-form.calc';
+import { defaultKerf, readCircleForm, readPolygonForm } from './polygon-form.calc';
 import type {
   CircleFormErrors,
   CircleFormResult,
   PolygonFormErrors,
   PolygonFormResult,
 } from './polygon-form.calc';
-import { FULL_TURN_DEGREES, mitreAngle, showMitreAngle } from './polygon.calc';
+import { boardLength, FULL_TURN_DEGREES, mitreAngle, showMitreAngle } from './polygon.calc';
 import type { Assembly, Figure, FinishedShape, GivenLength } from './polygon.calc';
 
 /** The form of the Finished Shape chosen, read. */
@@ -172,6 +173,13 @@ export default class PolygonCalculatorPage {
     const form = this.form();
     return form.shape === 'circle' ? form.result : undefined;
   });
+
+  /** The Kerf typed, or the default of the Unit System until it is edited. */
+  protected readonly kerfText = computed(
+    () => this.store.kerf() ?? defaultKerf(this.settings.unitSystem()),
+  );
+
+  private readonly kerf = computed(() => readLength(this.kerfText(), this.settings.unitSystem()));
 
   /** Whichever result the Finished Shape has, `undefined` while there is none. */
   private readonly anyResult = computed(() => this.result() ?? this.circleResult());
@@ -332,6 +340,39 @@ export default class PolygonCalculatorPage {
         ? []
         : [this.row(words.acrossFlats, result.acrossFlatsMillimetres)]),
     ];
+  }
+
+  protected readonly kerfError = computed(() => {
+    const kerf = this.kerf();
+    return kerf.ok ? undefined : kerf.error;
+  });
+
+  /** The board length and the Segments it holds; `undefined` while a value is missing or wrong. */
+  protected readonly boardResult = computed(() => {
+    const kerf = this.kerf();
+    const form = this.form();
+    if (!kerf.ok || form.result === undefined || form.figure === undefined) {
+      return undefined;
+    }
+    const { result } = form;
+    const millimetres = boardLength({
+      segments: form.figure.segments,
+      outerLengthMillimetres: result.outerLengthMillimetres,
+      innerLengthMillimetres: result.innerLengthMillimetres,
+      widthMillimetres:
+        'minimumWidthMillimetres' in result
+          ? result.minimumWidthMillimetres
+          : result.widthMillimetres,
+      mitreAngleDegrees: result.mitreAngleDegrees,
+      kerfMillimetres: kerf.millimetres,
+    });
+    return { segments: form.figure.segments, millimetres };
+  });
+
+  /** The board length: one row. */
+  protected boardResults(words: RowWords): readonly NamedResult[] {
+    const board = this.boardResult();
+    return board === undefined ? [] : [this.row(words, board.millimetres)];
   }
 
   /** Copies the Mitre Angle as shown, and confirms (or reports failure) by its name. */

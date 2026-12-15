@@ -194,6 +194,30 @@
   (valueChange)="precision.choose($event)"
 />
 
+@let kerfMessage =
+  kerfError() === 'empty'
+    ? ('polygonCalculator.errors.kerfEmpty' | transloco)
+    : kerfError() === 'unreadable'
+      ? ('polygonCalculator.errors.lengthUnreadable' | transloco)
+      : kerfError() === 'negative'
+        ? ('polygonCalculator.errors.negative' | transloco)
+        : undefined;
+<section class="job-settings" aria-labelledby="job-settings-title">
+  <hgroup>
+    <h2 id="job-settings-title">{{ 'polygonCalculator.jobSettings.title' | transloco }}</h2>
+    <p>{{ 'polygonCalculator.jobSettings.description' | transloco }}</p>
+  </hgroup>
+  <wt-text-field
+    name="kerf"
+    [label]="'polygonCalculator.jobSettings.kerf.label' | transloco"
+    [hint]="kerfMessage ? undefined : ('polygonCalculator.jobSettings.kerf.hint' | transloco)"
+    [error]="kerfMessage"
+    measurement
+    [value]="kerfText()"
+    (valueChange)="store.setKerf($event)"
+  />
+</section>
+
 <figure>
   <wt-polygon-diagram
     [state]="diagramState()"
@@ -234,6 +258,7 @@
     cornerDiameter: 'polygonCalculator.copy.names.cornerDiameter' | transloco,
     acrossFlats: 'polygonCalculator.copy.names.acrossFlats' | transloco,
     minimumWidth: 'polygonCalculator.copy.names.minimumWidth' | transloco,
+    boardLength: 'polygonCalculator.copy.names.boardLength' | transloco,
   };
 
 <!--
@@ -353,6 +378,32 @@
     />
   </section>
 }
+
+<section [attr.aria-labelledby]="boardResult() ? 'board-length-heading' : null">
+  @let board = boardResult();
+  @if (board) {
+    <h2 id="board-length-heading">{{ 'polygonCalculator.boardLength.title' | transloco }}</h2>
+  }
+  <wt-result-list
+    [results]="
+      boardResults({
+        label: 'polygonCalculator.boardLength.oneBoard' | transloco,
+        copyName: copyNames.boardLength,
+      })
+    "
+    [action]="copyButton"
+  />
+  <div aria-live="polite">
+    @if (board) {
+      <p>
+        {{
+          'polygonCalculator.boardLength.text'
+            | transloco: { segments: board.segments, kerfs: board.segments + 1 }
+        }}
+      </p>
+    }
+  </div>
+</section>
 
 <p role="status">
   @for (outcome of copyOutcomes(); track outcome) {

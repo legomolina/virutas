@@ -57,6 +57,19 @@
     "hint": "Smallest fraction shown in the fractional-inch results.",
     "inch": "in"
   },
+  "jobSettings": {
+    "title": "Job settings",
+    "description": "Used for the board length. Changes here apply only to this job.",
+    "kerf": {
+      "label": "Kerf",
+      "hint": "Material lost in every Cut."
+    }
+  },
+  "boardLength": {
+    "title": "Board length",
+    "oneBoard": "One board",
+    "text": "To cut all {{ segments }} Segments from one board, flipping every other Segment so neighbours share a Cut. Includes {{ kerfs }} Kerfs."
+  },
   "mitreAngle": {
     "title": "Mitre Angle",
     "hint": "Set it on your saw’s mitre scale, where 0° is a square Cut. Cut both ends of every Segment at it.",
@@ -90,7 +103,8 @@
       "innerLength": "the Inner Length",
       "cornerDiameter": "the diameter through the outer corners",
       "acrossFlats": "the size across flats",
-      "minimumWidth": "the Minimum Width"
+      "minimumWidth": "the Minimum Width",
+      "boardLength": "the board length"
     }
   },
   "diagram": {
@@ -118,6 +132,7 @@
     "notPositive": "A length must be greater than zero.",
     "widthTooLarge": "With this Outer Length the Width must be less than {{ max }}, or there is no Inner Length.",
     "thicknessTooLarge": "With this Outer Length the Thickness must be less than {{ max }}, or there is no Inner Length.",
+    "kerfEmpty": "Type the Kerf, like 3 mm or 1/8\". Use 0 for none.",
     "negative": "A length can't be negative. Use 0 or more.",
     "innerNotSmaller": "The inner diameter must be smaller than the outer diameter, {{ outer }}."
   }

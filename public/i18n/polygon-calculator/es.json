@@ -57,6 +57,19 @@
     "hint": "La fracción más pequeña que se muestra en los resultados en pulgadas fraccionarias.",
     "inch": "pulg."
   },
+  "jobSettings": {
+    "title": "Ajustes del trabajo",
+    "description": "Se usan para la longitud de tabla. Los cambios aquí solo afectan a este trabajo.",
+    "kerf": {
+      "label": "Grosor de corte",
+      "hint": "Material que se pierde en cada corte."
+    }
+  },
+  "boardLength": {
+    "title": "Longitud de tabla",
+    "oneBoard": "Una tabla",
+    "text": "Para cortar los {{ segments }} segmentos de una sola tabla, girando uno de cada dos para que los vecinos compartan un corte. Incluye {{ kerfs }} grosores de corte."
+  },
   "mitreAngle": {
     "title": "Ángulo de inglete",
     "hint": "Ponlo en la escala de inglete de tu sierra, donde 0° es un corte recto. Corta así los dos extremos de cada segmento.",
@@ -90,7 +103,8 @@
       "innerLength": "la longitud interior",
       "cornerDiameter": "el diámetro por las esquinas exteriores",
       "acrossFlats": "la medida entre caras",
-      "minimumWidth": "la anchura mínima"
+      "minimumWidth": "la anchura mínima",
+      "boardLength": "la longitud de tabla"
     }
   },
   "diagram": {
@@ -118,6 +132,7 @@
     "notPositive": "Una longitud debe ser mayor que cero.",
     "widthTooLarge": "Con esta longitud exterior la anchura debe ser menor que {{ max }}, o no queda longitud interior.",
     "thicknessTooLarge": "Con esta longitud exterior el grosor debe ser menor que {{ max }}, o no queda longitud interior.",
+    "kerfEmpty": "Escribe el grosor de corte, como 3 mm o 1/8\". Usa 0 si no hay.",
     "negative": "Una longitud no puede ser negativa. Usa 0 o más.",
     "innerNotSmaller": "El diámetro interior debe ser menor que el exterior, {{ outer }}."
   }
