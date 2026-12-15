@@ -6,6 +6,10 @@ Add an entry whenever you add, change or remove a guardrail, or when one catches
 
 Add new entries at the top, in the same shape: a date, then **What happened**, **Root cause** and **Guardrail**. Keep it a list, not a table: Prettier re-aligns a whole table whenever a row widens it, so parallel branches conflict on every line.
 
+- **2026-12-15**
+  - **What happened:** Publishing the Polygon Calculator tickets (#275), #280 and #281 were created with `ready-for-agent` and their blocking edges added a moment later. `claude-ready.yml` started `@claude` on both before #279, which they build on, existed. The runs were cancelled before they pushed anything, and the label was added back once the edges were in place.
+  - **Root cause:** `ready-for-agent` starts the agent as soon as an issue has no open blocker, and nothing said to add the edges first.
+  - **Guardrail:** `docs/agents/triage-labels.md` ("Starting the agent") and `docs/agents/issue-tracker.md` ("Blocking") say to create an issue without `ready-for-agent`, add its blocking edges, then add the label. No automated check: the order is in the agent's hands.
 - **2026-12-07**
   - **What happened:** On a Mac, 9 `mobile` e2e tests of the Install dialog failed (#242): the dialog showed the iOS steps. CI, on Ubuntu, was green, so the failure only showed locally.
   - **Root cause:** Playwright emulates the user agent and touch but leaves `navigator.platform` as the host's. On a Mac the Pixel 7 project reported a touch `MacIntel`, which `installMethod()` rightly reads as an iPad asking for the desktop site.
