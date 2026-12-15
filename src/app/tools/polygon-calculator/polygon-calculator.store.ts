@@ -1,5 +1,5 @@
 import { Service, signal } from '@angular/core';
-import type { GivenLength } from './polygon.calc';
+import type { Assembly, GivenLength } from './polygon.calc';
 
 /**
  * The Job on the Polygon Calculator page: what was typed and the length chosen. It lives in
@@ -8,18 +8,25 @@ import type { GivenLength } from './polygon.calc';
  */
 @Service()
 export class PolygonCalculatorStore {
+  private readonly assemblyState = signal<Assembly>('flat');
   private readonly arcAngleState = signal('360');
   private readonly segmentsState = signal('6');
   private readonly givenLengthState = signal<GivenLength>('outer');
   private readonly lengthState = signal('');
   private readonly widthState = signal('');
 
+  /** How the Segments are joined: lying in one plane, or standing as the walls of a box. */
+  readonly assembly = this.assemblyState.asReadonly();
   readonly arcAngle = this.arcAngleState.asReadonly();
   readonly segments = this.segmentsState.asReadonly();
   /** The length whose value is typed: the Outer Length or the Inner Length. */
   readonly givenLength = this.givenLengthState.asReadonly();
   readonly length = this.lengthState.asReadonly();
   readonly width = this.widthState.asReadonly();
+
+  setAssembly(assembly: Assembly): void {
+    this.assemblyState.set(assembly);
+  }
 
   setArcAngle(text: string): void {
     this.arcAngleState.set(text);

@@ -1,5 +1,12 @@
 {
   "intro": "Work out the angle and the size of identical Segments joined end to end: a frame, a box, an arch or a segmented ring.",
+  "assembly": {
+    "label": "Assembly",
+    "flat": "Flat",
+    "upright": "Upright",
+    "flatHint": "Flat: the Segments lie in one plane, joined by Mitre Cuts, like a frame or a ring.",
+    "uprightHint": "Upright: the Segments are the walls, joined by Bevel Cuts, like a box. Circle is only for Flat."
+  },
   "arcAngle": {
     "label": "Arc Angle",
     "hint": "360° for a closed figure, less for an arch."
@@ -23,6 +30,10 @@
     "label": "Width",
     "hint": "Of the board, across the Segment."
   },
+  "thickness": {
+    "label": "Thickness",
+    "hint": "Of the board: the walls of the box."
+  },
   "precision": {
     "label": "Imperial precision",
     "hint": "Smallest fraction shown in the fractional-inch results.",
@@ -34,6 +45,10 @@
     "exactly": "Exactly {{ angle }}",
     "warningTitle": "Most saws stop at 45°.",
     "warningText": "Cut it at the complement, {{ complement }}, with the Segment standing on edge, or use a jig."
+  },
+  "bevelAngle": {
+    "title": "Bevel Angle",
+    "hint": "Set it on your saw’s bevel scale, where 0° is an upright blade. Cut both ends of every Segment at it."
   },
   "eachSegment": {
     "title": "Each Segment"
@@ -50,6 +65,7 @@
     "failed": "Couldn't copy {{ name }}",
     "names": {
       "mitreAngle": "the Mitre Angle",
+      "bevelAngle": "the Bevel Angle",
       "outerLength": "the Outer Length",
       "innerLength": "the Inner Length",
       "cornerDiameter": "the diameter through the outer corners",
@@ -59,11 +75,13 @@
   "diagram": {
     "caption": "Seen from above. The outlined Segment shows the angle, its Outer and Inner Length and its {{ width }}.",
     "captionWidth": "Width",
+    "captionThickness": "Thickness",
     "captionEmpty": "Seen from above. Type the figure’s sizes to see its Segments measured.",
     "labels": {
       "outerLength": "Outer Length",
       "innerLength": "Inner Length",
-      "width": "Width"
+      "width": "Width",
+      "thickness": "Thickness"
     }
   },
   "errors": {
@@ -75,6 +93,7 @@
     "turnTooLarge": "Each Segment would turn through 180° or more. Use more Segments or a smaller Arc Angle.",
     "lengthUnreadable": "That length can't be read. Try something like 89 mm, 3 1/2\" or 6' 4 1/4\".",
     "notPositive": "A length must be greater than zero.",
-    "widthTooLarge": "With this Outer Length the Width must be less than {{ max }}, or there is no Inner Length."
+    "widthTooLarge": "With this Outer Length the Width must be less than {{ max }}, or there is no Inner Length.",
+    "thicknessTooLarge": "With this Outer Length the Thickness must be less than {{ max }}, or there is no Inner Length."
   }
 }

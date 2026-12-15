@@ -24,6 +24,16 @@ describe('PolygonCalculatorStore', () => {
     expect(snapshot(store)).toEqual(['180', '4', 'inner', '242.26 mm', '50 mm']);
   });
 
+  it('opens on the Flat Assembly and keeps the one chosen', () => {
+    const store = TestBed.inject(PolygonCalculatorStore);
+
+    expect(store.assembly()).toBe('flat');
+
+    store.setAssembly('upright');
+
+    expect(store.assembly()).toBe('upright');
+  });
+
   it('opens on the starting figure again in a fresh app', () => {
     TestBed.inject(PolygonCalculatorStore).setSegments('12');
     TestBed.resetTestingModule();

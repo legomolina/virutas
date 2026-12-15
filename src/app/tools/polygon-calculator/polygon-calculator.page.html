@@ -3,6 +3,7 @@
   <p>{{ 'polygonCalculator.intro' | transloco }}</p>
 </hgroup>
 
+@let upright = store.assembly() === 'upright';
 @let arcAngleError =
   errors().arcAngle === 'unreadable'
     ? ('polygonCalculator.errors.angleUnreadable' | transloco)
@@ -31,8 +32,29 @@
     : errors().width === 'not-positive'
       ? ('polygonCalculator.errors.notPositive' | transloco)
       : errors().width === 'too-large'
-        ? ('polygonCalculator.errors.widthTooLarge' | transloco: { max: maximumWidth() })
+        ? ((upright
+            ? 'polygonCalculator.errors.thicknessTooLarge'
+            : 'polygonCalculator.errors.widthTooLarge'
+          ) | transloco: { max: maximumWidth() })
         : undefined;
+
+<wt-segmented-control
+  name="assembly"
+  [label]="'polygonCalculator.assembly.label' | transloco"
+  [hint]="
+    upright
+      ? ('polygonCalculator.assembly.uprightHint' | transloco)
+      : ('polygonCalculator.assembly.flatHint' | transloco)
+  "
+  [options]="
+    assemblyOptions({
+      flat: 'polygonCalculator.assembly.flat' | transloco,
+      upright: 'polygonCalculator.assembly.upright' | transloco,
+    })
+  "
+  [value]="store.assembly()"
+  (valueChange)="store.setAssembly($event)"
+/>
 
 <div class="pair">
   <wt-text-field
@@ -84,8 +106,18 @@
 
   <wt-text-field
     name="width"
-    [label]="'polygonCalculator.width.label' | transloco"
-    [hint]="widthError ? undefined : ('polygonCalculator.width.hint' | transloco)"
+    [label]="
+      upright
+        ? ('polygonCalculator.thickness.label' | transloco)
+        : ('polygonCalculator.width.label' | transloco)
+    "
+    [hint]="
+      widthError
+        ? undefined
+        : upright
+          ? ('polygonCalculator.thickness.hint' | transloco)
+          : ('polygonCalculator.width.hint' | transloco)
+    "
     [error]="widthError"
     measurement
     [value]="store.width()"
@@ -109,14 +141,21 @@
     [labels]="{
       outerLength: 'polygonCalculator.diagram.labels.outerLength' | transloco,
       innerLength: 'polygonCalculator.diagram.labels.innerLength' | transloco,
-      width: 'polygonCalculator.diagram.labels.width' | transloco,
+      width: upright
+        ? ('polygonCalculator.diagram.labels.thickness' | transloco)
+        : ('polygonCalculator.diagram.labels.width' | transloco),
     }"
   />
   <figcaption>
     @if (measured()) {
       {{
         'polygonCalculator.diagram.caption'
-          | transloco: { width: 'polygonCalculator.diagram.captionWidth' | transloco }
+          | transloco
+            : {
+                width: upright
+                  ? ('polygonCalculator.diagram.captionThickness' | transloco)
+                  : ('polygonCalculator.diagram.captionWidth' | transloco),
+              }
       }}
     } @else {
       {{ 'polygonCalculator.diagram.captionEmpty' | transloco }}
@@ -126,7 +165,9 @@
 
 @let copyNames =
   {
-    mitreAngle: 'polygonCalculator.copy.names.mitreAngle' | transloco,
+    mitreAngle: upright
+      ? ('polygonCalculator.copy.names.bevelAngle' | transloco)
+      : ('polygonCalculator.copy.names.mitreAngle' | transloco),
     outer: 'polygonCalculator.copy.names.outerLength' | transloco,
     inner: 'polygonCalculator.copy.names.innerLength' | transloco,
     cornerDiameter: 'polygonCalculator.copy.names.cornerDiameter' | transloco,
@@ -145,7 +186,13 @@
   [attr.filled]="shown ? '' : null"
 >
   @if (shown) {
-    <h2 id="mitre-angle-heading">{{ 'polygonCalculator.mitreAngle.title' | transloco }}</h2>
+    <h2 id="mitre-angle-heading">
+      {{
+        upright
+          ? ('polygonCalculator.bevelAngle.title' | transloco)
+          : ('polygonCalculator.mitreAngle.title' | transloco)
+      }}
+    </h2>
   }
   <div class="readout">
     <p aria-live="polite">{{ shown?.text }}</p>
@@ -171,7 +218,13 @@
     }
   </div>
   @if (shown) {
-    <p>{{ 'polygonCalculator.mitreAngle.hint' | transloco }}</p>
+    <p>
+      {{
+        upright
+          ? ('polygonCalculator.bevelAngle.hint' | transloco)
+          : ('polygonCalculator.mitreAngle.hint' | transloco)
+      }}
+    </p>
   }
   <div aria-live="polite">
     @if (shown?.complement; as complement) {
