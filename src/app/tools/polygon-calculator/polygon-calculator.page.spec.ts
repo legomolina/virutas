@@ -275,6 +275,185 @@ describe('PolygonCalculatorPage', () => {
     expect(Object.keys(rows(fixture))).toEqual(['Cada segmento', 'La figura entera']);
   });
 
+  describe('the Upright Assembly', () => {
+    async function assemble(fixture: Fixture, value: 'flat' | 'upright'): Promise<void> {
+      await fixture.whenStable();
+      root(fixture)
+        .querySelector<HTMLInputElement>(`input[type="radio"][name="assembly"][value="${value}"]`)!
+        .click();
+      await fixture.whenStable();
+    }
+
+    function labelOf(fixture: Fixture, name: string): string | undefined {
+      return root(fixture).querySelector(`label[for="${name}"]`)?.textContent.trim();
+    }
+
+    it('opens on Flat and offers Flat and Upright with a hint for each', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+      const radios = [
+        ...root(fixture).querySelectorAll<HTMLInputElement>('input[type="radio"][name="assembly"]'),
+      ];
+
+      expect(radios.map((radio) => [radio.value, radio.checked])).toEqual([
+        ['flat', true],
+        ['upright', false],
+      ]);
+      expect(hint(fixture, 'assembly')).toBe(
+        'Flat: the Segments lie in one plane, joined by Mitre Cuts, like a frame or a ring.',
+      );
+
+      await assemble(fixture, 'upright');
+
+      expect(hint(fixture, 'assembly')).toBe(
+        'Upright: the Segments are the walls, joined by Bevel Cuts, like a box. Circle is only for Flat.',
+      );
+    });
+
+    it('takes the Thickness in place of the Width', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+
+      expect(labelOf(fixture, 'width')).toBe('Thickness');
+      expect(hint(fixture, 'width')).toBe('Of the board: the walls of the box.');
+    });
+
+    it('keeps the typed values when the Assembly changes', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      await assemble(fixture, 'upright');
+
+      expect(input(fixture, 'width').value).toBe('50');
+      expect(rows(fixture)['Each Segment']).toEqual([['Inner Length', '≈ 242.3 mm']]);
+    });
+
+    it('gives a Bevel Angle with its own hint, in place of the Mitre Angle', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await type(fixture, 'segments', '8');
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '19');
+
+      expect(anglePanel(fixture)).toEqual([
+        'Bevel Angle',
+        '22.5°',
+        'Set it on your saw’s bevel scale, where 0° is an upright blade. Cut both ends of every Segment at it.',
+      ]);
+      expect(copyButtonNames(fixture)[0]).toBe('Copy the Bevel Angle');
+    });
+
+    it('shows the exact value and the warning above 45° like the Mitre Angle', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await type(fixture, 'segments', '16');
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '19');
+
+      expect(anglePanel(fixture).slice(0, 3)).toEqual(['Bevel Angle', '11.3°', 'Exactly 11.25°']);
+
+      await type(fixture, 'segments', '3');
+
+      expect(anglePanel(fixture).at(-1)).toBe(
+        'Most saws stop at 45°. Cut it at the complement, 30°, with the Segment standing on edge, or use a jig.',
+      );
+    });
+
+    it('works out the other length, the corner diameter and the size across flats', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await hexagon(fixture);
+
+      expect(rows(fixture)).toEqual({
+        'Each Segment': [['Inner Length', '≈ 242.3 mm']],
+        'The whole figure': [
+          ['Diameter through the outer corners', '600 mm'],
+          ['Size across flats', '≈ 519.6 mm'],
+        ],
+      });
+    });
+
+    it('works out the Outer Length from the Inner Length given', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await choose(fixture, 'inner');
+      await type(fixture, 'segments', '8');
+      await type(fixture, 'length', '200');
+      await type(fixture, 'width', '19');
+
+      // Outer = Inner + 2 × 19 × tan 22.5° = 200 + 15.74.
+      expect(rows(fixture)['Each Segment']).toEqual([['Outer Length', '≈ 215.7 mm']]);
+    });
+
+    it('reports a Thickness that is too large in Spanish', async () => {
+      const fixture = render();
+      setLanguage('es');
+      await assemble(fixture, 'upright');
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '260');
+
+      expect(alerts(fixture)).toEqual([
+        'Con esta longitud exterior el grosor debe ser menor que 259,8 mm, o no queda longitud interior.',
+      ]);
+    });
+
+    it('rejects a Thickness that leaves no Inner Length, on the Thickness', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '260');
+
+      expect(alerts(fixture)).toEqual([
+        'With this Outer Length the Thickness must be less than 259.8 mm, or there is no Inner Length.',
+      ]);
+      expect(input(fixture, 'width').getAttribute('aria-invalid')).toBe('true');
+    });
+
+    it('names the Thickness in the drawing and its caption', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await hexagon(fixture);
+
+      expect(drawnTexts(fixture)).toContain('Thickness');
+      expect(drawnTexts(fixture)).not.toContain('Width');
+      expect(caption(fixture)).toBe(
+        'Seen from above. The outlined Segment shows the angle, its Outer and Inner Length and its Thickness.',
+      );
+    });
+
+    it('goes back to the Width and the Mitre Angle with Flat', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await hexagon(fixture);
+      await assemble(fixture, 'flat');
+
+      expect(labelOf(fixture, 'width')).toBe('Width');
+      expect(anglePanel(fixture)[0]).toBe('Mitre Angle');
+    });
+
+    it('is in Spanish', async () => {
+      const fixture = render();
+      setLanguage('es');
+      await assemble(fixture, 'upright');
+      await type(fixture, 'segments', '8');
+      await type(fixture, 'length', '300');
+      await type(fixture, 'width', '19');
+
+      expect(labelOf(fixture, 'width')).toBe('Grosor');
+      expect(anglePanel(fixture).slice(0, 2)).toEqual(['Ángulo de bisel', '22,5°']);
+      expect(hint(fixture, 'assembly')).toBe(
+        'De pie: los segmentos son las paredes, unidas con cortes a bisel, como una caja. Círculo solo existe con Tumbado.',
+      );
+    });
+
+    it('has no accessibility violations', async () => {
+      const fixture = render();
+      await assemble(fixture, 'upright');
+      await hexagon(fixture);
+
+      await expectNoAxeViolations(root(fixture));
+    });
+  });
+
   describe('field errors', () => {
     it('replaces the hint of the field at fault with its message', async () => {
       const fixture = render();

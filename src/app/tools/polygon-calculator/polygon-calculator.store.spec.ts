@@ -43,6 +43,16 @@ describe('PolygonCalculatorStore', () => {
     expect(snapshot(store)).toEqual(['circle', '360', '6', 'outer', '', '', '300 mm', '200 mm']);
   });
 
+  it('opens on the Flat Assembly and keeps the one chosen', () => {
+    const store = TestBed.inject(PolygonCalculatorStore);
+
+    expect(store.assembly()).toBe('flat');
+
+    store.setAssembly('upright');
+
+    expect(store.assembly()).toBe('upright');
+  });
+
   it('opens on the starting figure again in a fresh app', () => {
     const store = TestBed.inject(PolygonCalculatorStore);
     store.setSegments('12');

@@ -27,7 +27,7 @@ import type {
   PolygonFormResult,
 } from './polygon-form.calc';
 import { FULL_TURN_DEGREES, mitreAngle, showMitreAngle } from './polygon.calc';
-import type { Figure, FinishedShape, GivenLength } from './polygon.calc';
+import type { Assembly, Figure, FinishedShape, GivenLength } from './polygon.calc';
 
 /** The form of the Finished Shape chosen, read. */
 type ShapeForm =
@@ -83,9 +83,18 @@ function shapeOptions(
   ];
 }
 
+function assemblyOptions(
+  labels: Readonly<Record<Assembly, string>>,
+): readonly SegmentedOption<Assembly>[] {
+  return [
+    { value: 'flat', label: labels.flat },
+    { value: 'upright', label: labels.upright },
+  ];
+}
+
 /**
- * The Polygon Calculator's page: a Flat figure's Segments and sizes in (a Polygon's length and
- * Width, or a Circle's diameters), its angle and lengths out.
+ * The Polygon Calculator's page: a figure's Segments and sizes in (a Polygon's length and Width,
+ * or, Flat, a Circle's diameters), its angle and lengths out.
  */
 @Component({
   selector: 'wt-polygon-calculator-page',
@@ -110,11 +119,14 @@ export default class PolygonCalculatorPage {
 
   protected readonly precisionOptions = imperialPrecisionOptions;
   protected readonly lengthOptions = lengthOptions;
+  protected readonly assemblyOptions = assemblyOptions;
 
   protected readonly shapeOptions = shapeOptions;
 
-  /** Whether the Finished Shape is a Circle turned or cut out of the figure. */
-  protected readonly isCircle = computed(() => this.store.finishedShape() === 'circle');
+  /** Whether the Finished Shape is a Circle turned or cut out of the figure: only for Flat. */
+  protected readonly isCircle = computed(
+    () => this.store.assembly() === 'flat' && this.store.finishedShape() === 'circle',
+  );
 
   private readonly form = computed((): ShapeForm => {
     const figure = { arcAngle: this.store.arcAngle(), segments: this.store.segments() };

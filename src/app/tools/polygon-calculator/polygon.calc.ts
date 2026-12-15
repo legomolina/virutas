@@ -85,6 +85,12 @@ export function readFigure(arcAngleDegrees: number, segments: number): ReadFigur
 /** What the figure is once made: the Polygon itself, or a Circle cut or turned out of it. */
 export type FinishedShape = 'polygon' | 'circle';
 
+/**
+ * How the Segments are joined: `flat` lie in one plane, joined by Mitre Cuts; `upright` stand as
+ * the walls of a box, joined by Bevel Cuts. The angle and the lengths are worked out the same.
+ */
+export type Assembly = 'flat' | 'upright';
+
 /** Which of a Segment's lengths the woodworker gives. */
 export type GivenLength = 'outer' | 'inner';
 

@@ -1,5 +1,5 @@
 import { Service, signal } from '@angular/core';
-import type { FinishedShape, GivenLength } from './polygon.calc';
+import type { Assembly, FinishedShape, GivenLength } from './polygon.calc';
 
 /**
  * The Job on the Polygon Calculator page: what was typed, the Finished Shape and the length
@@ -9,6 +9,7 @@ import type { FinishedShape, GivenLength } from './polygon.calc';
  */
 @Service()
 export class PolygonCalculatorStore {
+  private readonly assemblyState = signal<Assembly>('flat');
   private readonly finishedShapeState = signal<FinishedShape>('polygon');
   private readonly arcAngleState = signal('360');
   private readonly segmentsState = signal('6');
@@ -18,6 +19,8 @@ export class PolygonCalculatorStore {
   private readonly outerDiameterState = signal('');
   private readonly innerDiameterState = signal('');
 
+  /** How the Segments are joined: lying in one plane, or standing as the walls of a box. */
+  readonly assembly = this.assemblyState.asReadonly();
   /** What the figure is once made: the Polygon, or a Circle out of it. */
   readonly finishedShape = this.finishedShapeState.asReadonly();
   readonly arcAngle = this.arcAngleState.asReadonly();
@@ -33,6 +36,10 @@ export class PolygonCalculatorStore {
 
   setFinishedShape(shape: FinishedShape): void {
     this.finishedShapeState.set(shape);
+  }
+
+  setAssembly(assembly: Assembly): void {
+    this.assemblyState.set(assembly);
   }
 
   setArcAngle(text: string): void {

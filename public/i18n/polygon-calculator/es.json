@@ -1,5 +1,12 @@
 {
   "intro": "Calcula el ángulo y el tamaño de segmentos iguales unidos uno tras otro: un marco, una caja, un arco o un anillo segmentado.",
+  "assembly": {
+    "label": "Montaje",
+    "flat": "Tumbado",
+    "upright": "De pie",
+    "flatHint": "Tumbado: los segmentos están en un plano, unidos con cortes a inglete, como un marco o un anillo.",
+    "uprightHint": "De pie: los segmentos son las paredes, unidas con cortes a bisel, como una caja. Círculo solo existe con Tumbado."
+  },
   "finishedShape": {
     "label": "Forma final",
     "hint": "Círculo: un anillo o un disco que tornearás o recortarás del polígono.",
@@ -29,6 +36,10 @@
     "label": "Anchura",
     "hint": "De la tabla, a lo ancho del segmento."
   },
+  "thickness": {
+    "label": "Grosor",
+    "hint": "De la tabla: las paredes de la caja."
+  },
   "outerDiameter": {
     "label": "Diámetro exterior",
     "hint": "Del círculo terminado."
@@ -53,6 +64,10 @@
     "warningTitle": "La mayoría de sierras llegan solo a 45°.",
     "warningText": "Córtalo con el complementario, {{ complement }}, con el segmento de canto, o usa una plantilla."
   },
+  "bevelAngle": {
+    "title": "Ángulo de bisel",
+    "hint": "Ponlo en la escala de bisel de tu sierra, donde 0° es la hoja vertical. Corta así los dos extremos de cada segmento."
+  },
   "eachSegment": {
     "title": "Cada segmento",
     "minimumWidth": "Anchura mínima",
@@ -70,6 +85,7 @@
     "failed": "No se pudo copiar: {{ name }}",
     "names": {
       "mitreAngle": "el ángulo de inglete",
+      "bevelAngle": "el ángulo de bisel",
       "outerLength": "la longitud exterior",
       "innerLength": "la longitud interior",
       "cornerDiameter": "el diámetro por las esquinas exteriores",
@@ -80,11 +96,13 @@
   "diagram": {
     "caption": "Vista desde arriba. El segmento remarcado muestra el ángulo, sus longitudes exterior e interior y su {{ width }}.",
     "captionWidth": "anchura",
+    "captionThickness": "grosor",
     "captionEmpty": "Vista desde arriba. Escribe las medidas de la figura para ver sus segmentos acotados.",
     "labels": {
       "outerLength": "Longitud exterior",
       "innerLength": "Longitud interior",
       "width": "Anchura",
+      "thickness": "Grosor",
       "outerDiameter": "Ø exterior",
       "innerDiameter": "Ø interior"
     }
@@ -99,6 +117,7 @@
     "lengthUnreadable": "No se puede leer esa longitud. Prueba con algo como 89 mm, 3 1/2\" o 6' 4 1/4\".",
     "notPositive": "Una longitud debe ser mayor que cero.",
     "widthTooLarge": "Con esta longitud exterior la anchura debe ser menor que {{ max }}, o no queda longitud interior.",
+    "thicknessTooLarge": "Con esta longitud exterior el grosor debe ser menor que {{ max }}, o no queda longitud interior.",
     "negative": "Una longitud no puede ser negativa. Usa 0 o más.",
     "innerNotSmaller": "El diámetro interior debe ser menor que el exterior, {{ outer }}."
   }
