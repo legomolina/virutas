@@ -11,8 +11,24 @@ export interface PolygonDiagramSizes {
   readonly innerLength: string;
   /** The Width, already formatted for display. */
   readonly width: string;
-  /** The Width as a fraction of the radius through the outer corners: how thick to draw it. */
-  readonly widthRatio: number;
+  /**
+   * The Width as a fraction of the radius through the outer corners: how thick to draw it. Unset
+   * for a Circle, which is drawn from its diameters.
+   */
+  readonly widthRatio?: number;
+}
+
+/** For a Circle: the finished circle drawn over the Segments. */
+export interface PolygonDiagramCircle {
+  /**
+   * The inner diameter as a fraction of the outer one: 0 for a solid disc, whose Segments meet at
+   * the centre. Unset while the diameters are not known: a ring is drawn.
+   */
+  readonly innerRatio?: number;
+  /** The outer diameter, already formatted for display; unset while not known. */
+  readonly outerDiameter?: string;
+  /** The inner diameter, already formatted for display; unset while not known. */
+  readonly innerDiameter?: string;
 }
 
 /** What the diagram draws: the figure, and its sizes once they are known. */
@@ -21,6 +37,8 @@ export interface PolygonDiagramState extends Figure {
   readonly angle: string;
   /** Unset while the lengths are not known: the labels show dashes. */
   readonly sizes?: PolygonDiagramSizes;
+  /** Set for a Circle: the finished circle is drawn over the Segments. */
+  readonly circle?: PolygonDiagramCircle;
 }
 
 /** The words drawn on the diagram, already translated. */
@@ -28,6 +46,8 @@ export interface PolygonDiagramLabels {
   readonly outerLength: string;
   readonly innerLength: string;
   readonly width: string;
+  readonly outerDiameter: string;
+  readonly innerDiameter: string;
 }
 
 /** Shown in place of a value while it is not known. */
@@ -66,6 +86,11 @@ const LAYOUT = {
   arcRatio: 0.6,
   angleLabelOffset: 34,
   widthLabelOffset: 36,
+  /** The outer circle is named beyond the figure's outer corners, up and to the left. */
+  diameterLabelOffset: 40,
+  diameterLabelDegrees: -135,
+  /** The inner diameter drawn while the diameters are not known, as a fraction of the outer. */
+  neutralInnerRatio: 0.6,
   roundingScale: 10,
   half: 0.5,
 };
@@ -154,7 +179,7 @@ export class PolygonDiagram {
 
   protected readonly geometry = computed(() => {
     const size = this.compact() ? COMPACT : FULL;
-    const { arcAngleDegrees, segments, angle, sizes } = this.state();
+    const { arcAngleDegrees, segments, angle, sizes, circle } = this.state();
     const closed = arcAngleDegrees === FULL_TURN_DEGREES;
     const arc = radians(arcAngleDegrees);
     // Each end of a Segment turns by the Mitre Angle, so each Segment spans twice it.
@@ -163,11 +188,19 @@ export class PolygonDiagram {
     const cos = Math.cos(mitreRadians);
 
     // In a unit circle through the outer corners. SVG's y points down, so π/2 is straight down.
+    // A Circle's outer sides touch the outer circle, of radius `cos`, and its inner corners lie on
+    // the inner circle; a Polygon's inner corners follow from its Width.
     const widthRatio = Math.min(
       Math.max(sizes?.widthRatio ?? LAYOUT.neutralWidthRatio, LAYOUT.minimumWidthRatio),
       cos * LAYOUT.maximumInsideRatio,
     );
-    const innerRadius = (cos - widthRatio) / cos;
+    const innerRadius =
+      circle === undefined
+        ? (cos - widthRatio) / cos
+        : Math.min(
+            (circle.innerRatio ?? LAYOUT.neutralInnerRatio) * cos,
+            (cos - LAYOUT.minimumWidthRatio) / cos,
+          );
     const start = closed ? QUARTER_TURN - mitreRadians : -QUARTER_TURN - arc * LAYOUT.half;
     const outlinedIndex = closed ? 0 : Math.floor(segments * LAYOUT.half);
 
@@ -222,9 +255,42 @@ export class PolygonDiagram {
       LAYOUT.angleLabelOffset,
     );
 
+    // A Circle: the finished outer circle, and the inner one unless it is a solid disc.
+    const finished =
+      circle === undefined
+        ? []
+        : [
+            {
+              radius: cos * scale,
+              label: label(
+                add(
+                  centre,
+                  polar(radians(LAYOUT.diameterLabelDegrees), scale + LAYOUT.diameterLabelOffset),
+                ),
+                circle.outerDiameter ?? NEUTRAL_TEXT,
+              ),
+              outer: true,
+            },
+            ...(circle.innerRatio === 0
+              ? []
+              : [
+                  {
+                    radius: innerRadius * scale,
+                    // Off the centre, away from the outlined Segment and its Inner Length.
+                    label: label(
+                      add(centre, normal, -LAYOUT.labelOffset),
+                      circle.innerDiameter ?? NEUTRAL_TEXT,
+                    ),
+                    outer: false,
+                  },
+                ]),
+          ];
+
     return {
       width: size.width,
       height: size.height,
+      centre: { x: round(centre.x), y: round(centre.y) },
+      circles: finished.map((each) => ({ ...each, radius: round(each.radius) })),
       segments: drawn.map((corners, index) => ({
         points: pointsOf(corners),
         outlined: index === outlinedIndex,

@@ -37,6 +37,20 @@
             : 'polygonCalculator.errors.widthTooLarge'
           ) | transloco: { max: maximumWidth() })
         : undefined;
+@let outerDiameterError =
+  errors().outerDiameter === 'unreadable'
+    ? ('polygonCalculator.errors.lengthUnreadable' | transloco)
+    : errors().outerDiameter === 'not-positive'
+      ? ('polygonCalculator.errors.notPositive' | transloco)
+      : undefined;
+@let innerDiameterError =
+  errors().innerDiameter === 'unreadable'
+    ? ('polygonCalculator.errors.lengthUnreadable' | transloco)
+    : errors().innerDiameter === 'negative'
+      ? ('polygonCalculator.errors.negative' | transloco)
+      : errors().innerDiameter === 'not-smaller'
+        ? ('polygonCalculator.errors.innerNotSmaller' | transloco: { outer: outerDiameter() })
+        : undefined;
 
 <wt-segmented-control
   name="assembly"
@@ -55,6 +69,22 @@
   [value]="store.assembly()"
   (valueChange)="store.setAssembly($event)"
 />
+
+@if (!upright) {
+  <wt-segmented-control
+    name="finished-shape"
+    [label]="'polygonCalculator.finishedShape.label' | transloco"
+    [hint]="'polygonCalculator.finishedShape.hint' | transloco"
+    [options]="
+      shapeOptions({
+        polygon: 'polygonCalculator.finishedShape.polygon' | transloco,
+        circle: 'polygonCalculator.finishedShape.circle' | transloco,
+      })
+    "
+    [value]="store.finishedShape()"
+    (valueChange)="store.setFinishedShape($event)"
+  />
+}
 
 <div class="pair">
   <wt-text-field
@@ -84,46 +114,75 @@
     outer: 'polygonCalculator.lengths.outer' | transloco,
     inner: 'polygonCalculator.lengths.inner' | transloco,
   };
-<wt-segmented-control
-  name="given-length"
-  [label]="'polygonCalculator.givenLength.label' | transloco"
-  [hint]="'polygonCalculator.givenLength.hint' | transloco"
-  [options]="lengthOptions(lengthNames)"
-  [value]="store.givenLength()"
-  (valueChange)="store.setGivenLength($event)"
-/>
+@if (isCircle()) {
+  <div class="pair">
+    <wt-text-field
+      name="outer-diameter"
+      [label]="'polygonCalculator.outerDiameter.label' | transloco"
+      [hint]="outerDiameterError ? undefined : ('polygonCalculator.outerDiameter.hint' | transloco)"
+      [error]="outerDiameterError"
+      measurement
+      [value]="store.outerDiameter()"
+      (valueChange)="store.setOuterDiameter($event)"
+    />
 
-<div class="pair">
-  <wt-text-field
-    name="length"
-    [label]="lengthNames[store.givenLength()]"
-    [hint]="lengthError ? undefined : ('polygonCalculator.length.hint' | transloco)"
-    [error]="lengthError"
-    measurement
-    [value]="store.length()"
-    (valueChange)="store.setLength($event)"
+    <wt-text-field
+      name="inner-diameter"
+      [label]="'polygonCalculator.innerDiameter.label' | transloco"
+      [hint]="innerDiameterError ? undefined : ('polygonCalculator.innerDiameter.hint' | transloco)"
+      [error]="innerDiameterError"
+      measurement
+      [value]="store.innerDiameter()"
+      (valueChange)="store.setInnerDiameter($event)"
+    />
+  </div>
+
+  <p class="note">
+    <strong>{{ 'polygonCalculator.margin.title' | transloco }}</strong>
+    {{ 'polygonCalculator.margin.text' | transloco }}
+  </p>
+} @else {
+  <wt-segmented-control
+    name="given-length"
+    [label]="'polygonCalculator.givenLength.label' | transloco"
+    [hint]="'polygonCalculator.givenLength.hint' | transloco"
+    [options]="lengthOptions(lengthNames)"
+    [value]="store.givenLength()"
+    (valueChange)="store.setGivenLength($event)"
   />
 
-  <wt-text-field
-    name="width"
-    [label]="
-      upright
-        ? ('polygonCalculator.thickness.label' | transloco)
-        : ('polygonCalculator.width.label' | transloco)
-    "
-    [hint]="
-      widthError
-        ? undefined
-        : upright
-          ? ('polygonCalculator.thickness.hint' | transloco)
-          : ('polygonCalculator.width.hint' | transloco)
-    "
-    [error]="widthError"
-    measurement
-    [value]="store.width()"
-    (valueChange)="store.setWidth($event)"
-  />
-</div>
+  <div class="pair">
+    <wt-text-field
+      name="length"
+      [label]="lengthNames[store.givenLength()]"
+      [hint]="lengthError ? undefined : ('polygonCalculator.length.hint' | transloco)"
+      [error]="lengthError"
+      measurement
+      [value]="store.length()"
+      (valueChange)="store.setLength($event)"
+    />
+
+    <wt-text-field
+      name="width"
+      [label]="
+        upright
+          ? ('polygonCalculator.thickness.label' | transloco)
+          : ('polygonCalculator.width.label' | transloco)
+      "
+      [hint]="
+        widthError
+          ? undefined
+          : upright
+            ? ('polygonCalculator.thickness.hint' | transloco)
+            : ('polygonCalculator.width.hint' | transloco)
+      "
+      [error]="widthError"
+      measurement
+      [value]="store.width()"
+      (valueChange)="store.setWidth($event)"
+    />
+  </div>
+}
 
 <wt-select-field
   name="imperial-precision"
@@ -144,6 +203,8 @@
       width: upright
         ? ('polygonCalculator.diagram.labels.thickness' | transloco)
         : ('polygonCalculator.diagram.labels.width' | transloco),
+      outerDiameter: 'polygonCalculator.diagram.labels.outerDiameter' | transloco,
+      innerDiameter: 'polygonCalculator.diagram.labels.innerDiameter' | transloco,
     }"
   />
   <figcaption>
@@ -172,6 +233,7 @@
     inner: 'polygonCalculator.copy.names.innerLength' | transloco,
     cornerDiameter: 'polygonCalculator.copy.names.cornerDiameter' | transloco,
     acrossFlats: 'polygonCalculator.copy.names.acrossFlats' | transloco,
+    minimumWidth: 'polygonCalculator.copy.names.minimumWidth' | transloco,
   };
 
 <!--
@@ -239,41 +301,58 @@
   </div>
 </section>
 
-<section [attr.aria-labelledby]="result() ? 'each-segment-heading' : null">
-  @if (result()) {
+<section [attr.aria-labelledby]="shown ? 'each-segment-heading' : null">
+  @if (shown) {
     <h2 id="each-segment-heading">{{ 'polygonCalculator.eachSegment.title' | transloco }}</h2>
   }
   <wt-result-list
     [results]="
-      segmentResults({
-        outer: { label: lengthNames.outer, copyName: copyNames.outer },
-        inner: { label: lengthNames.inner, copyName: copyNames.inner },
-      })
+      isCircle()
+        ? circleResults({
+            outer: { label: lengthNames.outer, copyName: copyNames.outer },
+            inner: { label: lengthNames.inner, copyName: copyNames.inner },
+            minimumWidth: {
+              label: 'polygonCalculator.eachSegment.minimumWidth' | transloco,
+              copyName: copyNames.minimumWidth,
+            },
+          })
+        : segmentResults({
+            outer: { label: lengthNames.outer, copyName: copyNames.outer },
+            inner: { label: lengthNames.inner, copyName: copyNames.inner },
+          })
     "
     [action]="copyButton"
   />
+  <div aria-live="polite">
+    @if (solidDisc()) {
+      <p>{{ 'polygonCalculator.eachSegment.wedges' | transloco }}</p>
+    }
+  </div>
 </section>
 
-<section [attr.aria-labelledby]="result() ? 'whole-figure-heading' : null">
-  @if (result()) {
-    <h2 id="whole-figure-heading">{{ 'polygonCalculator.wholeFigure.title' | transloco }}</h2>
-  }
-  <wt-result-list
-    [results]="
-      figureResults({
-        cornerDiameter: {
-          label: 'polygonCalculator.wholeFigure.cornerDiameter' | transloco,
-          copyName: copyNames.cornerDiameter,
-        },
-        acrossFlats: {
-          label: 'polygonCalculator.wholeFigure.acrossFlats' | transloco,
-          copyName: copyNames.acrossFlats,
-        },
-      })
-    "
-    [action]="copyButton"
-  />
-</section>
+<!-- A Circle is measured by its diameters, so it has no whole-figure results. -->
+@if (!isCircle()) {
+  <section [attr.aria-labelledby]="result() ? 'whole-figure-heading' : null">
+    @if (result()) {
+      <h2 id="whole-figure-heading">{{ 'polygonCalculator.wholeFigure.title' | transloco }}</h2>
+    }
+    <wt-result-list
+      [results]="
+        figureResults({
+          cornerDiameter: {
+            label: 'polygonCalculator.wholeFigure.cornerDiameter' | transloco,
+            copyName: copyNames.cornerDiameter,
+          },
+          acrossFlats: {
+            label: 'polygonCalculator.wholeFigure.acrossFlats' | transloco,
+            copyName: copyNames.acrossFlats,
+          },
+        })
+      "
+      [action]="copyButton"
+    />
+  </section>
+}
 
 <p role="status">
   @for (outcome of copyOutcomes(); track outcome) {

@@ -82,6 +82,9 @@ export function readFigure(arcAngleDegrees: number, segments: number): ReadFigur
   return { ok: true, arcAngleDegrees, segments };
 }
 
+/** What the figure is once made: the Polygon itself, or a Circle cut or turned out of it. */
+export type FinishedShape = 'polygon' | 'circle';
+
 /**
  * How the Segments are joined: `flat` lie in one plane, joined by Mitre Cuts; `upright` stand as
  * the walls of a box, joined by Bevel Cuts. The angle and the lengths are worked out the same.
@@ -172,6 +175,56 @@ export function calculateFlatPolygon(input: FlatPolygonInput): FlatPolygonResult
     innerLengthMillimetres: input.givenLength === 'inner' ? input.lengthMillimetres : inner,
     cornerDiameterMillimetres: outer / Math.sin(radians(mitreAngleDegrees)),
     ...(closed && even ? { acrossFlatsMillimetres: outer / tan } : {}),
+  };
+}
+
+export interface FlatCircleInput {
+  readonly arcAngleDegrees: number;
+  readonly segments: number;
+  /** The outer diameter of the finished circle. */
+  readonly outerDiameterMillimetres: number;
+  /** The inner diameter of the finished circle; 0 for a solid disc. */
+  readonly innerDiameterMillimetres: number;
+}
+
+export type FlatCircleResult =
+  | {
+      readonly ok: true;
+      readonly mitreAngleDegrees: number;
+      readonly outerLengthMillimetres: number;
+      /** 0 for a solid disc: the Segments are wedges. */
+      readonly innerLengthMillimetres: number;
+      /** The narrowest board the Segments can be cut from. */
+      readonly minimumWidthMillimetres: number;
+    }
+  | { readonly ok: false; readonly error: 'inner-not-smaller' };
+
+/** A radius is half a diameter. */
+const RADIUS_PER_DIAMETER = 0.5;
+
+/**
+ * A circle turned or cut out of a Flat figure of identical Segments, for an Arc Angle and number
+ * of Segments that `readFigure` accepts. Each Segment's outer side touches the outer circle, so
+ * the Outer Length is `outer diameter × tan(Mitre Angle)`; its inner corners lie on the inner
+ * circle, so the Inner Length is `inner diameter × sin(Mitre Angle)` (0 for a solid disc). The
+ * board must reach from the outer side to the inner corners: the minimum Width is
+ * `outer radius − inner radius × cos(Mitre Angle)`. An inner diameter not smaller than the outer
+ * one is rejected.
+ */
+export function calculateFlatCircle(input: FlatCircleInput): FlatCircleResult {
+  if (input.innerDiameterMillimetres >= input.outerDiameterMillimetres) {
+    return { ok: false, error: 'inner-not-smaller' };
+  }
+  const mitreAngleDegrees = mitreAngle(input.arcAngleDegrees, input.segments);
+  const angle = radians(mitreAngleDegrees);
+  return {
+    ok: true,
+    mitreAngleDegrees,
+    outerLengthMillimetres: input.outerDiameterMillimetres * Math.tan(angle),
+    innerLengthMillimetres: input.innerDiameterMillimetres * Math.sin(angle),
+    minimumWidthMillimetres:
+      (input.outerDiameterMillimetres - input.innerDiameterMillimetres * Math.cos(angle)) *
+      RADIUS_PER_DIAMETER,
   };
 }
 

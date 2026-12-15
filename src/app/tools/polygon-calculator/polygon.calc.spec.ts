@@ -1,4 +1,5 @@
 import {
+  calculateFlatCircle,
   calculateFlatPolygon,
   mitreAngle,
   readArcAngle,
@@ -202,6 +203,84 @@ describe('calculateFlatPolygon', () => {
         widthMillimetres: 1000,
       }),
     ).toMatchObject({ ok: true, outerLengthMillimetres: about(1164.7) });
+  });
+});
+
+describe('calculateFlatCircle', () => {
+  const ring = {
+    arcAngleDegrees: 360,
+    segments: 12,
+    outerDiameterMillimetres: 300,
+    innerDiameterMillimetres: 200,
+  } as const;
+
+  it('works out the segmented ring of 12 Segments', () => {
+    expect(calculateFlatCircle(ring)).toEqual({
+      ok: true,
+      mitreAngleDegrees: 15,
+      outerLengthMillimetres: about(80.38),
+      innerLengthMillimetres: about(51.76),
+      minimumWidthMillimetres: about(53.41),
+    });
+  });
+
+  it('works out the solid disc of 12 Segments, with wedges that meet at the centre', () => {
+    expect(calculateFlatCircle({ ...ring, innerDiameterMillimetres: 0 })).toEqual({
+      ok: true,
+      mitreAngleDegrees: 15,
+      outerLengthMillimetres: about(80.38),
+      innerLengthMillimetres: 0,
+      minimumWidthMillimetres: about(150),
+    });
+  });
+
+  it('works out a partial ring: 4 Segments over 180°', () => {
+    // 300 × tan 22.5° = 124.26; 200 × sin 22.5° = 76.54; 150 − 100 × cos 22.5° = 57.61
+    expect(calculateFlatCircle({ ...ring, arcAngleDegrees: 180, segments: 4 })).toEqual({
+      ok: true,
+      mitreAngleDegrees: 22.5,
+      outerLengthMillimetres: about(124.26),
+      innerLengthMillimetres: about(76.54),
+      minimumWidthMillimetres: about(57.61),
+    });
+  });
+
+  it('works out a square ring', () => {
+    // 100 × tan 45° = 100; 50 × sin 45° = 35.36; 50 − 25 × cos 45° = 32.32
+    expect(
+      calculateFlatCircle({
+        arcAngleDegrees: 360,
+        segments: 4,
+        outerDiameterMillimetres: 100,
+        innerDiameterMillimetres: 50,
+      }),
+    ).toEqual({
+      ok: true,
+      mitreAngleDegrees: 45,
+      outerLengthMillimetres: about(100),
+      innerLengthMillimetres: about(35.36),
+      minimumWidthMillimetres: about(32.32),
+    });
+  });
+
+  it('rejects an inner diameter equal to the outer one', () => {
+    expect(calculateFlatCircle({ ...ring, innerDiameterMillimetres: 300 })).toEqual({
+      ok: false,
+      error: 'inner-not-smaller',
+    });
+  });
+
+  it('rejects an inner diameter larger than the outer one', () => {
+    expect(calculateFlatCircle({ ...ring, innerDiameterMillimetres: 300.5 })).toEqual({
+      ok: false,
+      error: 'inner-not-smaller',
+    });
+  });
+
+  it('accepts an inner diameter just under the outer one', () => {
+    expect(calculateFlatCircle({ ...ring, innerDiameterMillimetres: 299.9 })).toMatchObject({
+      ok: true,
+    });
   });
 });
 

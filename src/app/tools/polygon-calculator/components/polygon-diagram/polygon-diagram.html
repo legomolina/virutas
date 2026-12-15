@@ -21,6 +21,17 @@
     }
   }
 
+  <!-- A halo under each dashed circle, so it reads over the wood in either theme. -->
+  @for (circle of g.circles; track $index) {
+    <circle [attr.cx]="g.centre.x" [attr.cy]="g.centre.y" [attr.r]="circle.radius" class="halo" />
+    <circle
+      [attr.cx]="g.centre.x"
+      [attr.cy]="g.centre.y"
+      [attr.r]="circle.radius"
+      class="finished"
+    />
+  }
+
   <path [attr.d]="g.squareLine" class="square-line" />
   <path [attr.d]="g.angleArc" class="angle-arc" />
   <path [attr.d]="g.leader" class="leader" />
@@ -42,4 +53,13 @@
   <text [attr.x]="g.widthLabel.x" [attr.y]="g.widthLabel.valueY" class="value">
     {{ g.widthLabel.value }}
   </text>
+
+  @for (circle of g.circles; track $index) {
+    <text [attr.x]="circle.label.x" [attr.y]="circle.label.nameY" class="name">
+      {{ circle.outer ? labels().outerDiameter : labels().innerDiameter }}
+    </text>
+    <text [attr.x]="circle.label.x" [attr.y]="circle.label.valueY" class="value">
+      {{ circle.label.value }}
+    </text>
+  }
 </svg>

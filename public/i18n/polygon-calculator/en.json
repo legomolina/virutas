@@ -7,6 +7,12 @@
     "flatHint": "Flat: the Segments lie in one plane, joined by Mitre Cuts, like a frame or a ring.",
     "uprightHint": "Upright: the Segments are the walls, joined by Bevel Cuts, like a box. Circle is only for Flat."
   },
+  "finishedShape": {
+    "label": "Finished Shape",
+    "hint": "Circle: a ring or a disc you turn or cut out of the polygon.",
+    "polygon": "Polygon",
+    "circle": "Circle"
+  },
   "arcAngle": {
     "label": "Arc Angle",
     "hint": "360° for a closed figure, less for an arch."
@@ -34,6 +40,18 @@
     "label": "Thickness",
     "hint": "Of the board: the walls of the box."
   },
+  "outerDiameter": {
+    "label": "Outer diameter",
+    "hint": "Of the finished circle."
+  },
+  "innerDiameter": {
+    "label": "Inner diameter",
+    "hint": "Leave it empty for a solid disc."
+  },
+  "margin": {
+    "title": "Turning or trimming it round?",
+    "text": "Add your margin to both diameters: the Segments are worked out to hold exactly these."
+  },
   "precision": {
     "label": "Imperial precision",
     "hint": "Smallest fraction shown in the fractional-inch results.",
@@ -51,7 +69,9 @@
     "hint": "Set it on your saw’s bevel scale, where 0° is an upright blade. Cut both ends of every Segment at it."
   },
   "eachSegment": {
-    "title": "Each Segment"
+    "title": "Each Segment",
+    "minimumWidth": "Minimum Width",
+    "wedges": "The Segments are wedges: their inner ends meet at the centre."
   },
   "wholeFigure": {
     "title": "The whole figure",
@@ -69,7 +89,8 @@
       "outerLength": "the Outer Length",
       "innerLength": "the Inner Length",
       "cornerDiameter": "the diameter through the outer corners",
-      "acrossFlats": "the size across flats"
+      "acrossFlats": "the size across flats",
+      "minimumWidth": "the Minimum Width"
     }
   },
   "diagram": {
@@ -81,7 +102,9 @@
       "outerLength": "Outer Length",
       "innerLength": "Inner Length",
       "width": "Width",
-      "thickness": "Thickness"
+      "thickness": "Thickness",
+      "outerDiameter": "Outer Ø",
+      "innerDiameter": "Inner Ø"
     }
   },
   "errors": {
@@ -94,6 +117,8 @@
     "lengthUnreadable": "That length can't be read. Try something like 89 mm, 3 1/2\" or 6' 4 1/4\".",
     "notPositive": "A length must be greater than zero.",
     "widthTooLarge": "With this Outer Length the Width must be less than {{ max }}, or there is no Inner Length.",
-    "thicknessTooLarge": "With this Outer Length the Thickness must be less than {{ max }}, or there is no Inner Length."
+    "thicknessTooLarge": "With this Outer Length the Thickness must be less than {{ max }}, or there is no Inner Length.",
+    "negative": "A length can't be negative. Use 0 or more.",
+    "innerNotSmaller": "The inner diameter must be smaller than the outer diameter, {{ outer }}."
   }
 }

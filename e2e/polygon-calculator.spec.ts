@@ -28,6 +28,38 @@ test('the hexagonal frame: from its Outer Length, then from its Inner Length', a
   await expect(segment.getByRole('definition').first()).toHaveText('≈ 300 mm');
 });
 
+test('the segmented ring: a Circle of 12 Segments, then a solid disc', async ({ page }) => {
+  await page.goto('/polygon-calculator');
+  await page.getByRole('radio', { name: 'Circle' }).check();
+  await page.getByRole('textbox', { name: 'Segments' }).fill('12');
+  await page.getByRole('textbox', { name: 'Outer diameter' }).fill('300 mm');
+  await page.getByRole('textbox', { name: 'Inner diameter' }).fill('200 mm');
+
+  const angle = page.getByRole('region', { name: 'Mitre Angle' });
+  await expect(angle.getByText('15°', { exact: true })).toBeVisible();
+  const segment = page.getByRole('region', { name: 'Each Segment' });
+  await expect(segment.getByRole('term')).toHaveText([
+    'Outer Length',
+    'Inner Length',
+    'Minimum Width',
+  ]);
+  // Each row's values, without the cells that hold its Copy button.
+  const values = segment.getByRole('definition').filter({ hasNot: page.getByRole('button') });
+  await expect(values).toHaveText(['≈ 80.4 mm', '≈ 51.8 mm', '≈ 53.4 mm']);
+  await expect(page.getByRole('region', { name: 'The whole figure' })).toHaveCount(0);
+
+  await page.getByRole('textbox', { name: 'Inner diameter' }).fill('');
+
+  await expect(values).toHaveText(['≈ 80.4 mm', '0 mm', '150 mm']);
+  await expect(segment).toContainText('The Segments are wedges');
+
+  await page.getByRole('textbox', { name: 'Inner diameter' }).fill('300 mm');
+
+  await expect(page.getByRole('alert')).toHaveText(
+    'The inner diameter must be smaller than the outer diameter, 300 mm.',
+  );
+});
+
 test('an Upright box gives a Bevel Angle and takes a Thickness', async ({ page }) => {
   await page.goto('/polygon-calculator');
   await page.getByRole('radio', { name: 'Upright' }).check();
@@ -39,6 +71,7 @@ test('an Upright box gives a Bevel Angle and takes a Thickness', async ({ page }
   await expect(angle.getByText('22.5°', { exact: true })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Each Segment' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Width' })).toHaveCount(0);
+  await expect(page.getByRole('radio', { name: 'Circle' })).toHaveCount(0);
 });
 
 test('a figure the Segments cannot make shows a message on the Segments', async ({ page }) => {
