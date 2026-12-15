@@ -82,6 +82,12 @@ export function readFigure(arcAngleDegrees: number, segments: number): ReadFigur
   return { ok: true, arcAngleDegrees, segments };
 }
 
+/**
+ * How the Segments are joined: `flat` lie in one plane, joined by Mitre Cuts; `upright` stand as
+ * the walls of a box, joined by Bevel Cuts. The angle and the lengths are worked out the same.
+ */
+export type Assembly = 'flat' | 'upright';
+
 /** Which of a Segment's lengths the woodworker gives. */
 export type GivenLength = 'outer' | 'inner';
 

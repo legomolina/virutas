@@ -22,7 +22,7 @@ import { PolygonCalculatorStore } from './polygon-calculator.store';
 import { readPolygonForm } from './polygon-form.calc';
 import type { PolygonFormResult } from './polygon-form.calc';
 import { FULL_TURN_DEGREES, mitreAngle, showMitreAngle } from './polygon.calc';
-import type { Figure, GivenLength } from './polygon.calc';
+import type { Assembly, Figure, GivenLength } from './polygon.calc';
 
 const TENTHS_PER_MILLIMETRE = 10;
 
@@ -64,7 +64,16 @@ function lengthOptions(
   ];
 }
 
-/** The Polygon Calculator's page: a Flat Polygon's figure and sizes in, its angle and lengths out. */
+function assemblyOptions(
+  labels: Readonly<Record<Assembly, string>>,
+): readonly SegmentedOption<Assembly>[] {
+  return [
+    { value: 'flat', label: labels.flat },
+    { value: 'upright', label: labels.upright },
+  ];
+}
+
+/** The Polygon Calculator's page: a Polygon's figure and sizes in, its angle and lengths out. */
 @Component({
   selector: 'wt-polygon-calculator-page',
   imports: [
@@ -88,6 +97,7 @@ export default class PolygonCalculatorPage {
 
   protected readonly precisionOptions = imperialPrecisionOptions;
   protected readonly lengthOptions = lengthOptions;
+  protected readonly assemblyOptions = assemblyOptions;
 
   private readonly form = computed(() =>
     readPolygonForm(

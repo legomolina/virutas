@@ -28,6 +28,19 @@ test('the hexagonal frame: from its Outer Length, then from its Inner Length', a
   await expect(segment.getByRole('definition').first()).toHaveText('≈ 300 mm');
 });
 
+test('an Upright box gives a Bevel Angle and takes a Thickness', async ({ page }) => {
+  await page.goto('/polygon-calculator');
+  await page.getByRole('radio', { name: 'Upright' }).check();
+  await page.getByRole('textbox', { name: 'Segments' }).fill('8');
+  await page.getByRole('textbox', { name: 'Outer Length' }).fill('300 mm');
+  await page.getByRole('textbox', { name: 'Thickness' }).fill('19 mm');
+
+  const angle = page.getByRole('region', { name: 'Bevel Angle' });
+  await expect(angle.getByText('22.5°', { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Each Segment' })).toBeVisible();
+  await expect(page.getByRole('textbox', { name: 'Width' })).toHaveCount(0);
+});
+
 test('a figure the Segments cannot make shows a message on the Segments', async ({ page }) => {
   await page.goto('/polygon-calculator');
   await page.getByRole('textbox', { name: 'Segments' }).fill('2');
