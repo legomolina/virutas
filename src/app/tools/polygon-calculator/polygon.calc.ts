@@ -228,6 +228,34 @@ export function calculateFlatCircle(input: FlatCircleInput): FlatCircleResult {
   };
 }
 
+/** A Segment's average length is the mean of its Outer and Inner Length. */
+const LENGTHS_AVERAGED = 2;
+
+export interface BoardLengthInput {
+  readonly segments: number;
+  readonly outerLengthMillimetres: number;
+  readonly innerLengthMillimetres: number;
+  /** The Width (Flat, the minimum Width for a Circle) or the Thickness (Upright). */
+  readonly widthMillimetres: number;
+  readonly mitreAngleDegrees: number;
+  readonly kerfMillimetres: number;
+}
+
+/**
+ * The board needed to cut all the Segments from one board, flipping every other Segment so
+ * neighbours share a Cut: `Segments × (Outer Length + Inner Length) ÷ 2 + W × tan(angle) +
+ * (Segments + 1) × Kerf ÷ cos(angle)`.
+ */
+export function boardLength(input: BoardLengthInput): number {
+  const angle = radians(input.mitreAngleDegrees);
+  return (
+    (input.segments * (input.outerLengthMillimetres + input.innerLengthMillimetres)) /
+      LENGTHS_AVERAGED +
+    input.widthMillimetres * Math.tan(angle) +
+    ((input.segments + 1) * input.kerfMillimetres) / Math.cos(angle)
+  );
+}
+
 /** A Mitre Angle as shown. */
 export interface ShownMitreAngle {
   /** To one decimal, without a trailing `.0`. */

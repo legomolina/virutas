@@ -25,6 +25,23 @@ wt-text-field {
   max-inline-size: none;
 }
 
+/* Job settings: a heading and description over the Kerf field alone. */
+.job-settings {
+  gap: var(--space-4);
+}
+
+.job-settings hgroup {
+  gap: var(--space-1);
+}
+
+.job-settings p {
+  font: var(--text-caption);
+}
+
+.job-settings wt-text-field {
+  max-inline-size: 360px;
+}
+
 figure {
   display: flex;
   flex-direction: column;

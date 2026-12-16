@@ -163,7 +163,7 @@ describe('PolygonCalculatorPage', () => {
     const nothingShown = (): unknown => ({
       angle: anglePanel(fixture),
       rows: root(fixture).querySelectorAll('dl > div').length,
-      headings: root(fixture).querySelectorAll('h2').length,
+      headings: root(fixture).querySelectorAll('h2:not(#job-settings-title)').length,
       copy: copyButtonNames(fixture),
       alerts: alerts(fixture),
     });
@@ -192,6 +192,7 @@ describe('PolygonCalculatorPage', () => {
         ['Diameter through the outer corners', '600 mm'],
         ['Size across flats', '≈ 519.6 mm'],
       ],
+      'Board length': [['One board', '≈ 1679.9 mm']],
     });
   });
 
@@ -272,7 +273,11 @@ describe('PolygonCalculatorPage', () => {
       '11,3°',
       'Exactamente 11,25°',
     ]);
-    expect(Object.keys(rows(fixture))).toEqual(['Cada segmento', 'La figura entera']);
+    expect(Object.keys(rows(fixture))).toEqual([
+      'Cada segmento',
+      'La figura entera',
+      'Longitud de tabla',
+    ]);
   });
 
   describe('the Upright Assembly', () => {
@@ -369,6 +374,7 @@ describe('PolygonCalculatorPage', () => {
           ['Diameter through the outer corners', '600 mm'],
           ['Size across flats', '≈ 519.6 mm'],
         ],
+        'Board length': [['One board', '≈ 1679.9 mm']],
       });
     });
 
@@ -647,6 +653,7 @@ describe('PolygonCalculatorPage', () => {
         'Copy the Inner Length',
         'Copy the diameter through the outer corners',
         'Copy the size across flats',
+        'Copy the board length',
       ]);
     });
 
@@ -808,7 +815,7 @@ describe('PolygonCalculatorPage', () => {
     it('asks for the diameters of the finished circle instead of a length and a Width', async () => {
       const fixture = render();
       await fixture.whenStable();
-      expect(fieldNames(fixture)).toEqual(['arc-angle', 'segments', 'length', 'width']);
+      expect(fieldNames(fixture)).toEqual(['arc-angle', 'segments', 'length', 'width', 'kerf']);
 
       await choose(fixture, 'circle');
 
@@ -817,6 +824,7 @@ describe('PolygonCalculatorPage', () => {
         'segments',
         'outer-diameter',
         'inner-diameter',
+        'kerf',
       ]);
       expect(root(fixture).querySelector('input[value="outer"]')).toBeNull();
       expect(root(fixture).querySelector('label[for="outer-diameter"]')!.textContent.trim()).toBe(
@@ -853,6 +861,7 @@ describe('PolygonCalculatorPage', () => {
           ['Inner Length', '≈ 51.8 mm'],
           ['Minimum Width', '≈ 53.4 mm'],
         ],
+        'Board length': [['One board', '≈ 847.6 mm']],
       });
       expect(root(fixture).textContent).not.toContain('wedges');
     });
@@ -868,6 +877,7 @@ describe('PolygonCalculatorPage', () => {
           ['Inner Length', '0 mm'],
           ['Minimum Width', '150 mm'],
         ],
+        'Board length': [['One board', '≈ 562.9 mm']],
       };
       const wedges = 'The Segments are wedges: their inner ends meet at the centre.';
       expect(rows(fixture)).toEqual(disc);
@@ -934,6 +944,7 @@ describe('PolygonCalculatorPage', () => {
         'Copy the Outer Length',
         'Copy the Inner Length',
         'Copy the Minimum Width',
+        'Copy the board length',
       ]);
     });
 
@@ -1036,6 +1047,7 @@ describe('PolygonCalculatorPage', () => {
           ['Longitud interior', '≈ 51,8 mm'],
           ['Anchura mínima', '≈ 53,4 mm'],
         ],
+        'Longitud de tabla': [['Una tabla', '≈ 847,6 mm']],
       });
       expect(drawnTexts(fixture)).toEqual(expect.arrayContaining(['Ø exterior', 'Ø interior']));
 
@@ -1069,6 +1081,134 @@ describe('PolygonCalculatorPage', () => {
       await expectNoAxeViolations(root(fixture));
 
       await type(fixture, 'inner-diameter', '400');
+      await expectNoAxeViolations(root(fixture));
+    });
+  });
+
+  describe('board length', () => {
+    it('has a Kerf field of its own, 3 mm under Metric and 1/8" under Imperial', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+      expect(input(fixture, 'kerf').value).toBe('3 mm');
+      expect(hint(fixture, 'kerf')).toBe('Material lost in every Cut.');
+      expect(root(fixture).querySelector('#job-settings-title')?.textContent).toBe('Job settings');
+
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      await fixture.whenStable();
+      expect(input(fixture, 'kerf').value).toBe('1/8"');
+    });
+
+    it('shows no board length until the figure is worked out', async () => {
+      const fixture = render();
+      await fixture.whenStable();
+      expect(rows(fixture)['Board length']).toBeUndefined();
+      expect(root(fixture).querySelector('#board-length-heading')).toBeNull();
+    });
+
+    it('measures the hexagonal frame: 1679.91 mm, flipping every other Segment', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+
+      expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 1679.9 mm']]);
+      expect(root(fixture).textContent).toContain(
+        'To cut all 6 Segments from one board, flipping every other Segment so neighbours share a Cut. Includes 7 Kerfs.',
+      );
+    });
+
+    it('follows the Kerf typed', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      await type(fixture, 'kerf', '0');
+
+      // 1679.91 less 7 Kerfs of 3 ÷ cos 30°.
+      expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 1655.7 mm']]);
+    });
+
+    it('measures in the Unit System from Settings, with the 1/8" Kerf under Imperial', async () => {
+      const fixture = render();
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      TestBed.inject(SettingsStore).setImperialPrecision(16);
+      await type(fixture, 'length', '12');
+      await type(fixture, 'width', '2');
+
+      // 12" Outer Length and 2" Width, 6 Segments, Kerf 1/8": 1707.8 mm, ≈ 67 1/4".
+      expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 67 1/4"']]);
+    });
+
+    it('keeps the Kerf typed when the Unit System changes', async () => {
+      const fixture = render();
+      await type(fixture, 'kerf', '5');
+      TestBed.inject(SettingsStore).setUnitSystem('imperial');
+      await fixture.whenStable();
+
+      expect(input(fixture, 'kerf').value).toBe('5');
+    });
+
+    it('measures an Upright box by its Thickness', async () => {
+      const fixture = render();
+      await type(fixture, 'segments', '8');
+      root(fixture)
+        .querySelector<HTMLInputElement>('input[type="radio"][value="upright"]')!
+        .click();
+      await type(fixture, 'length', '200');
+      await type(fixture, 'width', '20');
+
+      expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 1571.2 mm']]);
+    });
+
+    it('measures a segmented ring by its minimum Width', async () => {
+      const fixture = render();
+      await type(fixture, 'segments', '12');
+      await choose(fixture, 'circle');
+      await type(fixture, 'outer-diameter', '300');
+      await type(fixture, 'inner-diameter', '200');
+
+      expect(rows(fixture)['Board length']).toEqual([['One board', '≈ 847.6 mm']]);
+    });
+
+    it('names its Copy button', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+
+      expect(copyButtonNames(fixture)).toContain('Copy the board length');
+    });
+
+    it('reports a Kerf that is empty, cannot be read or is negative, and hides the board length', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+
+      await type(fixture, 'kerf', '');
+      expect(alerts(fixture)).toEqual(['Type the Kerf, like 3 mm or 1/8". Use 0 for none.']);
+      expect(rows(fixture)['Board length']).toBeUndefined();
+
+      await type(fixture, 'kerf', 'abc');
+      expect(alerts(fixture)).toHaveLength(1);
+      expect(alerts(fixture)[0]).toContain("can't be read");
+      expect(rows(fixture)['Board length']).toBeUndefined();
+
+      await type(fixture, 'kerf', '-1');
+      expect(alerts(fixture)).toEqual(["A length can't be negative. Use 0 or more."]);
+      expect(hint(fixture, 'kerf')).toBeUndefined();
+      expect(rows(fixture)['Board length']).toBeUndefined();
+    });
+
+    it('is in Spanish', async () => {
+      const fixture = render();
+      setLanguage('es');
+      await hexagon(fixture);
+
+      expect(root(fixture).querySelector('#job-settings-title')?.textContent).toBe(
+        'Ajustes del trabajo',
+      );
+      expect(rows(fixture)['Longitud de tabla']).toEqual([['Una tabla', '≈ 1679,9 mm']]);
+    });
+
+    it('has no accessibility violations, with a result and with a message', async () => {
+      const fixture = render();
+      await hexagon(fixture);
+      await expectNoAxeViolations(root(fixture));
+
+      await type(fixture, 'kerf', '-1');
       await expectNoAxeViolations(root(fixture));
     });
   });

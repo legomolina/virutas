@@ -1,4 +1,5 @@
 import {
+  boardLength,
   calculateFlatCircle,
   calculateFlatPolygon,
   mitreAngle,
@@ -281,6 +282,74 @@ describe('calculateFlatCircle', () => {
     expect(calculateFlatCircle({ ...ring, innerDiameterMillimetres: 299.9 })).toMatchObject({
       ok: true,
     });
+  });
+});
+
+describe('boardLength', () => {
+  it('measures the hexagonal frame: 1679.91 mm with a 3 mm Kerf', () => {
+    expect(
+      boardLength({
+        segments: 6,
+        outerLengthMillimetres: 300,
+        innerLengthMillimetres: 242.26,
+        widthMillimetres: 50,
+        mitreAngleDegrees: 30,
+        kerfMillimetres: 3,
+      }),
+    ).toBeCloseTo(1679.91, 1);
+  });
+
+  it('measures an Upright octagonal box by its Thickness', () => {
+    // Outer 200, Thickness 20: Inner Length 183.43. Worked by hand, see the issue's formula.
+    expect(
+      boardLength({
+        segments: 8,
+        outerLengthMillimetres: 200,
+        innerLengthMillimetres: 183.43,
+        widthMillimetres: 20,
+        mitreAngleDegrees: 22.5,
+        kerfMillimetres: 3,
+      }),
+    ).toBeCloseTo(1571.24, 1);
+  });
+
+  it('measures a segmented ring by its minimum Width', () => {
+    expect(
+      boardLength({
+        segments: 12,
+        outerLengthMillimetres: 80.38,
+        innerLengthMillimetres: 51.76,
+        widthMillimetres: 53.41,
+        mitreAngleDegrees: 15,
+        kerfMillimetres: 3,
+      }),
+    ).toBeCloseTo(847.53, 1);
+  });
+
+  it('adds nothing for a Kerf of 0', () => {
+    expect(
+      boardLength({
+        segments: 4,
+        outerLengthMillimetres: 100,
+        innerLengthMillimetres: 100,
+        widthMillimetres: 10,
+        mitreAngleDegrees: 0,
+        kerfMillimetres: 0,
+      }),
+    ).toBe(400);
+  });
+
+  it('counts one more Kerf than Segments, each widened by the angle', () => {
+    expect(
+      boardLength({
+        segments: 1,
+        outerLengthMillimetres: 0,
+        innerLengthMillimetres: 0,
+        widthMillimetres: 0,
+        mitreAngleDegrees: 60,
+        kerfMillimetres: 1,
+      }),
+    ).toBeCloseTo(4, 9);
   });
 });
 

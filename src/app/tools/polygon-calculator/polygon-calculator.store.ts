@@ -18,6 +18,7 @@ export class PolygonCalculatorStore {
   private readonly widthState = signal('');
   private readonly outerDiameterState = signal('');
   private readonly innerDiameterState = signal('');
+  private readonly kerfState = signal<string | undefined>(undefined);
 
   /** How the Segments are joined: lying in one plane, or standing as the walls of a box. */
   readonly assembly = this.assemblyState.asReadonly();
@@ -33,6 +34,13 @@ export class PolygonCalculatorStore {
   readonly outerDiameter = this.outerDiameterState.asReadonly();
   /** The finished circle's inner diameter, for a Circle; empty for a solid disc. */
   readonly innerDiameter = this.innerDiameterState.asReadonly();
+
+  /** The Kerf as typed; `undefined` until it is edited, so it follows the Unit System. */
+  readonly kerf = this.kerfState.asReadonly();
+
+  setKerf(text: string): void {
+    this.kerfState.set(text);
+  }
 
   setFinishedShape(shape: FinishedShape): void {
     this.finishedShapeState.set(shape);
